@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>MesaQR — Mockups</title>
+<style>
+:root{
+  --ink:#1c1917; --ink2:#57534e; --ink3:#a8a29e; --line:#e7e5e4; --bg:#f5f5f4; --card:#fff;
+  --brand:#e85d04; --brand-soft:#fff1e6; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7;
+  --bad:#b91c1c; --bad-soft:#fee2e2; --info:#1d4ed8; --info-soft:#dbeafe;
+  --side:#14171c; --side2:#1f242c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#d6d3d1;color:var(--ink);padding:40px;font-size:14px;-webkit-font-smoothing:antialiased}
+.row{display:flex;gap:40px;align-items:flex-start;margin-bottom:60px;flex-wrap:wrap}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink2)} .tiny{font-size:11px} .b{font-weight:700} .sb{font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600}
+.p-ok{background:var(--ok-soft);color:var(--ok)} .p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-bad{background:var(--bad-soft);color:var(--bad)} .p-info{background:var(--info-soft);color:var(--info)}
+.p-brand{background:var(--brand-soft);color:var(--brand)} .p-gray{background:#f0efee;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:9px 14px;font-weight:600;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btn-brand{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn-ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn-bad{background:#fff;color:var(--bad);border-color:#fecaca}
+
+/* ---------- PHONE ---------- */
+.phone{width:390px;height:844px;background:#fafaf9;border-radius:44px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #111,0 30px 60px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-weight:600;font-size:14px;flex:none}
+.hero{height:170px;position:relative;flex:none;background:
+  radial-gradient(circle at 80% 30%,#fb923c 0,transparent 40%),
+  radial-gradient(circle at 10% 90%,#7c2d12 0,transparent 50%),
+  linear-gradient(135deg,#c2410c,#431407)}
+.hero .logo{position:absolute;left:20px;bottom:-30px;width:72px;height:72px;border-radius:20px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2);display:grid;place-items:center}
+.hero .table{position:absolute;right:16px;top:14px;background:rgba(0,0,0,.35);color:#fff;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;backdrop-filter:blur(6px)}
+.biz{padding:38px 20px 10px}
+.biz h1{font-size:22px;letter-spacing:-.02em}
+.rate{margin:10px 20px 0;display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:12px}
+.cats{display:flex;gap:8px;padding:14px 20px 6px;overflow:hidden;flex:none}
+.cat{padding:8px 14px;border-radius:99px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:13px;white-space:nowrap}
+.cat.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.scroll{flex:1;overflow:hidden;padding:4px 20px 0}
+.sec{font-size:16px;font-weight:700;margin:12px 0 10px}
+.item{display:flex;gap:12px;background:#fff;border-radius:16px;padding:10px;margin-bottom:10px;border:1px solid var(--line)}
+.item .img{width:92px;height:92px;border-radius:12px;flex:none;overflow:hidden}
+.item h3{font-size:15px;margin-bottom:3px}
+.item p{font-size:12px;color:var(--ink2);line-height:1.35;margin-bottom:6px}
+.price{font-weight:700;font-size:15px}
+.bs{font-size:11px;color:var(--ink2);font-weight:500}
+.add{width:32px;height:32px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:600;margin-left:auto;align-self:flex-end}
+.qty{display:flex;align-items:center;gap:10px;margin-left:auto;align-self:flex-end;background:var(--brand-soft);border-radius:10px;padding:4px 6px;font-weight:700;color:var(--brand)}
+.qty span{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff}
+.cartbar{position:absolute;left:16px;right:16px;bottom:26px;background:var(--ink);color:#fff;border-radius:18px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.cartbar .count{background:var(--brand);border-radius:8px;padding:2px 8px;font-weight:700;margin-right:10px}
+.topbar{display:flex;align-items:center;gap:12px;padding:6px 20px 14px;flex:none}
+.back{width:36px;height:36px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:18px}
+.topbar h2{font-size:18px}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.line{display:flex;justify-content:space-between;padding:5px 0;font-size:13px}
+.total{border-top:1px dashed var(--line);margin-top:6px;padding-top:10px}
+.big{font-size:30px;font-weight:800;letter-spacing:-.03em}
+.methods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.m{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px}
+.m.on{border-color:var(--brand);background:var(--brand-soft)}
+.m i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;color:#fff;flex:none}
+.copy{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f0efee;font-size:13px}
+.copy:last-child{border:0}
+.copy em{font-style:normal;font-size:11px;color:var(--brand);font-weight:700;border:1px solid #fed7aa;border-radius:6px;padding:2px 7px}
+.field{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:6px;background:#fff}
+.field.f{border-color:var(--brand)}
+.lbl{font-size:11px;font-weight:600;color:var(--ink2);margin-top:10px}
+.bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 20px 30px;background:linear-gradient(transparent,#fafaf9 25%)}
+.bottom .btn{width:100%;padding:15px;font-size:15px;border-radius:14px}
+.track{display:flex;gap:0;margin:4px 0 0}
+.track div{flex:1;text-align:center;font-size:10px;color:var(--ink3);font-weight:600}
+.track b{display:block;height:4px;border-radius:2px;background:var(--line);margin:0 2px 6px}
+.track .on{color:var(--ok)} .track .on b{background:var(--ok)}
+
+/* ---------- DESKTOP ---------- */
+.desk{width:1440px;height:900px;background:var(--bg);border-radius:14px;overflow:hidden;display:flex;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.side{width:232px;background:var(--side);color:#d6d3d1;padding:18px 14px;flex:none;display:flex;flex-direction:column}
+.brandmark{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:17px;padding:4px 8px 18px}
+.brandmark span{width:30px;height:30px;border-radius:9px;background:var(--brand);display:grid;place-items:center}
+.bizsel{background:var(--side2);border-radius:10px;padding:10px;margin-bottom:16px;font-size:12px}
+.bizsel b{display:block;color:#fff;font-size:13px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;font-size:13px;font-weight:500;color:#a8a29e;text-decoration:none}
+.nav a.on{background:var(--side2);color:#fff}
+.nav a .ic{width:18px;height:18px;border-radius:5px;border:1.6px solid currentColor;opacity:.8}
+.nav a .badge{margin-left:auto;background:var(--brand);color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px}
+.navh{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#78716c;margin:14px 10px 6px;font-weight:700}
+.sidefoot{margin-top:auto;background:var(--side2);border-radius:10px;padding:10px;font-size:12px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.head{height:68px;display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line);background:#fff;flex:none}
+.head h1{font-size:20px;letter-spacing:-.02em}
+.head .sp{flex:1}
+.ratechip{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:12px}
+.avatar{width:34px;height:34px;border-radius:50%;background:#fde68a;display:grid;place-items:center;font-weight:700;font-size:12px}
+.body{flex:1;padding:22px 28px;overflow:hidden}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi .v{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.kpi .s{font-size:12px;color:var(--ink2);margin-top:2px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.panel .ph{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.panel .ph h2{font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);font-weight:600;padding:10px 16px;background:#fafaf9;border-bottom:1px solid var(--line)}
+td{padding:11px 16px;border-bottom:1px solid #f0efee;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}
+.tabs span{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;color:var(--ink2)}
+.tabs span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.bar{height:6px;background:#f0efee;border-radius:3px;overflow:hidden;width:120px}
+.bar i{display:block;height:100%;border-radius:3px}
+
+/* pay cards (caja) */
+.paycard{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 16px;background:#fff}
+.paycard.new{border-color:#fdba74;box-shadow:0 0 0 3px #ffedd5}
+.paycard .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.mt{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#fafaf9;border-radius:10px;padding:10px;margin-bottom:10px}
+.kv div{font-size:11px;color:var(--ink2)} .kv b{display:block;color:var(--ink);font-size:13px;margin-top:2px}
+
+/* mesas */
+.tables{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px}
+.t{border-radius:12px;padding:12px;border:1.5px solid var(--line);min-height:84px}
+.t b{font-size:15px}
+.t.free{background:#fafaf9;color:var(--ink3)}
+.t.busy{background:#fff7ed;border-color:#fed7aa}
+.t.bill{background:#eff6ff;border-color:#bfdbfe}
+.t.paid{background:#f0fdf4;border-color:#bbf7d0}
+
+/* KDS */
+.kds{background:#0f1115;color:#e7e5e4}
+.kds .head{background:#15181d;border-color:#262a31}
+.kds .head h1{color:#fff}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:18px 22px;flex:1}
+.col h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#a8a29e;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+.col h3 span{background:#262a31;color:#fff;border-radius:99px;padding:1px 8px;font-size:11px}
+.ticket{background:#1a1d23;border:1px solid #2a2e36;border-radius:12px;margin-bottom:12px;overflow:hidden}
+.ticket .th{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font-weight:700}
+.ticket .tb{padding:4px 12px 10px;font-size:14px}
+.ticket .tb div{padding:5px 0;border-bottom:1px solid #262a31;display:flex;gap:10px}
+.ticket .tb div:last-child{border:0}
+.ticket .tb q{quotes:none;color:#fbbf24;font-size:12px;display:block;margin-left:28px;margin-top:-2px}
+.ticket .tb .n{width:20px;font-weight:800;color:#fb923c}
+.ticket .tf{padding:10px 12px;border-top:1px solid #262a31;display:flex;gap:8px}
+.ticket .tf .btn{flex:1;background:#262a31;border-color:#30353e;color:#fff}
+.ticket .tf .btn.go{background:#16a34a;border-color:#16a34a}
+.g{background:#14532d}.y{background:#713f12}.r{background:#7f1d1d}
+
+/* admin editor */
+.grid2{display:grid;grid-template-columns:1fr 400px;gap:18px;height:100%}
+.prow{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #f0efee}
+.prow .img{width:48px;height:48px;border-radius:10px;overflow:hidden;flex:none}
+.drag{color:var(--ink3);letter-spacing:-2px;font-weight:800}
+.switch{width:34px;height:20px;border-radius:99px;background:var(--ok);position:relative;flex:none}
+.switch::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.switch.off{background:#d6d3d1}.switch.off::after{right:auto;left:2px}
+.qr{width:120px;height:120px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);padding:0 16px 14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+
+<!-- SVG food illustrations -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="hotdog" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#fde68a"/>
+      <circle cx="80" cy="18" r="30" fill="#fcd34d"/>
+      <g transform="rotate(-18 50 55)">
+        <rect x="10" y="45" width="80" height="26" rx="13" fill="#d97706"/>
+        <rect x="6" y="40" width="88" height="16" rx="8" fill="#b91c1c"/>
+        <path d="M14 46 q6 -6 12 0 t12 0 t12 0 t12 0 t12 0 t10 0" stroke="#fde047" stroke-width="3" fill="none"/>
+        <path d="M12 52 q8 6 16 0 t16 0 t16 0 t16 0 t14 0" stroke="#16a34a" stroke-width="2.5" fill="none"/>
+        <rect x="12" y="56" width="76" height="16" rx="8" fill="#f59e0b"/>
+      </g>
+    </symbol>
+    <symbol id="burger" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#fed7aa"/>
+      <circle cx="15" cy="85" r="28" fill="#fdba74"/>
+      <path d="M18 48 q32 -36 64 0z" fill="#ea580c"/>
+      <circle cx="38" cy="36" r="1.8" fill="#fff7ed"/><circle cx="50" cy="31" r="1.8" fill="#fff7ed"/><circle cx="62" cy="36" r="1.8" fill="#fff7ed"/>
+      <rect x="15" y="48" width="70" height="6" rx="3" fill="#16a34a"/>
+      <path d="M16 54 h68 l-6 6 h-56z" fill="#facc15"/>
+      <rect x="17" y="58" width="66" height="10" rx="5" fill="#7c2d12"/>
+      <rect x="18" y="68" width="64" height="12" rx="6" fill="#f97316"/>
+    </symbol>
+    <symbol id="fries" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#fef3c7"/>
+      <g fill="#facc15" stroke="#eab308" stroke-width="1">
+        <rect x="30" y="18" width="7" height="42" rx="2" transform="rotate(-10 33 40)"/>
+        <rect x="40" y="12" width="7" height="46" rx="2"/>
+        <rect x="50" y="15" width="7" height="44" rx="2" transform="rotate(6 53 37)"/>
+        <rect x="60" y="20" width="7" height="40" rx="2" transform="rotate(14 63 40)"/>
+        <rect x="45" y="22" width="7" height="40" rx="2" transform="rotate(-4 48 42)"/>
+      </g>
+      <path d="M26 46 h48 l-7 42 h-34z" fill="#dc2626"/>
+      <path d="M38 58 h24" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="drink" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#dbeafe"/>
+      <circle cx="78" cy="78" r="30" fill="#bfdbfe"/>
+      <rect x="56" y="8" width="5" height="34" rx="2" fill="#ef4444" transform="rotate(14 58 25)"/>
+      <path d="M32 30 h36 l-5 58 h-26z" fill="#fff" opacity=".7"/>
+      <path d="M34 42 h32 l-4 44 h-24z" fill="#7c2d12"/>
+      <rect x="40" y="46" width="8" height="8" rx="2" fill="#fff" opacity=".6"/>
+      <rect x="51" y="52" width="8" height="8" rx="2" fill="#fff" opacity=".6"/>
+    </symbol>
+    <symbol id="arepa" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#ecfccb"/>
+      <circle cx="20" cy="20" r="26" fill="#d9f99d"/>
+      <ellipse cx="50" cy="60" rx="38" ry="24" fill="#fbbf24"/>
+      <ellipse cx="50" cy="56" rx="36" ry="20" fill="#fde68a"/>
+      <path d="M16 54 q34 -16 68 0 q-34 8 -68 0z" fill="#fff"/>
+      <path d="M18 52 q32 -10 64 0" stroke="#16a34a" stroke-width="5" fill="none"/>
+      <path d="M22 50 q28 -6 56 0" stroke="#ef4444" stroke-width="3" fill="none"/>
+      <circle cx="30" cy="48" r="3" fill="#a16207"/><circle cx="55" cy="45" r="3" fill="#a16207"/><circle cx="70" cy="49" r="3" fill="#a16207"/>
+    </symbol>
+    <symbol id="logo" viewBox="0 0 60 60">
+      <circle cx="30" cy="30" r="28" fill="#e85d04"/>
+      <path d="M14 34 q16 -14 32 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <rect x="13" y="34" width="34" height="9" rx="4.5" fill="#fff"/>
+      <text x="30" y="24" font-family="Inter" font-size="9" font-weight="800" fill="#fff" text-anchor="middle">EL CHAMO</text>
+    </symbol>
+    <symbol id="qr" viewBox="0 0 29 29" shape-rendering="crispEdges">
+      <rect width="29" height="29" fill="#fff"/>
+      <g fill="#1c1917">
+        <path d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3z"/>
+        <path d="M22 0h7v7h-7zM23 1v5h5v-5zM24 2h3v3h-3z"/>
+        <path d="M0 22h7v7h-7zM1 23v5h5v-5zM2 24h3v3h-3z"/>
+        <path d="M9 0h1v1h-1zM11 0h2v1h-2zM14 1h1v2h-1zM9 2h2v1h-2zM12 3h3v1h-3zM10 4h1v2h-1zM16 0h2v2h-2zM19 1h1v3h-1zM17 4h2v1h-2zM9 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM0 9h2v1h-2zM3 8h3v1h-3zM6 10h1v2h-1zM1 11h3v1h-1zM0 13h1v2h-1zM2 14h3v1h-3zM4 12h1v1h-1zM8 8h2v2h-2zM11 9h3v1h-3zM15 8h2v3h-2zM18 9h3v1h-3zM22 8h1v2h-1zM24 9h3v1h-3zM28 8h1v3h-1zM9 11h1v3h-1zM12 12h2v2h-2zM16 12h1v1h-1zM19 11h2v2h-2zM23 11h1v1h-1zM25 12h2v2h-2zM8 15h3v1h-3zM13 15h1v2h-1zM15 14h3v1h-3zM20 14h1v2h-1zM22 14h2v1h-2zM27 15h2v1h-2zM0 17h2v1h-2zM3 16h1v3h-1zM5 17h2v1h-2zM9 17h2v2h-2zM14 18h3v1h-3zM18 17h1v1h-1zM21 17h3v1h-3zM25 17h1v2h-1zM27 18h1v1h-1zM1 20h2v1h-2zM6 19h1v1h-1zM8 20h1v1h-1zM10 20h4v1h-4zM16 20h1v2h-1zM18 20h2v1h-2zM22 20h1v1h-1zM24 21h3v1h-3zM9 22h2v1h-2zM13 22h1v2h-1zM8 24h3v1h-3zM15 23h2v1h-2zM18 22h3v2h-3zM22 22h1v3h-1zM25 23h1v1h-1zM27 23h2v1h-2zM9 26h1v3h-1zM11 27h3v1h-3zM15 25h1v2h-1zM17 26h2v1h-2zM20 25h1v1h-1zM24 25h2v2h-2zM28 26h1v3h-1zM19 28h4v1h-4zM16 28h1v1h-1z"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- =================== CLIENTE =================== -->
+<div class="row">
+
+<!-- 1. Menú -->
+<div class="phone" id="s1-menu">
+  <div class="status"><span>9:41</span><span>●●● 4G ▮</span></div>
+  <div class="hero">
+    <div class="table">Mesa 7 · Terraza</div>
+    <div class="logo"><svg width="60" height="60"><use href="#logo"/></svg></div>
+  </div>
+  <div class="biz">
+    <h1>Perros &amp; Burgers El Chamo</h1>
+    <div class="muted tiny" style="margin-top:3px">Comida rápida · Abierto hasta 11:00 pm · <span style="color:var(--ok);font-weight:600">● Recibiendo pedidos</span></div>
+  </div>
+  <div class="rate"><span class="muted">Tasa del día (BCV)</span><span class="b num">1 USD = Bs 245,50</span></div>
+  <div class="cats">
+    <div class="cat on">Perros</div><div class="cat">Hamburguesas</div><div class="cat">Arepas</div><div class="cat">Bebidas</div>
+  </div>
+  <div class="scroll">
+    <div class="sec">Perros calientes</div>
+    <div class="item">
+      <div class="img"><svg width="92" height="92"><use href="#hotdog"/></svg></div>
+      <div style="flex:1;display:flex;flex-direction:column">
+        <h3>Perro Especial</h3>
+        <p>Salchicha, papitas, repollo, cebolla, queso rallado y salsas de la casa.</p>
+        <div style="display:flex;align-items:flex-end;margin-top:auto">
+          <div><div class="price num">$3,50</div><div class="bs num">Bs 859,25</div></div>
+          <div class="qty"><span>−</span>2<span>+</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="item">
+      <div class="img"><svg width="92" height="92"><use href="#hotdog"/></svg></div>
+      <div style="flex:1;display:flex;flex-direction:column">
+        <h3>Perro Full Polaco <span class="pill p-brand" style="vertical-align:2px">Popular</span></h3>
+        <p>Salchicha polaca, tocineta, maíz, queso amarillo y papitas.</p>
+        <div style="display:flex;align-items:flex-end;margin-top:auto">
+          <div><div class="price num">$5,00</div><div class="bs num">Bs 1.227,50</div></div>
+          <div class="add">+</div>
+        </div>
+      </div>
+    </div>
+    <div class="item" style="opacity:.55">
+      <div class="img" style="filter:grayscale(1)"><svg width="92" height="92"><use href="#fries"/></svg></div>
+      <div style="flex:1;display:flex;flex-direction:column">
+        <h3>Papas Locas</h3>
+        <p>Papas fritas con carne mechada, queso y salsas.</p>
+        <div style="display:flex;align-items:flex-end;margin-top:auto">
+          <div><div class="price num">$6,00</div><div class="bs num">Bs 1.473,00</div></div>
+          <span class="pill p-gray" style="margin-left:auto">Agotado</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="cartbar">
+    <div style="display:flex;align-items:center"><span class="count">3</span><span class="sb">Ver pedido</span></div>
+    <div style="text-align:right"><div class="b num">$9,50</div><div class="tiny num" style="opacity:.7">Bs 2.332,25</div></div>
+  </div>
+</div>
+
+<!-- 2. Carrito / seguimiento -->
+<div class="phone" id="s2-pedido">
+  <div class="status"><span>9:43</span><span>●●● 4G ▮</span></div>
+  <div class="topbar"><div class="back">‹</div><h2>Tu pedido · Mesa 7</h2></div>
+  <div class="scroll" style="padding-top:0">
+    <div class="box" style="background:var(--ok-soft);border-color:#bbf7d0">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="b" style="color:var(--ok)">Pedido #0142 en preparación</div><div class="tiny muted">Enviado 9:38 pm · tiempo estimado 12 min</div></div>
+        <span class="pill p-ok">●</span>
+      </div>
+      <div class="track" style="margin-top:12px">
+        <div class="on"><b></b>Recibido</div><div class="on"><b></b>Confirmado</div><div class="on"><b></b>Preparando</div><div><b></b>Listo</div><div><b></b>Entregado</div>
+      </div>
+    </div>
+    <div class="sec" style="margin-top:4px">Agregar a la cuenta</div>
+    <div class="box">
+      <div style="display:flex;gap:10px;align-items:center;padding-bottom:10px;border-bottom:1px solid #f0efee">
+        <div style="width:44px;height:44px;border-radius:10px;overflow:hidden"><svg width="44" height="44"><use href="#burger"/></svg></div>
+        <div style="flex:1"><div class="sb">Hamburguesa Doble</div><div class="tiny muted">+ Extra tocineta · Sin cebolla</div></div>
+        <div style="text-align:right"><div class="b num">$7,50</div><div class="bs num">x1</div></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;padding-top:10px">
+        <div style="width:44px;height:44px;border-radius:10px;overflow:hidden"><svg width="44" height="44"><use href="#drink"/></svg></div>
+        <div style="flex:1"><div class="sb">Refresco 355 ml</div><div class="tiny muted">Cola · con hielo</div></div>
+        <div style="text-align:right"><div class="b num">$2,00</div><div class="bs num">x1</div></div>
+      </div>
+      <div class="lbl">Nota para la cocina</div>
+      <div class="field muted">La hamburguesa bien cocida, por favor</div>
+    </div>
+    <div class="box">
+      <div class="line"><span class="muted">Ya pedido (#0142)</span><span class="num">$9,50</span></div>
+      <div class="line"><span class="muted">Este pedido</span><span class="num">$9,50</span></div>
+      <div class="line total"><span class="b">Total de la mesa</span><span class="b num">$19,00</span></div>
+      <div class="line" style="padding-top:0"><span></span><span class="muted num">Bs 4.664,50</span></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <div class="btn" style="flex:1">🔔&nbsp;Llamar mesonero</div>
+      <div class="btn" style="flex:1">Pedir la cuenta</div>
+    </div>
+  </div>
+  <div class="bottom"><div class="btn btn-brand">Enviar a la cocina · $9,50</div></div>
+</div>
+
+<!-- 3. Pago -->
+<div class="phone" id="s3-pago">
+  <div class="status"><span>10:12</span><span>●●● 4G ▮</span></div>
+  <div class="topbar"><div class="back">‹</div><h2>Pagar cuenta · Mesa 7</h2></div>
+  <div class="scroll" style="padding-top:0">
+    <div class="box" style="text-align:center;padding:16px">
+      <div class="muted tiny sb">TOTAL A PAGAR</div>
+      <div class="big num" style="margin-top:4px">Bs 4.664,50</div>
+      <div class="muted num" style="font-size:13px">≈ $19,00 · tasa Bs 245,50 · válida 15 min</div>
+      <div style="display:flex;justify-content:center;gap:6px;margin-top:10px">
+        <span class="pill p-gray">Pagar todo</span><span class="pill p-gray">Dividir entre 2</span><span class="pill p-gray">Por platos</span>
+      </div>
+    </div>
+    <div class="methods">
+      <div class="m on"><i style="background:#e85d04">PM</i>Pago móvil</div>
+      <div class="m"><i style="background:#1d4ed8">TR</i>Transferencia</div>
+      <div class="m"><i style="background:#15803d">$</i>Efectivo USD <span class="tiny muted">+3%</span></div>
+      <div class="m"><i style="background:#57534e">Bs</i>Efectivo / Punto</div>
+    </div>
+    <div class="box">
+      <div class="sb" style="margin-bottom:4px">1. Paga desde tu banco a:</div>
+      <div class="copy"><span class="muted">Banco</span><span class="sb">0102 · Banco de Venezuela</span></div>
+      <div class="copy"><span class="muted">Teléfono</span><span class="sb num">0414-555-1234 <em>Copiar</em></span></div>
+      <div class="copy"><span class="muted">RIF</span><span class="sb num">J-41234567-8 <em>Copiar</em></span></div>
+      <div class="copy"><span class="muted">Monto</span><span class="sb num">4.664,50 <em>Copiar</em></span></div>
+    </div>
+    <div class="box">
+      <div class="sb">2. Reporta tu pago</div>
+      <div class="lbl">Últimos 6 dígitos de la referencia</div>
+      <div class="field f num b" style="letter-spacing:.2em">048213</div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1"><div class="lbl">Banco de origen</div><div class="field">Banesco ▾</div></div>
+        <div style="flex:1"><div class="lbl">Teléfono de origen</div><div class="field num">0424-1234567</div></div>
+      </div>
+      <div class="lbl">Captura (opcional)</div>
+      <div class="field muted" style="border-style:dashed;text-align:center">📎 Adjuntar comprobante</div>
+    </div>
+  </div>
+  <div class="bottom"><div class="btn btn-brand">Enviar pago a caja</div></div>
+</div>
+
+</div>
+
+<!-- =================== CAJA =================== -->
+<div class="row">
+<div class="desk" id="s4-caja">
+  <aside class="side">
+    <div class="brandmark"><span>Q</span>MesaQR</div>
+    <div class="bizsel"><span class="muted tiny">Negocio</span><b>Perros &amp; Burgers El Chamo</b>Sede Los Palos Grandes ▾</div>
+    <nav class="nav">
+      <a><i class="ic"></i>Inicio</a>
+      <a><i class="ic"></i>Mesas y pedidos<span class="badge">4</span></a>
+      <a class="on"><i class="ic"></i>Caja y pagos<span class="badge">3</span></a>
+      <a><i class="ic"></i>Cocina</a>
+      <div class="navh">Gestión</div>
+      <a><i class="ic"></i>Menú</a>
+      <a><i class="ic"></i>Inventario<span class="badge" style="background:#b45309">2</span></a>
+      <a><i class="ic"></i>Reportes</a>
+      <a><i class="ic"></i>Configuración</a>
+    </nav>
+    <div class="sidefoot"><span class="muted tiny">Turno abierto</span><br><b style="color:#fff">María G. · Cajera</b><br><span class="tiny muted">Desde 5:00 pm</span></div>
+  </aside>
+  <section class="main">
+    <header class="head">
+      <h1>Caja y pagos</h1><span class="pill p-ok">● Caja abierta</span>
+      <div class="sp"></div>
+      <div class="ratechip"><span class="muted">Tasa BCV hoy</span><b class="num">Bs 245,50</b><span class="tiny" style="color:var(--brand);font-weight:700">Editar</span></div>
+      <div class="btn">Cierre de caja</div>
+      <div class="avatar">MG</div>
+    </header>
+    <div class="body">
+      <div class="kpis">
+        <div class="kpi"><div class="muted tiny sb">VENTAS DEL TURNO</div><div class="v num">$842,50</div><div class="s num">Bs 206.833,75 · 46 cuentas</div></div>
+        <div class="kpi"><div class="muted tiny sb">POR VERIFICAR</div><div class="v num" style="color:var(--brand)">3</div><div class="s num">Bs 11.661,25 pendientes</div></div>
+        <div class="kpi"><div class="muted tiny sb">EFECTIVO EN CAJA</div><div class="v num">$215,00</div><div class="s num">+ Bs 18.400,00</div></div>
+        <div class="kpi"><div class="muted tiny sb">MESAS ABIERTAS</div><div class="v num">9 / 16</div><div class="s">2 pidieron la cuenta</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 470px;gap:18px">
+        <div class="panel">
+          <div class="ph"><h2>Pagos por verificar</h2><span class="pill p-brand">3 nuevos</span><div style="flex:1"></div>
+            <div class="tabs"><span class="on">Pendientes</span><span>Verificados</span><span>Rechazados</span></div></div>
+          <div class="paycard new">
+            <div class="top"><div class="mt" style="background:#e85d04">PM</div>
+              <div><div class="b">Mesa 7 · Pago móvil</div><div class="tiny muted">Hace 20 s · Cuenta #C-0089</div></div>
+              <div style="flex:1"></div><div style="text-align:right"><div class="b num" style="font-size:18px">Bs 4.664,50</div><div class="tiny muted num">$19,00 · tasa 245,50</div></div></div>
+            <div class="kv"><div>Referencia<b class="num">…048213</b></div><div>Banco origen<b>Banesco</b></div><div>Teléfono origen<b class="num">0424-1234567</b></div><div>Comprobante<b style="color:var(--info)">Ver captura</b></div></div>
+            <div style="display:flex;gap:8px"><div class="btn btn-ok" style="flex:1">✓ Verificado</div><div class="btn btn-bad">✕ No llegó</div><div class="btn">Monto distinto</div></div>
+          </div>
+          <div class="paycard">
+            <div class="top"><div class="mt" style="background:#1d4ed8">TR</div>
+              <div><div class="b">Mesa 3 · Transferencia</div><div class="tiny muted">Hace 2 min · Cuenta #C-0087</div></div>
+              <div style="flex:1"></div><div style="text-align:right"><div class="b num" style="font-size:18px">Bs 5.523,75</div><div class="tiny muted num">$22,50</div></div></div>
+            <div class="kv"><div>Referencia<b class="num">…771902</b></div><div>Banco origen<b>Mercantil</b></div><div>Titular<b>V-18.445.210</b></div><div>Comprobante<b class="muted">—</b></div></div>
+            <div style="display:flex;gap:8px"><div class="btn btn-ok" style="flex:1">✓ Verificado</div><div class="btn btn-bad">✕ No llegó</div><div class="btn">Monto distinto</div></div>
+          </div>
+          <div class="paycard" style="padding:12px 14px">
+            <div class="top" style="margin:0"><div class="mt" style="background:#15803d">$</div>
+              <div><div class="b">Para llevar #L-031 · Efectivo USD + IGTF 3%</div><div class="tiny muted">Recibe $20,00 · vuelto $6,40 (Bs 1.571,20)</div></div>
+              <div style="flex:1"></div><div class="b num" style="font-size:18px">$13,60</div><div class="btn btn-ok">Cobrar</div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><h2>Mesas</h2><div style="flex:1"></div><span class="tiny muted">Terraza · Salón</span></div>
+          <div class="tables">
+            <div class="t busy"><b>1</b><div class="tiny">$14,00 · 2 pedidos</div></div>
+            <div class="t free"><b>2</b><div class="tiny">Libre</div></div>
+            <div class="t bill"><b>3</b><div class="tiny" style="color:var(--info)">Pagando…</div></div>
+            <div class="t busy"><b>4</b><div class="tiny">$31,50</div></div>
+            <div class="t free"><b>5</b><div class="tiny">Libre</div></div>
+            <div class="t paid"><b>6</b><div class="tiny" style="color:var(--ok)">Pagada ✓</div></div>
+            <div class="t bill"><b>7</b><div class="tiny" style="color:var(--info)">Pagando…</div><div class="tiny b num">$19,00</div></div>
+            <div class="t busy"><b>8</b><div class="tiny">$8,00</div></div>
+            <div class="t free"><b>9</b><div class="tiny">Libre</div></div>
+            <div class="t busy"><b>10</b><div class="tiny">$22,00</div></div>
+            <div class="t busy"><b>11</b><div class="tiny">$5,50</div></div>
+            <div class="t free"><b>12</b><div class="tiny">Libre</div></div>
+          </div>
+          <div class="legend"><span><i style="background:#fed7aa"></i>Ocupada</span><span><i style="background:#bfdbfe"></i>Pidió cuenta</span><span><i style="background:#bbf7d0"></i>Pagada</span><span><i style="background:#e7e5e4"></i>Libre</span></div>
+          <div style="border-top:1px solid var(--line);padding:14px 16px">
+            <div class="sb" style="margin-bottom:8px">Resumen por método (turno)</div>
+            <div class="line"><span class="muted">Pago móvil</span><span class="num">Bs 98.210,00</span></div>
+            <div class="line"><span class="muted">Transferencia</span><span class="num">Bs 41.735,00</span></div>
+            <div class="line"><span class="muted">Efectivo USD</span><span class="num">$215,00</span></div>
+            <div class="line"><span class="muted">Punto de venta</span><span class="num">Bs 66.888,75</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- =================== COCINA =================== -->
+<div class="row">
+<div class="desk kds" id="s5-cocina">
+  <section class="main">
+    <header class="head">
+      <h1>Cocina · Estación Plancha</h1><span class="pill" style="background:#14532d;color:#bbf7d0">● En línea</span>
+      <div class="sp"></div>
+      <div class="tabs" style="background:#262a31"><span class="on" style="background:#3a3f48;color:#fff">Todas</span><span style="color:#a8a29e">Plancha</span><span style="color:#a8a29e">Freidora</span><span style="color:#a8a29e">Barra</span></div>
+      <span class="num b" style="font-size:18px;color:#fff">10:05 pm</span>
+    </header>
+    <div class="cols">
+      <div class="col"><h3>Nuevas <span>3</span></h3>
+        <div class="ticket"><div class="th g"><span>Mesa 7 · #0143</span><span class="num">00:40</span></div>
+          <div class="tb"><div><span class="n">1</span>Hamburguesa Doble</div><q>+ extra tocineta · sin cebolla · bien cocida</q><div><span class="n">1</span>Refresco 355 ml</div></div>
+          <div class="tf"><div class="btn go">Empezar</div></div></div>
+        <div class="ticket"><div class="th g"><span>Llevar · #L-032</span><span class="num">00:15</span></div>
+          <div class="tb"><div><span class="n">3</span>Perro Especial</div><div><span class="n">2</span>Papas pequeñas</div></div>
+          <div class="tf"><div class="btn go">Empezar</div></div></div>
+        <div class="ticket"><div class="th g"><span>Mesa 11 · #0144</span><span class="num">00:05</span></div>
+          <div class="tb"><div><span class="n">1</span>Arepa Reina Pepiada</div></div>
+          <div class="tf"><div class="btn go">Empezar</div></div></div>
+      </div>
+      <div class="col"><h3>En preparación <span>2</span></h3>
+        <div class="ticket"><div class="th r"><span>Mesa 4 · #0139</span><span class="num">14:22</span></div>
+          <div class="tb"><div><span class="n">2</span>Perro Full Polaco</div><div><span class="n">1</span>Hamburguesa Clásica</div><q>sin pepinillos</q><div><span class="n">1</span>Papas medianas</div></div>
+          <div class="tf"><div class="btn">Avisar demora</div><div class="btn go">Listo ✓</div></div></div>
+        <div class="ticket"><div class="th y"><span>Mesa 10 · #0141</span><span class="num">08:10</span></div>
+          <div class="tb"><div><span class="n">2</span>Perro Especial</div><div><span class="n">2</span>Arepa con queso</div></div>
+          <div class="tf"><div class="btn">Avisar demora</div><div class="btn go">Listo ✓</div></div></div>
+      </div>
+      <div class="col"><h3>Listas para entregar <span>2</span></h3>
+        <div class="ticket" style="opacity:.85"><div class="th" style="background:#262a31"><span>Mesa 1 · #0138</span><span class="num" style="color:#86efac">Lista</span></div>
+          <div class="tb"><div><span class="n">2</span>Hamburguesa Clásica</div><div><span class="n">2</span>Papas medianas</div></div>
+          <div class="tf"><div class="btn">Entregada</div></div></div>
+        <div class="ticket" style="opacity:.85"><div class="th" style="background:#262a31"><span>Mesa 8 · #0140</span><span class="num" style="color:#86efac">Lista</span></div>
+          <div class="tb"><div><span class="n">1</span>Perro Especial</div><div><span class="n">1</span>Malta</div></div>
+          <div class="tf"><div class="btn">Entregada</div></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- =================== INVENTARIO =================== -->
+<div class="row">
+<div class="desk" id="s6-inventario">
+  <aside class="side">
+    <div class="brandmark"><span>Q</span>MesaQR</div>
+    <div class="bizsel"><span class="muted tiny">Negocio</span><b>Perros &amp; Burgers El Chamo</b>Sede Los Palos Grandes ▾</div>
+    <nav class="nav">
+      <a><i class="ic"></i>Inicio</a>
+      <a><i class="ic"></i>Mesas y pedidos</a>
+      <a><i class="ic"></i>Caja y pagos</a>
+      <a><i class="ic"></i>Cocina</a>
+      <div class="navh">Gestión</div>
+      <a><i class="ic"></i>Menú</a>
+      <a class="on"><i class="ic"></i>Inventario<span class="badge" style="background:#b45309">2</span></a>
+      <a style="padding-left:38px;font-size:12px;color:#fff">Insumos</a>
+      <a style="padding-left:38px;font-size:12px">Recetas</a>
+      <a style="padding-left:38px;font-size:12px">Compras</a>
+      <a style="padding-left:38px;font-size:12px">Mermas y ajustes</a>
+      <a style="padding-left:38px;font-size:12px">Conteo físico</a>
+      <a><i class="ic"></i>Reportes</a>
+      <a><i class="ic"></i>Configuración</a>
+    </nav>
+    <div class="sidefoot"><span class="muted tiny">Sesión</span><br><b style="color:#fff">José R. · Dueño</b></div>
+  </aside>
+  <section class="main">
+    <header class="head">
+      <h1>Inventario · Insumos</h1>
+      <div class="sp"></div>
+      <div class="field" style="margin:0;width:260px;color:var(--ink3)">Buscar insumo…</div>
+      <div class="btn">Registrar merma</div>
+      <div class="btn btn-brand">+ Registrar compra</div>
+      <div class="avatar">JR</div>
+    </header>
+    <div class="body">
+      <div class="kpis">
+        <div class="kpi"><div class="muted tiny sb">VALOR DEL INVENTARIO</div><div class="v num">$1.284,40</div><div class="s">58 insumos activos</div></div>
+        <div class="kpi" style="border-color:#fde68a;background:#fffbeb"><div class="tiny sb" style="color:var(--warn)">BAJO MÍNIMO</div><div class="v num" style="color:var(--warn)">2</div><div class="s">Pan de perro, Salsa de ajo</div></div>
+        <div class="kpi"><div class="muted tiny sb">AGOTADOS EN MENÚ</div><div class="v num" style="color:var(--bad)">1</div><div class="s">Papas Locas (sin carne mechada)</div></div>
+        <div class="kpi"><div class="muted tiny sb">MERMA ESTA SEMANA</div><div class="v num">$18,20</div><div class="s">1,4 % del consumo</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 380px;gap:18px">
+        <div class="panel">
+          <div class="ph"><div class="tabs"><span class="on">Todos</span><span>Panadería</span><span>Proteínas</span><span>Vegetales</span><span>Salsas</span><span>Bebidas</span><span>Empaques</span></div></div>
+          <table>
+            <thead><tr><th>Insumo</th><th>Unidad</th><th>Stock actual</th><th>Mínimo</th><th>Nivel</th><th>Costo prom.</th><th>Estado</th></tr></thead>
+            <tbody>
+              <tr><td class="sb">Pan de perro</td><td class="muted">unidad</td><td class="num b">36 und</td><td class="num muted">80 und</td><td><div class="bar"><i style="width:22%;background:var(--warn)"></i></div></td><td class="num">$0,18 / und</td><td><span class="pill p-warn">Bajo mínimo</span></td></tr>
+              <tr><td class="sb">Salchicha</td><td class="muted">unidad</td><td class="num b">142 und</td><td class="num muted">60 und</td><td><div class="bar"><i style="width:70%;background:var(--ok)"></i></div></td><td class="num">$0,32 / und</td><td><span class="pill p-ok">OK</span></td></tr>
+              <tr><td class="sb">Papas pre-fritas</td><td class="muted">kg</td><td class="num b">18,400 kg</td><td class="num muted">10 kg</td><td><div class="bar"><i style="width:62%;background:var(--ok)"></i></div></td><td class="num">$2,10 / kg</td><td><span class="pill p-ok">OK</span></td></tr>
+              <tr><td class="sb">Carne molida</td><td class="muted">kg</td><td class="num b">6,750 kg</td><td class="num muted">4 kg</td><td><div class="bar"><i style="width:48%;background:var(--ok)"></i></div></td><td class="num">$6,80 / kg</td><td><span class="pill p-ok">OK</span></td></tr>
+              <tr><td class="sb">Carne mechada</td><td class="muted">kg</td><td class="num b" style="color:var(--bad)">0,000 kg</td><td class="num muted">2 kg</td><td><div class="bar"><i style="width:0"></i></div></td><td class="num">$7,40 / kg</td><td><span class="pill p-bad">Agotado</span></td></tr>
+              <tr><td class="sb">Queso amarillo</td><td class="muted">kg</td><td class="num b">3,200 kg</td><td class="num muted">1,5 kg</td><td><div class="bar"><i style="width:55%;background:var(--ok)"></i></div></td><td class="num">$8,90 / kg</td><td><span class="pill p-ok">OK</span></td></tr>
+              <tr><td class="sb">Salsa de ajo (casera)</td><td class="muted">L</td><td class="num b">0,850 L</td><td class="num muted">2 L</td><td><div class="bar"><i style="width:18%;background:var(--warn)"></i></div></td><td class="num">$3,20 / L</td><td><span class="pill p-warn">Bajo mínimo</span></td></tr>
+              <tr><td class="sb">Aceite vegetal</td><td class="muted">L</td><td class="num b">14,000 L</td><td class="num muted">6 L</td><td><div class="bar"><i style="width:66%;background:var(--ok)"></i></div></td><td class="num">$2,40 / L</td><td><span class="pill p-ok">OK</span></td></tr>
+              <tr><td class="sb">Refresco lata 355 ml</td><td class="muted">unidad</td><td class="num b">64 und</td><td class="num muted">24 und</td><td><div class="bar"><i style="width:75%;background:var(--ok)"></i></div></td><td class="num">$0,70 / und</td><td><span class="pill p-ok">OK</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="panel">
+            <div class="ph"><h2>Receta · Perro Especial</h2><div style="flex:1"></div><span class="tiny" style="color:var(--brand);font-weight:700">Editar</span></div>
+            <table>
+              <tbody>
+                <tr><td>Pan de perro</td><td class="num" style="text-align:right">1 und</td><td class="num muted" style="text-align:right">$0,18</td></tr>
+                <tr><td>Salchicha</td><td class="num" style="text-align:right">1 und</td><td class="num muted" style="text-align:right">$0,32</td></tr>
+                <tr><td>Papitas de bolsa</td><td class="num" style="text-align:right">25 g</td><td class="num muted" style="text-align:right">$0,15</td></tr>
+                <tr><td>Repollo rallado</td><td class="num" style="text-align:right">30 g</td><td class="num muted" style="text-align:right">$0,04</td></tr>
+                <tr><td>Queso rallado</td><td class="num" style="text-align:right">20 g</td><td class="num muted" style="text-align:right">$0,18</td></tr>
+                <tr><td>Salsas (ajo, rosada)</td><td class="num" style="text-align:right">20 ml</td><td class="num muted" style="text-align:right">$0,06</td></tr>
+              </tbody>
+            </table>
+            <div style="display:flex;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);background:#fafaf9">
+              <div><div class="tiny muted">Costo</div><div class="b num">$0,93</div></div>
+              <div><div class="tiny muted">Precio</div><div class="b num">$3,50</div></div>
+              <div><div class="tiny muted">Margen</div><div class="b num" style="color:var(--ok)">73 %</div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph"><h2>Movimientos recientes</h2></div>
+            <div style="padding:6px 16px 10px;font-size:12px">
+              <div class="line"><span><span class="pill p-gray">Venta</span> Pan de perro</span><span class="num" style="color:var(--bad)">−3 und</span></div>
+              <div class="line"><span><span class="pill p-info">Compra</span> Papas · 1 saco 25 kg</span><span class="num" style="color:var(--ok)">+25,000 kg</span></div>
+              <div class="line"><span><span class="pill p-warn">Merma</span> Salsa de ajo vencida</span><span class="num" style="color:var(--bad)">−0,500 L</span></div>
+              <div class="line"><span><span class="pill p-gray">Ajuste</span> Conteo Salchicha</span><span class="num" style="color:var(--bad)">−2 und</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- =================== ADMIN MENÚ + QR =================== -->
+<div class="row">
+<div class="desk" id="s7-admin-menu">
+  <aside class="side">
+    <div class="brandmark"><span>Q</span>MesaQR</div>
+    <div class="bizsel"><span class="muted tiny">Negocio</span><b>Perros &amp; Burgers El Chamo</b>Sede Los Palos Grandes ▾</div>
+    <nav class="nav">
+      <a><i class="ic"></i>Inicio</a>
+      <a><i class="ic"></i>Mesas y pedidos</a>
+      <a><i class="ic"></i>Caja y pagos</a>
+      <a><i class="ic"></i>Cocina</a>
+      <div class="navh">Gestión</div>
+      <a class="on"><i class="ic"></i>Menú</a>
+      <a style="padding-left:38px;font-size:12px;color:#fff">Productos</a>
+      <a style="padding-left:38px;font-size:12px">Apariencia</a>
+      <a style="padding-left:38px;font-size:12px">Mesas y QR</a>
+      <a><i class="ic"></i>Inventario</a>
+      <a><i class="ic"></i>Reportes</a>
+      <a><i class="ic"></i>Configuración</a>
+    </nav>
+    <div class="sidefoot"><span class="muted tiny">Sesión</span><br><b style="color:#fff">José R. · Dueño</b></div>
+  </aside>
+  <section class="main">
+    <header class="head">
+      <h1>Menú · Productos</h1>
+      <div class="sp"></div>
+      <div class="btn">Importar Excel</div>
+      <div class="btn">Ver menú público ↗</div>
+      <div class="btn btn-brand">+ Nuevo producto</div>
+      <div class="avatar">JR</div>
+    </header>
+    <div class="body">
+      <div class="grid2">
+        <div class="panel">
+          <div class="ph"><div class="tabs"><span class="on">Perros (6)</span><span>Hamburguesas (5)</span><span>Arepas (8)</span><span>Acompañantes (4)</span><span>Bebidas (9)</span><span>+ Categoría</span></div></div>
+          <div class="prow" style="background:#fff7ed"><span class="drag">⋮⋮</span><div class="img"><svg width="48" height="48"><use href="#hotdog"/></svg></div><div style="flex:1"><div class="sb">Perro Especial</div><div class="tiny muted">Receta: 6 insumos · Costo $0,93 · Margen 73 %</div></div><div style="text-align:right;width:110px"><div class="b num">$3,50</div><div class="tiny muted num">Bs 859,25</div></div><div class="switch"></div></div>
+          <div class="prow"><span class="drag">⋮⋮</span><div class="img"><svg width="48" height="48"><use href="#hotdog"/></svg></div><div style="flex:1"><div class="sb">Perro Full Polaco <span class="pill p-brand">Popular</span></div><div class="tiny muted">Receta: 7 insumos · Costo $1,45 · Margen 71 %</div></div><div style="text-align:right;width:110px"><div class="b num">$5,00</div><div class="tiny muted num">Bs 1.227,50</div></div><div class="switch"></div></div>
+          <div class="prow"><span class="drag">⋮⋮</span><div class="img"><svg width="48" height="48"><use href="#hotdog"/></svg></div><div style="flex:1"><div class="sb">Perro Sencillo</div><div class="tiny muted">Receta: 4 insumos · Costo $0,62 · Margen 75 %</div></div><div style="text-align:right;width:110px"><div class="b num">$2,50</div><div class="tiny muted num">Bs 613,75</div></div><div class="switch"></div></div>
+          <div class="prow"><span class="drag">⋮⋮</span><div class="img" style="filter:grayscale(1);opacity:.6"><svg width="48" height="48"><use href="#fries"/></svg></div><div style="flex:1"><div class="sb">Papas Locas <span class="pill p-bad">Agotado por inventario</span></div><div class="tiny muted">Falta: Carne mechada (0 kg)</div></div><div style="text-align:right;width:110px"><div class="b num">$6,00</div><div class="tiny muted num">Bs 1.473,00</div></div><div class="switch off"></div></div>
+          <div class="prow"><span class="drag">⋮⋮</span><div class="img"><svg width="48" height="48"><use href="#arepa"/></svg></div><div style="flex:1"><div class="sb">Perro Arepa (Especial de la casa)</div><div class="tiny muted">Solo viernes y sábados · 6 pm – 11 pm</div></div><div style="text-align:right;width:110px"><div class="b num">$4,50</div><div class="tiny muted num">Bs 1.104,75</div></div><div class="switch"></div></div>
+          <div style="padding:16px">
+            <div class="sb" style="margin-bottom:10px">Mesas y códigos QR</div>
+            <div style="display:flex;gap:14px;align-items:center">
+              <div style="background:linear-gradient(135deg,#c2410c,#431407);border-radius:14px;padding:14px;color:#fff;text-align:center;width:170px">
+                <svg width="40" height="40"><use href="#logo"/></svg>
+                <div class="tiny b" style="margin:4px 0 8px">Escanea, pide y paga</div>
+                <div class="qr" style="margin:0 auto;width:110px;height:110px;padding:6px"><svg width="98" height="98"><use href="#qr"/></svg></div>
+                <div class="b" style="margin-top:8px">MESA 7</div>
+              </div>
+              <div style="flex:1">
+                <div class="muted" style="font-size:13px;line-height:1.5">16 mesas en 2 zonas (Salón, Terraza). Cada QR abre el menú identificando la mesa. Puedes regenerar el código si se daña o se copia.</div>
+                <div style="display:flex;gap:8px;margin-top:12px"><div class="btn btn-brand">Descargar PDF (16 QR)</div><div class="btn">+ Agregar mesa</div><div class="btn">Regenerar código</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column">
+          <div class="ph"><h2>Editar producto</h2><div style="flex:1"></div><span class="tiny muted">Guardado ✓</span></div>
+          <div style="padding:16px;flex:1">
+            <div style="height:150px;border-radius:12px;overflow:hidden;position:relative"><svg width="368" height="150" preserveAspectRatio="xMidYMid slice" viewBox="0 20 100 60"><use href="#hotdog"/></svg>
+              <span class="btn" style="position:absolute;right:10px;bottom:10px;padding:6px 10px">Cambiar foto</span></div>
+            <div class="lbl">Nombre</div><div class="field">Perro Especial</div>
+            <div class="lbl">Descripción</div><div class="field" style="line-height:1.4">Salchicha, papitas, repollo, cebolla, queso rallado y salsas de la casa.</div>
+            <div style="display:flex;gap:8px">
+              <div style="flex:1"><div class="lbl">Precio (USD)</div><div class="field num b">3,50</div></div>
+              <div style="flex:1"><div class="lbl">En Bs (tasa de hoy)</div><div class="field num muted">859,25</div></div>
+            </div>
+            <div class="lbl">Modificadores</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+              <span class="pill p-gray">Extra queso +$0,50</span><span class="pill p-gray">Extra tocineta +$1,00</span><span class="pill p-gray">Sin cebolla</span><span class="pill p-gray">Sin repollo</span><span class="pill p-brand">+ Agregar</span>
+            </div>
+            <div class="lbl">Etiquetas</div>
+            <div style="display:flex;gap:6px;margin-top:6px"><span class="pill p-brand">Popular</span><span class="pill p-gray">Picante</span><span class="pill p-gray">Vegetariano</span></div>
+            <div class="lbl">Estación de cocina</div><div class="field">Plancha ▾</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+</body>
+</html>
