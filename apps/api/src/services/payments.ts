@@ -1,11 +1,12 @@
 import type { Payment } from '@prisma/client';
 import {
-  EVENTS, PAYMENT_METHODS, bsToUsdCents, igtfOf, usdToBsCents,
+  EVENTS, PAYMENT_METHODS, bsToUsdCents, calcularCobro, igtfOf, repartirCobro, usdToBsCents, fmtUsd, fmtBs, type Montos,
   type BillDTO, type PaymentDTO, type PaymentMethodDTO, type PaymentMethodKind, type OrderSource,
 } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { HttpError, badRequest, notFound } from '../http.js';
 import type { Realtime } from '../realtime.js';
+import { requireShift } from './cash.js';
 
 export function toPaymentDTO(p: Payment & { table: { name: string } }): PaymentDTO {
   return {
@@ -126,6 +127,8 @@ export async function createPayment(opts: {
   }
 
   const verifyNow = !isCustomer;
+  // el dinero que recibe la caja entra al turno abierto (como en KiosPOS)
+  const shift = verifyNow ? await requireShift(tenantId) : null;
   const p = await prisma.payment.create({
     data: {
       tenantId, tableId, sessionId: bill.sessionId, kind: input.kind, currency: info.currency,
@@ -135,6 +138,7 @@ export async function createPayment(opts: {
       payerName: input.payerName?.trim() || null, receivedCents: input.receivedCents ?? null, changeCents,
       source, status: verifyNow ? 'VERIFIED' : 'REPORTED', createdById: userId ?? null,
       verifiedById: verifyNow ? userId ?? null : null, verifiedAt: verifyNow ? new Date() : null,
+      shiftId: shift?.id ?? null,
     },
     include: { table: { select: { name: true } } },
   });
@@ -168,6 +172,7 @@ export async function setPaymentStatus(opts: {
   const p = await prisma.payment.findFirst({ where: { id: paymentId, tenantId } });
   if (!p) throw notFound('Pago');
   if (p.status !== 'REPORTED') throw badRequest('Este pago ya fue procesado');
+  const shift = status === 'VERIFIED' ? await requireShift(tenantId) : null;
   let changeCents: number | null = p.changeCents;
   if (status === 'VERIFIED' && receivedCents != null) {
     changeCents = receivedCents - (p.amountCents + p.igtfCents);
@@ -180,6 +185,7 @@ export async function setPaymentStatus(opts: {
       verifiedById: userId,
       verifiedAt: new Date(),
       rejectReason: status === 'REJECTED' ? reason?.trim() || 'No llegó' : null,
+      shiftId: shift?.id ?? null,
       ...(receivedCents != null ? { receivedCents, changeCents } : {}),
     },
     include: { table: { select: { name: true } } },
@@ -189,4 +195,57 @@ export async function setPaymentStatus(opts: {
   rt.toTable(p.tableId, EVENTS.paymentUpdated, dto);
   if (status === 'VERIFIED') await closeIfPaid(tenantId, p.sessionId, rt);
   return dto;
+}
+
+/**
+ * Cobro en caja con una o varias formas de pago a la vez (pantalla portada de KiosPOS).
+ * El servidor RE-VALIDA con la misma regla de la pantalla (calcularCobro): si no cubre, no cobra.
+ */
+export async function createCobro(opts: {
+  tenantId: string; tableId: string; userId: string; montos: Montos; vueltoUsdCents?: number;
+  references?: Partial<Record<string, string>>; rt: Realtime;
+}) {
+  const { tenantId, tableId, userId, montos, vueltoUsdCents, references, rt } = opts;
+  const shift = await requireShift(tenantId);
+  const bill = await computeBill(tenantId, tableId);
+  if (!bill.sessionId || bill.totalCents === 0) throw badRequest('Esta mesa no tiene consumo por pagar');
+  if (bill.pendingCents > 0) throw badRequest('Esta mesa tiene pagos por verificar. Verifícalos o recházalos primero.');
+  const cuenta = bill.remainingCents;
+  if (cuenta <= 0) throw badRequest('La cuenta ya está pagada');
+  if (bill.rateBsCents <= 0) throw badRequest('Configura la tasa del día antes de cobrar');
+
+  const limpios: Montos = {};
+  for (const [k, v] of Object.entries(montos)) {
+    if (!(k in PAYMENT_METHODS)) throw badRequest('Forma de pago inválida');
+    if (v && v > 0) limpios[k as keyof Montos] = Math.round(v);
+  }
+  if (!Object.keys(limpios).length) throw badRequest('Escribe cuánto pagó el cliente');
+
+  const estado = calcularCobro(cuenta, bill.rateBsCents, limpios, bill.igtfBps, vueltoUsdCents);
+  if (!estado.cubre) throw badRequest(`Faltan ${fmtUsd(estado.faltaUsdC)} · ${fmtBs(estado.faltaBsC)}`);
+  const { filas } = repartirCobro(cuenta, bill.rateBsCents, limpios, bill.igtfBps);
+
+  const cobro = await prisma.$transaction(async (tx) => {
+    const c = await tx.cobro.create({
+      data: {
+        tenantId, sessionId: bill.sessionId!, tableId, shiftId: shift.id, cuentaUsdCents: cuenta, igtfUsdCents: estado.igtfC,
+        rateBsCents: bill.rateBsCents, vueltoUsdCents: estado.vueltoUsdC, vueltoBsCents: estado.vueltoBsC, createdById: userId,
+      },
+    });
+    for (const f of filas) {
+      await tx.payment.create({
+        data: {
+          tenantId, tableId, sessionId: bill.sessionId!, kind: f.kind, currency: PAYMENT_METHODS[f.kind].currency,
+          amountCents: f.entregadoC - f.igtfC, igtfCents: f.igtfC, appliedUsdCents: f.aplicadoUsdC, rateBsCents: bill.rateBsCents,
+          reference: references?.[f.kind]?.trim().slice(0, 40) || null, source: 'WAITER', status: 'VERIFIED',
+          createdById: userId, verifiedById: userId, verifiedAt: new Date(), shiftId: shift.id, cobroId: c.id,
+        },
+      });
+    }
+    return c;
+  });
+  rt.toTenant(tenantId, EVENTS.paymentUpdated, { cobroId: cobro.id, tableId });
+  rt.toTable(tableId, EVENTS.paymentUpdated, { status: 'VERIFIED' });
+  await closeIfPaid(tenantId, bill.sessionId, rt);
+  return { cobro, estado, bill: await computeBill(tenantId, tableId, bill.sessionId) };
 }

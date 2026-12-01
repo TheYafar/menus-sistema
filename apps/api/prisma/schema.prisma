@@ -301,8 +301,15 @@ model Payment {
   createdById     String?
   verifiedById    String?
   verifiedAt      DateTime?
+  /// Turno de caja en el que entró el dinero (al verificar o cobrar)
+  shiftId         String?
+  shift           CashShift?        @relation(fields: [shiftId], references: [id])
+  /// Cobro en caja del que forma parte (varias formas de pago a la vez)
+  cobroId         String?
+  cobro           Cobro?            @relation(fields: [cobroId], references: [id])
   createdAt       DateTime          @default(now())
 
+  @@index([shiftId])
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
   @@index([sessionId])
@@ -324,8 +331,60 @@ model CashShift {
   expectedUsdCents Int?
   expectedBsCents  Int?
   note             String?
+  /// Arqueo del cierre: por forma de pago, esperado / contado / diferencia
+  arqueo           Json?
+
+  payments  Payment[]
+  cobros    Cobro[]
+  movements CashMovement[]
 
   @@index([tenantId, closedAt])
+}
+
+/// Cobro hecho en caja (portado de KiosPOS): una cuenta pagada con una o varias formas
+/// de pago a la vez. El vuelto sale del efectivo de la gaveta.
+model Cobro {
+  id             String    @id @default(cuid())
+  tenantId       String
+  sessionId      String
+  tableId        String
+  shiftId        String
+  shift          CashShift @relation(fields: [shiftId], references: [id])
+  /// Lo cobrado de la cuenta (sin IGTF) y el IGTF, en centavos USD
+  cuentaUsdCents Int
+  igtfUsdCents   Int
+  rateBsCents    Int
+  vueltoUsdCents Int       @default(0)
+  vueltoBsCents  Int       @default(0)
+  createdById    String
+  createdAt      DateTime  @default(now())
+
+  payments Payment[]
+
+  @@index([shiftId])
+}
+
+enum CashMovementType {
+  GASTO // sale de la gaveta: compras menores, pagos
+  RETIRO // sale de la gaveta: el dueño se lleva efectivo
+  INGRESO // entra a la gaveta: más sencillo, préstamo
+}
+
+/// Gastos, retiros e ingresos de efectivo del turno (portado de KiosPOS MovimientoCaja).
+model CashMovement {
+  id          String           @id @default(cuid())
+  tenantId    String
+  shiftId     String
+  shift       CashShift        @relation(fields: [shiftId], references: [id])
+  type        CashMovementType
+  currency    Currency
+  amountCents Int
+  concept     String
+  userId      String
+  voided      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  @@index([shiftId])
 }
 
 model ModifierGroup {

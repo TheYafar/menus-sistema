@@ -4,7 +4,8 @@ import { PAYMENT_KINDS, PAYMENT_METHODS, type PaymentMethodDTO, type PaymentMeth
 import { prisma } from '../db.js';
 import { badRequest, notFound, parse, requireRole } from '../http.js';
 import type { Realtime } from '../realtime.js';
-import { computeBill, createPayment, setPaymentStatus, toPaymentDTO } from '../services/payments.js';
+import { computeBill, createCobro, createPayment, setPaymentStatus, toPaymentDTO } from '../services/payments.js';
+import { closeShift, currentShift, openShift, requireShift, shiftSummary } from '../services/cash.js';
 
 const kindSchema = z.enum(PAYMENT_KINDS as [PaymentMethodKind, ...PaymentMethodKind[]]);
 
@@ -98,68 +99,75 @@ export async function paymentRoutes(app: FastifyInstance, rt: Realtime) {
     return setPaymentStatus({ tenantId: req.user.tenantId, paymentId: req.params.id, status: 'REJECTED', userId: req.user.sub, reason, rt });
   });
 
-  // ---------- Turno de caja ----------
-  async function summary(tenantId: string, since: Date) {
-    const rows = await prisma.payment.findMany({ where: { tenantId, status: 'VERIFIED', verifiedAt: { gte: since } } });
-    const byKind = PAYMENT_KINDS.map((kind) => {
-      const list = rows.filter((r) => r.kind === kind);
-      return {
-        kind,
-        count: list.length,
-        amountCents: list.reduce((s, r) => s + r.amountCents, 0),
-        igtfCents: list.reduce((s, r) => s + r.igtfCents, 0),
-        appliedUsdCents: list.reduce((s, r) => s + r.appliedUsdCents, 0),
-        changeCents: list.reduce((s, r) => s + (r.changeCents ?? 0), 0),
-      };
-    });
-    const k = (kind: PaymentMethodKind) => byKind.find((b) => b.kind === kind)!;
-    return {
-      byKind,
-      totalUsdCents: rows.reduce((s, r) => s + r.appliedUsdCents, 0),
-      igtfUsdCents: rows.filter((r) => r.currency === 'USD').reduce((s, r) => s + r.igtfCents, 0),
-      count: rows.length,
-      cashUsdCents: k('EFECTIVO_USD').amountCents + k('EFECTIVO_USD').igtfCents - k('EFECTIVO_USD').changeCents,
-      cashBsCents: k('EFECTIVO_BS').amountCents - k('EFECTIVO_BS').changeCents,
-    };
-  }
+  // ---------- Cobro en caja (varias formas de pago a la vez) ----------
+  app.post('/cobros', cash, async (req, reply) => {
+    const body = parse(
+      z.object({
+        tableId: z.string().min(1),
+        montos: z.record(kindSchema, z.number().int().min(0).max(10_000_000_000)),
+        vueltoUsdCents: z.number().int().min(0).max(10_000_000_000).optional(),
+        references: z.record(z.string(), z.string().max(40)).optional(),
+      }),
+      req.body,
+    );
+    const t = await prisma.diningTable.findFirst({ where: { id: body.tableId, tenantId: req.user.tenantId } });
+    if (!t) throw notFound('Mesa');
+    const r = await createCobro({ tenantId: t.tenantId, tableId: t.id, userId: req.user.sub, montos: body.montos, vueltoUsdCents: body.vueltoUsdCents, references: body.references, rt });
+    reply.status(201);
+    return r;
+  });
 
+  // ---------- Turno de caja (portado de KiosPOS) ----------
   app.get('/cash/current', cash, async (req) => {
     const tenantId = req.user.tenantId;
-    const shift = await prisma.cashShift.findFirst({ where: { tenantId, closedAt: null }, orderBy: { openedAt: 'desc' } });
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const s = await summary(tenantId, shift?.openedAt ?? startOfDay);
+    const shift = await currentShift(tenantId);
     const pending = await prisma.payment.count({ where: { tenantId, status: 'REPORTED' } });
-    return {
-      shift,
-      since: (shift?.openedAt ?? startOfDay).toISOString(),
-      pending,
-      ...s,
-      expectedUsdCents: (shift?.openingUsdCents ?? 0) + s.cashUsdCents,
-      expectedBsCents: (shift?.openingBsCents ?? 0) + s.cashBsCents,
-    };
+    if (!shift) return { shift: null, pending };
+    const sum = await shiftSummary(shift);
+    const movs = await prisma.cashMovement.findMany({ where: { shiftId: shift.id }, orderBy: { createdAt: 'desc' } });
+    return { ...sum, pending, movementList: movs };
   });
 
   app.post('/cash/open', cash, async (req, reply) => {
-    const body = parse(z.object({ openingUsdCents: z.number().int().min(0).default(0), openingBsCents: z.number().int().min(0).default(0) }), req.body);
-    const tenantId = req.user.tenantId;
-    if (await prisma.cashShift.findFirst({ where: { tenantId, closedAt: null } })) throw badRequest('Ya hay una caja abierta');
+    const body = parse(z.object({ openingUsdCents: z.number().int().min(0).max(100_000_000).default(0), openingBsCents: z.number().int().min(0).max(10_000_000_000).default(0) }), req.body);
     reply.status(201);
-    return prisma.cashShift.create({ data: { tenantId, openedById: req.user.sub, ...body } });
+    return openShift(req.user.tenantId, req.user.sub, body.openingUsdCents, body.openingBsCents);
   });
 
+  /** Cierre por arqueo: lo contado en cada forma de pago (null = no se contó). */
   app.post('/cash/close', cash, async (req) => {
-    const body = parse(z.object({ countedUsdCents: z.number().int().min(0), countedBsCents: z.number().int().min(0), note: z.string().max(200).optional() }), req.body);
-    const tenantId = req.user.tenantId;
-    const shift = await prisma.cashShift.findFirst({ where: { tenantId, closedAt: null } });
-    if (!shift) throw badRequest('No hay una caja abierta');
-    const s = await summary(tenantId, shift.openedAt);
-    const expectedUsdCents = shift.openingUsdCents + s.cashUsdCents;
-    const expectedBsCents = shift.openingBsCents + s.cashBsCents;
-    const closed = await prisma.cashShift.update({
-      where: { id: shift.id },
-      data: { closedAt: new Date(), closedById: req.user.sub, ...body, expectedUsdCents, expectedBsCents },
-    });
-    return { shift: closed, ...s, expectedUsdCents, expectedBsCents, diffUsdCents: body.countedUsdCents - expectedUsdCents, diffBsCents: body.countedBsCents - expectedBsCents };
+    const body = parse(
+      z.object({ counted: z.record(kindSchema, z.number().int().min(0).max(10_000_000_000).nullable()), note: z.string().max(500).optional() }),
+      req.body,
+    );
+    return closeShift(req.user.tenantId, req.user.sub, body.counted, body.note);
+  });
+
+  /** Gastos, retiros e ingresos de efectivo del turno abierto. */
+  app.post('/cash/movements', cash, async (req, reply) => {
+    const body = parse(
+      z.object({
+        type: z.enum(['GASTO', 'RETIRO', 'INGRESO']),
+        currency: z.enum(['USD', 'VES']),
+        amountCents: z.number().int().min(1).max(10_000_000_000),
+        concept: z.string().trim().min(2, 'Escribe en qué se usó o de dónde viene el dinero').max(120),
+      }),
+      req.body,
+    );
+    const shift = await requireShift(req.user.tenantId);
+    reply.status(201);
+    return prisma.cashMovement.create({ data: { ...body, tenantId: req.user.tenantId, shiftId: shift.id, userId: req.user.sub } });
+  });
+
+  app.delete<{ Params: { id: string } }>('/cash/movements/:id', cash, async (req, reply) => {
+    const shift = await requireShift(req.user.tenantId);
+    const r = await prisma.cashMovement.updateMany({ where: { id: req.params.id, tenantId: req.user.tenantId, shiftId: shift.id }, data: { voided: true } });
+    if (!r.count) throw notFound('Movimiento');
+    reply.status(204);
+  });
+
+  /** Turnos cerrados (para el dueño/encargado). */
+  app.get('/cash/shifts', admin, async (req) => {
+    return prisma.cashShift.findMany({ where: { tenantId: req.user.tenantId, closedAt: { not: null } }, orderBy: { closedAt: 'desc' }, take: 60 });
   });
 }

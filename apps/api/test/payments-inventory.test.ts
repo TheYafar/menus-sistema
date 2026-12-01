@@ -113,8 +113,9 @@ describe('ingredientes e inventario', () => {
 });
 
 describe('pagos y caja', () => {
-  async function withOrder() {
+  async function withOrder(open = true) {
     const b = await newBusiness();
+    if (open) await inject({ method: 'POST', url: '/api/cash/open', headers: auth(b.token), payload: { openingUsdCents: 0, openingBsCents: 0 } });
     const prod = (await inject({ method: 'POST', url: '/api/products', headers: auth(b.token), payload: { categoryId: b.cat.id, name: 'Combo', priceCents: 1000 } })).json();
     await inject({
       method: 'PUT', url: '/api/payment-methods', headers: auth(b.token),
@@ -178,13 +179,15 @@ describe('pagos y caja', () => {
     const t = ((await inject({ method: 'GET', url: '/api/tables', headers: auth(token) })).json() as TableDTO[]).find((x) => x.id === tables[0].id)!;
     expect(t.session).toBeNull();
 
-    // resumen de caja
+    // resumen del turno
     const sum = (await inject({ method: 'GET', url: '/api/cash/current', headers: auth(token) })).json();
     expect(sum.totalUsdCents).toBe(2000);
     expect(sum.igtfUsdCents).toBe(30);
-    // efectivo neto que quedó en caja: $10 + IGTF $0,30 - vuelto $9,70 = $0,60
-    expect(sum.cashUsdCents).toBe(60);
-    expect(sum.byKind.find((k: { kind: string }) => k.kind === 'PAGO_MOVIL').amountCents).toBe(245500);
+    const row = (k: string) => sum.rows.find((r: { kind: string }) => r.kind === k);
+    // efectivo en gaveta: fondo 0 + $10,30 recibidos - vuelto $9,70 = $0,60
+    expect(row('EFECTIVO_USD').expectedCents).toBe(60);
+    expect(row('PAGO_MOVIL').expectedCents).toBe(245500);
+    expect(row('PAGO_MOVIL').digital).toBe(true);
   });
 
   it('pagar exactamente lo que falta en Bs cubre la cuenta sin diferencias de redondeo', async () => {
@@ -199,16 +202,80 @@ describe('pagos y caja', () => {
     expect(bill.sessionId).toBeNull(); // mesa cerrada
   });
 
-  it('apertura y cierre de caja con diferencia', async () => {
+  it('sin turno abierto no se cobra ni se verifica (como KiosPOS)', async () => {
+    const { token, qr, tables } = await withOrder(false);
+    const pm = (await inject({ method: 'POST', url: `/api/public/t/${qr}/payments`, payload: { kind: 'PAGO_MOVIL', reference: '123456' } })).json();
+    const v = await inject({ method: 'PATCH', url: `/api/payments/${pm.id}/verify`, headers: auth(token), payload: {} });
+    expect(v.statusCode).toBe(409);
+    expect(v.json().error).toMatch(/caja está cerrada/);
+    const c = await inject({ method: 'POST', url: '/api/cobros', headers: auth(token), payload: { tableId: tables[0].id, montos: { EFECTIVO_USD: 2000 } } });
+    expect(c.statusCode).toBe(409);
+    expect((await inject({ method: 'POST', url: '/api/cash/movements', headers: auth(token), payload: { type: 'GASTO', currency: 'USD', amountCents: 100, concept: 'Hielo' } })).statusCode).toBe(409);
+  });
+
+  it('cobro mixto en caja: $ + pago móvil, IGTF, vuelto en $ y Bs; el servidor re-valida', async () => {
     const { token, tables } = await withOrder();
+    const tableId = tables[0].id;
+    // cuenta $20. Paga Bs 1.227,50 ($5) por pago móvil y $20 en efectivo.
+    // IGTF: 3% de min($20, $20) = $0,60 -> total $20,60. Cubierto $25 -> vuelto $4,40
+    // no cubre -> el servidor lo rechaza aunque la pantalla se equivoque
+    const corto = await inject({ method: 'POST', url: '/api/cobros', headers: auth(token), payload: { tableId, montos: { EFECTIVO_USD: 1000 } } });
+    expect(corto.statusCode).toBe(400);
+    expect(corto.json().error).toMatch(/Faltan/);
+
+    const r = await inject({
+      method: 'POST', url: '/api/cobros', headers: auth(token),
+      payload: { tableId, montos: { PAGO_MOVIL: 122750, EFECTIVO_USD: 2000 }, vueltoUsdCents: 400, references: { PAGO_MOVIL: '778899' } },
+    });
+    expect(r.statusCode).toBe(201);
+    const { cobro, estado } = r.json();
+    expect(estado.cubre).toBe(true);
+    expect(cobro.igtfUsdCents).toBe(60);
+    expect(cobro.vueltoUsdCents).toBe(400); // $4 en billetes
+    expect(cobro.vueltoBsCents).toBe(Math.round((40 * 24550) / 100)); // $0,40 en Bs
+
+    // la mesa se cerró sola
+    const t = ((await inject({ method: 'GET', url: '/api/tables', headers: auth(token) })).json() as TableDTO[]).find((x) => x.id === tableId)!;
+    expect(t.session).toBeNull();
+
+    const sum = (await inject({ method: 'GET', url: '/api/cash/current', headers: auth(token) })).json();
+    expect(sum.totalUsdCents).toBe(2000); // lo aplicado a la cuenta, exacto
+    expect(sum.cobros).toBe(1);
+    const row = (k: string) => sum.rows.find((x: { kind: string }) => x.kind === k);
+    expect(row('PAGO_MOVIL').expectedCents).toBe(122750);
+    // gaveta $: entró $20 (incluye IGTF) - $4 de vuelto = $16
+    expect(row('EFECTIVO_USD').expectedCents).toBe(1600);
+    // gaveta Bs: salió el vuelto en Bs
+    expect(row('EFECTIVO_BS').expectedCents).toBe(-Math.round((40 * 24550) / 100));
+  });
+
+  it('movimientos de caja y cierre por arqueo forma por forma', async () => {
+    const { token, tables } = await withOrder(false);
     await inject({ method: 'POST', url: '/api/cash/open', headers: auth(token), payload: { openingUsdCents: 2000, openingBsCents: 100000 } });
     expect((await inject({ method: 'POST', url: '/api/cash/open', headers: auth(token), payload: {} })).statusCode).toBe(400);
-    await inject({ method: 'POST', url: '/api/payments', headers: auth(token), payload: { tableId: tables[0].id, kind: 'EFECTIVO_USD', amountCents: 2000 } });
-    const close = (await inject({ method: 'POST', url: '/api/cash/close', headers: auth(token), payload: { countedUsdCents: 4000, countedBsCents: 100000 } })).json();
-    // esperado: fondo $20 + $20 + IGTF $0,60 = $40,60 ; contado $40 -> falta $0,60
-    expect(close.expectedUsdCents).toBe(4060);
+    // cobra $20 exactos en efectivo + IGTF $0,60 = $20,60
+    await inject({ method: 'POST', url: '/api/cobros', headers: auth(token), payload: { tableId: tables[0].id, montos: { EFECTIVO_USD: 2060 } } });
+    // gasto de $3 (hielo), ingreso de Bs 500 (sencillo); un gasto anulado no cuenta
+    await inject({ method: 'POST', url: '/api/cash/movements', headers: auth(token), payload: { type: 'GASTO', currency: 'USD', amountCents: 300, concept: 'Hielo' } });
+    await inject({ method: 'POST', url: '/api/cash/movements', headers: auth(token), payload: { type: 'INGRESO', currency: 'VES', amountCents: 50000, concept: 'Sencillo' } });
+    const anul = (await inject({ method: 'POST', url: '/api/cash/movements', headers: auth(token), payload: { type: 'RETIRO', currency: 'USD', amountCents: 999, concept: 'Error' } })).json();
+    expect((await inject({ method: 'DELETE', url: `/api/cash/movements/${anul.id}`, headers: auth(token) })).statusCode).toBe(204);
+    expect((await inject({ method: 'POST', url: '/api/cash/movements', headers: auth(token), payload: { type: 'GASTO', currency: 'USD', amountCents: 100, concept: '' } })).statusCode).toBe(400);
+
+    const cur = (await inject({ method: 'GET', url: '/api/cash/current', headers: auth(token) })).json();
+    // $: fondo 20 + 20,60 - 3 = 37,60 ; Bs: fondo 1.000 + 500 = 1.500
+    expect(cur.expectedUsdCents).toBe(3760);
+    expect(cur.expectedBsCents).toBe(150000);
+
+    const close = (await inject({ method: 'POST', url: '/api/cash/close', headers: auth(token), payload: { counted: { EFECTIVO_USD: 3700, EFECTIVO_BS: 150000 }, note: 'Faltó un billete' } })).json();
     expect(close.diffUsdCents).toBe(-60);
     expect(close.diffBsCents).toBe(0);
+    const fila = close.arqueo.find((a: { kind: string }) => a.kind === 'EFECTIVO_USD');
+    expect(fila).toMatchObject({ expectedCents: 3760, countedCents: 3700, diffCents: -60 });
+    // cerrado: ya no hay turno y aparece en el historial
+    expect((await inject({ method: 'GET', url: '/api/cash/current', headers: auth(token) })).json().shift).toBeNull();
+    const hist = (await inject({ method: 'GET', url: '/api/cash/shifts', headers: auth(token) })).json();
+    expect(hist[0].note).toBe('Faltó un billete');
   });
 
   it('otro negocio no puede ver ni verificar pagos ajenos; mesonero no puede cobrar', async () => {
