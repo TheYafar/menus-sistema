@@ -1,0 +1,271 @@
+// Modelo de datos de MesaQR.
+// Regla multi-negocio: toda tabla de negocio lleva tenantId y toda consulta
+// del personal se filtra por el tenantId del usuario autenticado.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  CASHIER
+  WAITER
+  KITCHEN
+}
+
+enum ModifierKind {
+  REMOVE // "sin cebolla" (sin costo)
+  ADD // extras: "extra queso +$0,50" (varios)
+  CHOOSE // elegir una: tamaño, término, sabor
+}
+
+enum OrderStatus {
+  RECEIVED
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderSource {
+  CUSTOMER
+  WAITER
+}
+
+enum SessionStatus {
+  OPEN
+  BILL_REQUESTED
+  CLOSED
+}
+
+enum CallKind {
+  WAITER
+  BILL
+}
+
+enum CallStatus {
+  PENDING
+  ATTENDED
+}
+
+model Tenant {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  name          String
+  logoUrl       String?
+  primaryColor  String?
+  /// Céntimos de Bs por 1 USD (24550 = Bs 245,50)
+  rateBsCents   Int       @default(0)
+  rateUpdatedAt DateTime?
+  /// Contador para numerar pedidos por negocio (#1, #2, ...)
+  orderSeq      Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  users      User[]
+  tables     DiningTable[]
+  categories Category[]
+  products   Product[]
+  sessions   TableSession[]
+  orders     Order[]
+  calls      ServiceCall[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  orders Order[]
+
+  @@index([tenantId])
+}
+
+model DiningTable {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  zone      String?
+  /// Token aleatorio que va dentro del QR. Se puede regenerar.
+  qrToken   String   @unique
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  sessions TableSession[]
+  orders   Order[]
+  calls    ServiceCall[]
+
+  @@index([tenantId])
+}
+
+model Category {
+  id        String  @id @default(cuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+
+  products Product[]
+
+  @@index([tenantId])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  /// Precio en centavos de USD
+  priceCents  Int
+  imageUrl    String?
+  /// Estación de cocina: "Plancha", "Barra", ...
+  station     String?
+  available   Boolean  @default(true)
+  tags        String[] @default([])
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  groups ModifierGroup[]
+
+  @@index([tenantId])
+  @@index([categoryId])
+}
+
+model ModifierGroup {
+  id        String       @id @default(cuid())
+  productId String
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  kind      ModifierKind
+  required  Boolean      @default(false)
+  /// Máximo de opciones a elegir (null = sin límite). CHOOSE siempre es 1.
+  maxSelect Int?
+  sortOrder Int          @default(0)
+
+  modifiers Modifier[]
+
+  @@index([productId])
+}
+
+model Modifier {
+  id         String        @id @default(cuid())
+  groupId    String
+  group      ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name       String
+  priceCents Int           @default(0)
+  sortOrder  Int           @default(0)
+
+  @@index([groupId])
+}
+
+/// Cuenta abierta de una mesa: acumula pedidos hasta que se cierra.
+model TableSession {
+  id       String        @id @default(cuid())
+  tenantId String
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tableId  String
+  table    DiningTable   @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  status   SessionStatus @default(OPEN)
+  openedAt DateTime      @default(now())
+  closedAt DateTime?
+
+  orders Order[]
+  calls  ServiceCall[]
+
+  @@index([tenantId, status])
+  @@index([tableId, status])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  tenantId        String
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number          Int
+  sessionId       String?
+  session         TableSession? @relation(fields: [sessionId], references: [id])
+  tableId         String?
+  table           DiningTable?  @relation(fields: [tableId], references: [id])
+  source          OrderSource
+  status          OrderStatus   @default(RECEIVED)
+  /// Comentario general para el chef / mesonero
+  note            String?
+  totalCents      Int
+  /// Tasa congelada al momento del pedido
+  rateBsCents     Int
+  createdByUserId String?
+  createdBy       User?         @relation(fields: [createdByUserId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  items OrderItem[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([sessionId])
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  /// Copia del nombre y precio al momento del pedido
+  name           String
+  qty            Int
+  unitPriceCents Int
+  totalCents     Int
+  note           String?
+  station        String?
+
+  modifiers OrderItemModifier[]
+
+  @@index([orderId])
+}
+
+model OrderItemModifier {
+  id          String       @id @default(cuid())
+  orderItemId String
+  orderItem   OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierId  String?
+  groupName   String
+  name        String
+  kind        ModifierKind
+  priceCents  Int
+
+  @@index([orderItemId])
+}
+
+/// "Llamar al mesonero" / "Pedir la cuenta"
+model ServiceCall {
+  id         String        @id @default(cuid())
+  tenantId   String
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tableId    String
+  table      DiningTable   @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  sessionId  String?
+  session    TableSession? @relation(fields: [sessionId], references: [id])
+  kind       CallKind
+  message    String?
+  status     CallStatus    @default(PENDING)
+  createdAt  DateTime      @default(now())
+  attendedAt DateTime?
+
+  @@index([tenantId, status])
+}

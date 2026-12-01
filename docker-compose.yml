@@ -1,0 +1,15 @@
+# Servicios de desarrollo: PostgreSQL y Redis
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mesaqr
+      POSTGRES_PASSWORD: mesaqr
+      POSTGRES_DB: mesaqr
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+volumes:
+  pgdata:

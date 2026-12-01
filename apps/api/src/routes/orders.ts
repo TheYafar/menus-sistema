@@ -1,0 +1,91 @@
+import type { FastifyInstance } from 'fastify';
+import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { EVENTS } from '@mesaqr/shared';
+import { prisma } from '../db.js';
+import { notFound, parse, requireRole } from '../http.js';
+import { orderInclude, toCallDTO, toOrderDTO } from '../mappers.js';
+import type { Realtime } from '../realtime.js';
+import { createOrder } from '../services/orders.js';
+import { newOrderSchema } from './public.js';
+
+export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
+  const staff = { onRequest: [app.authenticate] };
+
+  /** Pedidos activos (no entregados ni cancelados) + los cerrados de las últimas horas. */
+  app.get<{ Querystring: { scope?: 'active' | 'today' } }>('/orders', staff, async (req) => {
+    const tenantId = req.user.tenantId;
+    const scope = req.query.scope ?? 'active';
+    const where: Prisma.OrderWhereInput =
+      scope === 'active'
+        ? { tenantId, status: { in: ['RECEIVED', 'PREPARING', 'READY'] } }
+        : { tenantId, createdAt: { gte: new Date(Date.now() - 18 * 3600_000) } };
+    const orders = await prisma.order.findMany({
+      where,
+      include: orderInclude,
+      orderBy: { createdAt: 'asc' },
+      take: 300,
+    });
+    return orders.map(toOrderDTO);
+  });
+
+  /** El mesonero toma un pedido para una mesa. */
+  app.post(
+    '/orders',
+    { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'CASHIER', 'WAITER')] },
+    async (req, reply) => {
+      const body = parse(newOrderSchema.extend({ tableId: z.string().min(1) }), req.body);
+      const table = await prisma.diningTable.findFirst({ where: { id: body.tableId, tenantId: req.user.tenantId } });
+      if (!table) throw notFound('Mesa');
+      const order = await createOrder({
+        tenantId: req.user.tenantId,
+        tableId: table.id,
+        input: body,
+        source: 'WAITER',
+        userId: req.user.sub,
+        rt,
+      });
+      reply.status(201);
+      return order;
+    },
+  );
+
+  app.patch<{ Params: { id: string } }>('/orders/:id/status', staff, async (req) => {
+    const { status } = parse(z.object({ status: z.enum(['RECEIVED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']) }), req.body);
+    const tenantId = req.user.tenantId;
+    const r = await prisma.order.updateMany({ where: { id: req.params.id, tenantId }, data: { status } });
+    if (!r.count) throw notFound('Pedido');
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: req.params.id }, include: orderInclude });
+    const dto = toOrderDTO(order);
+    rt.toTenant(tenantId, EVENTS.orderUpdated, dto);
+    if (order.tableId) {
+      rt.toTable(order.tableId, EVENTS.orderUpdated, dto);
+      rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId: order.tableId });
+    }
+    return dto;
+  });
+
+  /** Llamados pendientes: "llamar al mesonero" y "pedir la cuenta". */
+  app.get('/calls', staff, async (req) => {
+    const calls = await prisma.serviceCall.findMany({
+      where: { tenantId: req.user.tenantId, status: 'PENDING' },
+      include: { table: { select: { name: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return calls.map(toCallDTO);
+  });
+
+  app.patch<{ Params: { id: string } }>('/calls/:id/attend', staff, async (req) => {
+    const tenantId = req.user.tenantId;
+    const r = await prisma.serviceCall.updateMany({
+      where: { id: req.params.id, tenantId },
+      data: { status: 'ATTENDED', attendedAt: new Date() },
+    });
+    if (!r.count) throw notFound('Llamado');
+    const call = await prisma.serviceCall.findUniqueOrThrow({ where: { id: req.params.id }, include: { table: { select: { name: true } } } });
+    const dto = toCallDTO(call);
+    rt.toTenant(tenantId, EVENTS.callUpdated, dto);
+    rt.toTable(call.tableId, EVENTS.callUpdated, dto);
+    return dto;
+  });
+}

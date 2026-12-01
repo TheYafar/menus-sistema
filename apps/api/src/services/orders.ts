@@ -1,0 +1,112 @@
+import { EVENTS, type NewOrderInput, type OrderSource } from '@mesaqr/shared';
+import { prisma } from '../db.js';
+import { cleanNote, priceOrder, type PricingProduct } from '../domain/pricing.js';
+import { HttpError } from '../http.js';
+import { orderInclude, toOrderDTO } from '../mappers.js';
+import type { Realtime } from '../realtime.js';
+
+/** Máximo de pedidos que una misma mesa puede enviar por minuto desde el QR. */
+export const CUSTOMER_ORDERS_PER_MINUTE = 5;
+
+/** Devuelve la cuenta abierta de la mesa o la crea. */
+export async function getOrOpenSession(tenantId: string, tableId: string) {
+  const open = await prisma.tableSession.findFirst({
+    where: { tenantId, tableId, status: { in: ['OPEN', 'BILL_REQUESTED'] } },
+    orderBy: { openedAt: 'desc' },
+  });
+  return open ?? prisma.tableSession.create({ data: { tenantId, tableId } });
+}
+
+export async function createOrder(opts: {
+  tenantId: string;
+  tableId: string;
+  input: NewOrderInput;
+  source: OrderSource;
+  userId?: string;
+  rt: Realtime;
+}) {
+  const { tenantId, tableId, input, source, userId, rt } = opts;
+
+  if (source === 'CUSTOMER') {
+    const since = new Date(Date.now() - 60_000);
+    const recent = await prisma.order.count({ where: { tenantId, tableId, source: 'CUSTOMER', createdAt: { gte: since } } });
+    if (recent >= CUSTOMER_ORDERS_PER_MINUTE) {
+      throw new HttpError(429, 'Demasiados pedidos seguidos desde esta mesa. Espera un momento o llama al mesonero.');
+    }
+  }
+
+  const productIds = [...new Set(input.items.map((i) => i.productId))];
+  const rows = await prisma.product.findMany({
+    where: { tenantId, id: { in: productIds } },
+    include: { groups: { include: { modifiers: true } } },
+  });
+  const products = new Map<string, PricingProduct>(rows.map((p) => [p.id, p]));
+  const priced = priceOrder(input.items, products);
+
+  const session = await getOrOpenSession(tenantId, tableId);
+
+  const order = await prisma.$transaction(async (tx) => {
+    const tenant = await tx.tenant.update({
+      where: { id: tenantId },
+      data: { orderSeq: { increment: 1 } },
+      select: { orderSeq: true, rateBsCents: true },
+    });
+    // un pedido nuevo reabre la cuenta si ya la habían pedido
+    if (session.status === 'BILL_REQUESTED') {
+      await tx.tableSession.update({ where: { id: session.id }, data: { status: 'OPEN' } });
+    }
+    return tx.order.create({
+      data: {
+        tenantId,
+        number: tenant.orderSeq,
+        sessionId: session.id,
+        tableId,
+        source,
+        note: cleanNote(input.note),
+        totalCents: priced.totalCents,
+        rateBsCents: tenant.rateBsCents,
+        createdByUserId: userId ?? null,
+        items: {
+          create: priced.items.map((it) => ({
+            productId: it.productId,
+            name: it.name,
+            qty: it.qty,
+            unitPriceCents: it.unitPriceCents,
+            totalCents: it.totalCents,
+            note: it.note,
+            station: it.station,
+            modifiers: {
+              create: it.modifiers.map((m) => ({
+                modifierId: m.modifierId,
+                groupName: m.groupName,
+                name: m.name,
+                kind: m.kind,
+                priceCents: m.priceCents,
+              })),
+            },
+          })),
+        },
+      },
+      include: orderInclude,
+    });
+  });
+
+  const dto = toOrderDTO(order);
+  rt.toTenant(tenantId, EVENTS.orderNew, dto);
+  rt.toTable(tableId, EVENTS.orderNew, dto);
+  rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId });
+  return dto;
+}
+
+/** Pedidos y total de la cuenta abierta de una mesa. */
+export async function getSessionSummary(tenantId: string, tableId: string) {
+  const session = await prisma.tableSession.findFirst({
+    where: { tenantId, tableId, status: { in: ['OPEN', 'BILL_REQUESTED'] } },
+    orderBy: { openedAt: 'desc' },
+    include: { orders: { include: orderInclude, orderBy: { createdAt: 'asc' } } },
+  });
+  if (!session) return null;
+  const orders = session.orders.map(toOrderDTO);
+  const totalCents = orders.filter((o) => o.status !== 'CANCELLED').reduce((s, o) => s + o.totalCents, 0);
+  return { id: session.id, status: session.status, openedAt: session.openedAt.toISOString(), totalCents, orders };
+}

@@ -1,0 +1,94 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { EVENTS, type PublicMenuDTO } from '@mesaqr/shared';
+import { prisma } from '../db.js';
+import { HttpError, notFound, parse } from '../http.js';
+import { productInclude, toCategoryDTO, toCallDTO, toTenantDTO } from '../mappers.js';
+import type { Realtime } from '../realtime.js';
+import { createOrder, getOrOpenSession, getSessionSummary } from '../services/orders.js';
+
+export const newOrderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1).max(40),
+        qty: z.number().int().min(1).max(50),
+        modifierIds: z.array(z.string().max(40)).max(40).default([]),
+        note: z.string().max(280).optional(),
+      }),
+    )
+    .min(1, 'El pedido está vacío')
+    .max(60),
+  note: z.string().max(280).optional(),
+});
+
+const callSchema = z.object({
+  kind: z.enum(['WAITER', 'BILL']),
+  message: z.string().trim().max(140).optional(),
+});
+
+/** Rutas públicas: las usa el teléfono del cliente tras escanear el QR (sin login). */
+export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
+  async function tableByToken(qrToken: string) {
+    const table = await prisma.diningTable.findUnique({ where: { qrToken }, include: { tenant: true } });
+    if (!table || !table.active) throw notFound('Mesa');
+    return table;
+  }
+
+  app.get<{ Params: { qrToken: string } }>('/public/t/:qrToken', async (req): Promise<PublicMenuDTO> => {
+    const table = await tableByToken(req.params.qrToken);
+    const categories = await prisma.category.findMany({
+      where: { tenantId: table.tenantId, active: true },
+      orderBy: { sortOrder: 'asc' },
+      include: { products: { orderBy: { sortOrder: 'asc' }, include: productInclude } },
+    });
+    return {
+      tenant: toTenantDTO(table.tenant),
+      table: { id: table.id, name: table.name, zone: table.zone },
+      categories: categories.filter((c) => c.products.length).map(toCategoryDTO),
+    };
+  });
+
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/orders', async (req, reply) => {
+    const table = await tableByToken(req.params.qrToken);
+    const input = parse(newOrderSchema, req.body);
+    const order = await createOrder({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt });
+    reply.status(201);
+    return order;
+  });
+
+  /** Cuenta de la mesa: todos los pedidos de la sesión abierta y su total. */
+  app.get<{ Params: { qrToken: string } }>('/public/t/:qrToken/session', async (req) => {
+    const table = await tableByToken(req.params.qrToken);
+    return (await getSessionSummary(table.tenantId, table.id)) ?? { id: null, status: null, totalCents: 0, orders: [] };
+  });
+
+  /** Llamar al mesonero o pedir la cuenta. */
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/calls', async (req, reply) => {
+    const table = await tableByToken(req.params.qrToken);
+    const body = parse(callSchema, req.body);
+
+    // evita spam: un solo llamado pendiente de cada tipo por mesa
+    const pending = await prisma.serviceCall.findFirst({
+      where: { tenantId: table.tenantId, tableId: table.id, kind: body.kind, status: 'PENDING' },
+      include: { table: { select: { name: true } } },
+    });
+    if (pending) return toCallDTO(pending);
+
+    const session = await getOrOpenSession(table.tenantId, table.id);
+    if (body.kind === 'BILL') {
+      const summary = await getSessionSummary(table.tenantId, table.id);
+      if (!summary || summary.totalCents === 0) throw new HttpError(400, 'Todavía no hay consumo en esta mesa');
+      await prisma.tableSession.update({ where: { id: session.id }, data: { status: 'BILL_REQUESTED' } });
+    }
+    const call = await prisma.serviceCall.create({
+      data: { tenantId: table.tenantId, tableId: table.id, sessionId: session.id, kind: body.kind, message: body.message || null },
+      include: { table: { select: { name: true } } },
+    });
+    const dto = toCallDTO(call);
+    rt.toTenant(table.tenantId, EVENTS.callNew, dto);
+    rt.toTenant(table.tenantId, EVENTS.tableUpdated, { tableId: table.id });
+    reply.status(201);
+    return dto;
+  });
+}
