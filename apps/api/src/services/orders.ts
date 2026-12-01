@@ -1,6 +1,7 @@
 import { EVENTS, type NewOrderInput, type OrderSource } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { cleanNote, priceOrder, type PricingProduct } from '../domain/pricing.js';
+import { costOf } from '@mesaqr/shared';
 import { HttpError } from '../http.js';
 import { orderInclude, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
@@ -39,10 +40,19 @@ export async function createOrder(opts: {
   const productIds = [...new Set(input.items.map((i) => i.productId))];
   const rows = await prisma.product.findMany({
     where: { tenantId, id: { in: productIds } },
-    include: { groups: { include: { modifiers: true } }, ingredients: true },
+    include: { groups: { include: { modifiers: true } }, ingredients: { include: { inventoryItem: { select: { costCents: true } } } } },
   });
   const products = new Map<string, PricingProduct>(rows.map((p) => [p.id, p]));
   const priced = priceOrder(input.items, products);
+  // costo de cada renglón con el costo de HOY de los insumos (queda congelado en el pedido)
+  const rowsById = new Map(rows.map((p) => [p.id, p]));
+  const costoDe = (it: (typeof priced.items)[number]) => {
+    const removed = new Set(it.modifiers.filter((m) => m.ingredientId).map((m) => m.ingredientId));
+    const per = (rowsById.get(it.productId)?.ingredients ?? [])
+      .filter((i) => i.inventoryItem && i.qtyMilli > 0 && !removed.has(i.id))
+      .reduce((s, i) => s + costOf(i.qtyMilli, i.inventoryItem!.costCents), 0);
+    return per * it.qty;
+  };
 
   const session = await getOrOpenSession(tenantId, tableId);
 
@@ -77,6 +87,7 @@ export async function createOrder(opts: {
             totalCents: it.totalCents,
             note: it.note,
             station: it.station,
+            costCents: costoDe(it),
             modifiers: {
               create: it.modifiers.map((m) => ({
                 modifierId: m.modifierId,

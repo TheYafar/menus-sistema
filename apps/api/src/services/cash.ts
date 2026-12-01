@@ -136,8 +136,9 @@ export async function closeShift(tenantId: string, userId: string, counted: Part
         countedCents: c ?? null, diffCents: c == null ? null : c - r.expectedCents,
       };
     });
-  const countedUsd = counted.EFECTIVO_USD ?? 0;
-  const countedBs = counted.EFECTIVO_BS ?? 0;
+  // lo que no se contó queda null ("sin contar"), no cero: si no, parecería que faltó todo
+  const countedUsd = counted.EFECTIVO_USD ?? null;
+  const countedBs = counted.EFECTIVO_BS ?? null;
   const closed = await prisma.cashShift.update({
     where: { id: shift.id },
     data: {
@@ -149,7 +150,7 @@ export async function closeShift(tenantId: string, userId: string, counted: Part
     ...sum,
     shift: closed,
     arqueo,
-    diffUsdCents: countedUsd - sum.expectedUsdCents,
-    diffBsCents: countedBs - sum.expectedBsCents,
+    diffUsdCents: countedUsd == null ? null : countedUsd - sum.expectedUsdCents,
+    diffBsCents: countedBs == null ? null : countedBs - sum.expectedBsCents,
   };
 }

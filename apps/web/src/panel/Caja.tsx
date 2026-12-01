@@ -355,7 +355,7 @@ function CashVerifySheet({ payment, onClose, onConfirm }: { payment: PaymentDTO;
 
 // ---------------------------------------------------------------- Cierre por arqueo
 type Estado = 'sin-contar' | 'sin-movimiento' | 'cuadra' | 'falta' | 'sobra';
-interface CloseResult { arqueo: { kind: PaymentMethodKind; currency: Currency; expectedCents: number; countedCents: number | null; diffCents: number | null }[]; diffUsdCents: number; diffBsCents: number; shift: { note: string | null; openedAt: string; closedAt: string }; totalUsdCents: number }
+interface CloseResult { arqueo: { kind: PaymentMethodKind; currency: Currency; expectedCents: number; countedCents: number | null; diffCents: number | null }[]; diffUsdCents: number | null; diffBsCents: number | null; shift: { note: string | null; openedAt: string; closedAt: string }; totalUsdCents: number }
 
 function estadoDe(expected: number, counted: number | null): Estado {
   if (counted == null) return expected === 0 ? 'sin-movimiento' : 'sin-contar';
@@ -442,12 +442,12 @@ function ArqueoSheet({ data, onClose, onClosed }: { data: Required<Current> & { 
 }
 
 function ShiftResult({ r, onDone }: { r: CloseResult; onDone: () => void }) {
-  const ok = r.diffUsdCents === 0 && r.diffBsCents === 0;
+  const ok = r.arqueo.every((a) => a.diffCents === 0 || (a.countedCents == null && a.expectedCents === 0));
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }} className="stack">
       <div className="panelbox cz-hero" style={{ borderColor: ok ? 'var(--teal)' : 'var(--red)' }}>
         <span className="ic" style={{ background: ok ? 'var(--teal-bg)' : 'var(--red-bg)' }}>{ok ? '✅' : '⚠️'}</span>
-        <div><b style={{ fontSize: 18 }}>Turno cerrado {ok ? '· todo cuadra' : '· con diferencias'}</b>
+        <div><b style={{ fontSize: 18 }}>Turno cerrado {ok ? '· todo cuadra' : r.arqueo.some((a) => a.diffCents != null && a.diffCents !== 0) ? '· con diferencias' : '· faltó contar'}</b>
           <div className="sm muted">{new Date(r.shift.openedAt).toLocaleString('es-VE')} → {new Date(r.shift.closedAt).toLocaleString('es-VE')} · cobrado {fmtUsd(r.totalUsdCents)}</div></div>
       </div>
       <div className="panelbox">

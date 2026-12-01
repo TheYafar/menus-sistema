@@ -137,3 +137,11 @@ kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; 
 .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 99px; background: var(--s3); color: var(--tx2); white-space: nowrap; }
 .pill.ok { background: var(--teal-bg); color: var(--teal); } .pill.late { background: var(--red-bg); color: var(--red); }
 .pill.info { background: var(--violet-bg); color: var(--violet); } .pill.soon { background: var(--sun-bg); color: #9a6400; }
+
+/* ===== Reportes ===== */
+:root { --bar: color-mix(in srgb, var(--accent) 78%, #5a1600); }
+.theme-dark { --bar: color-mix(in srgb, var(--accent) 80%, #ffffff); }
+.rep-bar { height: 8px; background: var(--s3); border-radius: 4px; overflow: hidden; margin: 5px 0 2px; }
+.rep-bar i { display: block; height: 100%; background: var(--bar); border-radius: 4px; }
+.rep-tip { position: absolute; top: 0; transform: translate(-50%, -4px); pointer-events: none; background: var(--tx); color: var(--bg); padding: 7px 10px; border-radius: 10px; font-size: 12px; box-shadow: 0 8px 20px rgba(0,0,0,.2); white-space: nowrap; }
+.rep-tip .dim { color: color-mix(in srgb, var(--bg) 70%, transparent); }

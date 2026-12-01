@@ -28,6 +28,8 @@ Cada regla de esta tabla tiene su prueba automática (`apps/api/test/roles-tasa.
 | Métodos de pago y datos bancarios | ✓ | ✓ | | | |
 | Personal (crear usuarios, desactivar) | ✓ | ✓ | | | |
 | Historial de turnos cerrados | ✓ | ✓ | | | |
+| **Reportes de ventas** (vendido, cobrado, más vendidos, horas pico, cancelaciones) | ✓ | ✓ | | | |
+| **Ganancia, costo y margen en los reportes** | ✓ | | | | |
 
 ## Decisiones tomadas
 
@@ -46,4 +48,3 @@ Cada regla de esta tabla tiene su prueba automática (`apps/api/test/roles-tasa.
 
 - Si datos bancarios y personal deben ser también solo del propietario.
 - Si la cocina debe poder reportar mermas para que el encargado las apruebe.
-- Reportes de ventas del día: solo propietario (cuando se construyan).

@@ -187,6 +187,46 @@ async function createTenant(opts: {
   return tenant;
 }
 
+/** Tres semanas de ventas pasadas (para que los reportes tengan qué mostrar en la demo). */
+async function historial(tenantId: string, dias = 21) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const products = await prisma.product.findMany({ where: { tenantId, available: true } });
+  const tables = await prisma.diningTable.findMany({ where: { tenantId } });
+  const metodos: [PaymentMethodKind, 'USD' | 'VES', number][] = [['PAGO_MOVIL', 'VES', 40], ['EFECTIVO_USD', 'USD', 25], ['PUNTO', 'VES', 15], ['ZELLE', 'USD', 8], ['TRANSFERENCIA', 'VES', 6], ['BINANCE', 'USD', 3], ['EFECTIVO_BS', 'VES', 3]];
+  const metodo = () => { let x = rnd() * 100; for (const m of metodos) { if ((x -= m[2]) <= 0) return m; } return metodos[0]; };
+  const horas = [11, 12, 12, 13, 13, 13, 14, 15, 18, 19, 19, 20, 20, 20, 21, 21, 22];
+  let seq = (await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } })).orderSeq;
+  const rate = 24550;
+  for (let d = dias; d >= 1; d--) {
+    const dia = new Date(Date.now() - d * 86400_000);
+    const finde = [0, 5, 6].includes(new Date(dia.getTime() - 4 * 3600_000).getUTCDay());
+    const n = Math.round((finde ? 30 : 16) + rnd() * 12);
+    for (let k = 0; k < n; k++) {
+      const caracas = new Date(dia.getTime() - 4 * 3600_000).toISOString().slice(0, 10);
+      const at = new Date(`${caracas}T${String(pick(horas)).padStart(2, '0')}:${String(Math.floor(rnd() * 60)).padStart(2, '0')}:00-04:00`);
+      const items = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => {
+        const p = pick(products);
+        const qty = 1 + Math.floor(rnd() * 2);
+        return { productId: p.id, name: p.name, qty, unitPriceCents: p.priceCents, totalCents: p.priceCents * qty, station: p.station, costCents: Math.round(p.priceCents * qty * (0.26 + rnd() * 0.1)) };
+      });
+      const total = items.reduce((a, i) => a + i.totalCents, 0);
+      const table = pick(tables);
+      const session = await prisma.tableSession.create({ data: { tenantId, tableId: table.id, status: 'CLOSED', openedAt: at, closedAt: new Date(at.getTime() + 50 * 60_000) } });
+      await prisma.order.create({
+        data: { tenantId, number: ++seq, sessionId: session.id, tableId: table.id, source: rnd() < 0.62 ? 'CUSTOMER' : 'WAITER', status: 'DELIVERED', totalCents: total, rateBsCents: rate, createdAt: at, items: { create: items } },
+      });
+      const [kind, currency] = metodo();
+      const igtf = currency === 'USD' ? Math.round(total * 0.03) : 0; // IGTF en divisas
+      await prisma.payment.create({
+        data: { tenantId, sessionId: session.id, tableId: table.id, kind, currency, amountCents: currency === 'USD' ? total : Math.round((total * rate) / 100), igtfCents: igtf, appliedUsdCents: total, rateBsCents: rate, source: 'CUSTOMER', status: 'VERIFIED', createdAt: at, verifiedAt: new Date(at.getTime() + 45 * 60_000), reference: kind === 'PAGO_MOVIL' ? String(100000 + Math.floor(rnd() * 899999)) : null },
+      });
+    }
+  }
+  await prisma.tenant.update({ where: { id: tenantId }, data: { orderSeq: seq } });
+}
+
 async function main() {
   const a = await createTenant({
     slug: 'el-chamo',
@@ -205,6 +245,7 @@ async function main() {
     ],
     pay: methods('Inversiones El Chamo C.A.', 'J-41234567-8', '0414-555-1234', 'pagos@elchamo.test'),
   });
+  await historial(a.id);
   const b = await createTenant({
     slug: 'arepera-la-reina',
     name: 'Arepera La Reina',

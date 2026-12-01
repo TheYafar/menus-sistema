@@ -492,6 +492,8 @@ model OrderItem {
   totalCents     Int
   note           String?
   station        String?
+  /// Costo (centavos USD) de los insumos al momento de vender, del total del renglón
+  costCents      Int     @default(0)
 
   modifiers OrderItemModifier[]
 

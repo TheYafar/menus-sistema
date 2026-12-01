@@ -12,6 +12,9 @@ Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas 
   con **arqueo** forma por forma (cuadra / falta / sobra). La mesa se cierra sola al quedar pagada.
 - **Inventario** por unidad, kilo o litro: cada venta descuenta los insumos de la receta y el plato se marca
   **agotado solo** cuando falta un ingrediente obligatorio.
+- **Reportes de ventas** (propietario y encargado): vendido en $ y Bs, pedidos, ticket por mesa, cobrado por
+  forma de pago, venta por día y por hora, más vendidos, pedidos por QR vs. mesonero, cancelaciones con motivo
+  y turnos de caja. Ganancia y margen (con el costo al momento de vender) solo para el propietario. Exporta a Excel.
 - Cada persona entra con su **rol**: Propietario, Encargado, Cajero, Mesonero o Cocina, y ve solo lo suyo.
 - Precios en **$ y Bs** con la **tasa del BCV automática** (solo el propietario la corrige a mano).
 
@@ -79,6 +82,7 @@ Detalle completo y decisiones en [`docs/ROLES.md`](docs/ROLES.md). Resumen:
 | Caja (verificar y cobrar) | ✓ | ✓ | | |
 | Menú y precios (fotos, ingredientes) | ✓ | | | |
 | Inventario | ✓ | | | |
+| Reportes (ganancia: solo propietario) | ✓ | | | |
 | Mesas y QR, Ajustes (métodos de pago, personal) | ✓ | | | |
 
 ## Pruebas

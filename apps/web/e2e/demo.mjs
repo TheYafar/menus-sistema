@@ -210,6 +210,23 @@ try {
   await shot(owner, '15-propietario-metodos-pago');
   log('métodos de pago configurables');
 
+  // ---------- Reportes ----------
+  await owner.click('nav.tabs a:has-text("Reportes")');
+  await owner.waitForSelector('text=Venta por hora');
+  await owner.waitForSelector('.kpi:has-text("Ganancia")');
+  await owner.waitForSelector('td:has-text("Perro Especial")');
+  await shot(owner, '24-reportes-propietario');
+  await owner.click('nav.tabs a:has-text("Últimos 7 días")');
+  await owner.waitForSelector('text=Venta por día');
+  await owner.hover('svg[role="img"] g:nth-of-type(12) rect');
+  await shot(owner, '26-reportes-7-dias');
+  const mgr = await staff('encargada@elchamo.test', 'resumen');
+  await mgr.click('nav.tabs a:has-text("Reportes")');
+  await mgr.waitForSelector('text=Venta por hora');
+  if (await mgr.$('.kpi:has-text("Ganancia")')) throw new Error('La encargada ve la ganancia');
+  await shot(mgr, '25-reportes-encargada');
+  log('reportes: el propietario ve ganancia y margen; la encargada ve las ventas sin costos');
+
   // ---------- Otro negocio ----------
   const other = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
   await other.goto(`${BASE}/m/${qrB}`);

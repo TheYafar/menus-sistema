@@ -12,6 +12,7 @@ export const TABS: { to: string; label: string; roles: Role[] }[] = [
   { to: 'sala', label: 'Sala', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
   { to: 'cocina', label: 'Cocina', roles: [...ADMIN, 'KITCHEN'] },
   { to: 'caja', label: 'Caja', roles: [...ADMIN, 'CASHIER'] },
+  { to: 'reportes', label: 'Reportes', roles: ADMIN },
   { to: 'menu', label: 'Menú y precios', roles: ADMIN },
   { to: 'inventario', label: 'Inventario', roles: ADMIN },
   { to: 'mesas', label: 'Mesas y QR', roles: ADMIN },

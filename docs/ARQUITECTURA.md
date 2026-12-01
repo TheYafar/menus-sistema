@@ -34,7 +34,8 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
 | 3. Pagos y caja | ✅ 7 métodos (pago móvil, transferencia, Zelle, Binance, efectivo $/Bs, punto), pagos parciales, IGTF, verificación en caja, vuelto, cierre automático de mesa, apertura/cierre de caja |
 | 4. Inventario | ✅ Insumos por und/kg/L, ingredientes enlazados con cantidad, descuento por venta, devolución al cancelar, compras con costo promedio, mermas, conteo, agotado automático, costo y margen por plato |
 | UX | ✅ Paleta "Sabor" (cálidos + verde complementario + violeta), cocina en tema oscuro, entrada por rol, foto con cámara o galería comprimida |
-| 5–6. Reportes y automatización | ⏳ Pendiente (incluye tasa BCV automática) |
+| 5. Reportes | ✅ Ventas, cobrado por método, por día y por hora, más vendidos con ganancia (costo al vender), origen QR/mesonero, cancelaciones, caja; exportar a Excel |
+| 6. Automatización | 🟡 Tasa BCV automática hecha; faltan lector de notificaciones bancarias, WhatsApp, impresoras, facturación fiscal |
 
 ---
 
