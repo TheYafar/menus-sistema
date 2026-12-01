@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>MesaQR v2 — Operaciones</title>
+<style>
+:root{
+  --bg:#06121a; --bg2:#0a1b24; --s1:#0d2029; --s2:#122a35; --s3:#173542; --line:#1d3a47; --line2:#264856;
+  --tx:#e8f1f3; --tx2:#9fb6bd; --tx3:#64808a;
+  --amber:#f6a723; --amber2:#ffcf70; --amber-bg:rgba(246,167,35,.14);
+  --teal:#2fd3b5; --teal-bg:rgba(47,211,181,.13);
+  --blue:#5aa9ff; --blue-bg:rgba(90,169,255,.14);
+  --red:#ff6b6b; --red-bg:rgba(255,107,107,.14);
+  --violet:#b69cff; --violet-bg:rgba(182,156,255,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#02080c;color:var(--tx);padding:40px;-webkit-font-smoothing:antialiased;font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{display:flex;flex-wrap:wrap;gap:40px;margin-bottom:60px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px}
+.t-amber{background:var(--amber-bg);color:var(--amber2)} .t-teal{background:var(--teal-bg);color:var(--teal)}
+.t-blue{background:var(--blue-bg);color:var(--blue)} .t-red{background:var(--red-bg);color:var(--red)}
+.t-violet{background:var(--violet-bg);color:var(--violet)} .t-gray{background:var(--s3);color:var(--tx2)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.muted{color:var(--tx2)} .dim{color:var(--tx3)} .b{font-weight:700} .sb{font-weight:600} .xs{font-size:11px} .sm{font-size:12px}
+
+/* ============ PANEL ============ */
+.panel{width:1440px;height:900px;background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.ptop{height:64px;display:flex;align-items:center;gap:16px;padding:0 22px;border-bottom:1px solid var(--line);background:var(--bg2);flex:none}
+.local{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:99px;padding:6px 12px 6px 10px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.local .dot{background:var(--teal);box-shadow:0 0 0 3px var(--teal-bg)}
+.tabs{display:flex;gap:4px;margin-left:8px}
+.tabs span{padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;color:var(--tx2);display:flex;align-items:center;gap:7px}
+.tabs span.on{background:var(--amber);color:#1a1205}
+.tabs span i{font-style:normal;font-size:10px;font-weight:800;background:var(--red);color:#fff;border-radius:99px;padding:1px 6px}
+.tabs span.on i{background:#1a1205;color:var(--amber2)}
+.sp{flex:1}
+.chip{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12px}
+.av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--amber),#e0701a);display:grid;place-items:center;color:#1a1205;font-weight:800;font-size:12px}
+.pbody{flex:1;padding:18px 22px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+.kpi .l{font-size:11px;color:var(--tx2);font-weight:600}
+.kpi .v{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-top:4px;display:flex;align-items:baseline;gap:8px}
+.kpi .s{font-size:12px;color:var(--tx3);margin-top:2px}
+.alerts{display:flex;gap:10px}
+.alert{flex:1;display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.alert .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;border-radius:9px;font-weight:700;font-size:12px;background:var(--s3);color:var(--tx);border:1px solid var(--line2);white-space:nowrap}
+.btn.a{background:var(--amber);color:#1a1205;border-color:var(--amber)}
+.btn.g{background:var(--teal);color:#04241e;border-color:var(--teal)}
+.btn.r{background:transparent;color:var(--red);border-color:rgba(255,107,107,.4)}
+.board{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;min-height:0}
+.col{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.colh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--tx2);margin-bottom:2px}
+.colh .n{background:var(--s3);border-radius:99px;padding:1px 8px;font-size:11px;color:var(--tx)}
+.oc{background:var(--s1);border:1px solid var(--line);border-radius:11px;padding:10px 11px}
+.oc .r1{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--tx3);font-weight:600}
+.oc .who{font-size:16px;font-weight:800;margin:3px 0 1px}
+.oc .r3{font-size:12px;color:var(--tx2)}
+.hl{outline:2px solid var(--amber);outline-offset:2px;box-shadow:0 0 0 7px rgba(246,167,35,.18),0 0 40px rgba(246,167,35,.35)!important;border-color:var(--amber)!important}
+.empty{flex:1;display:grid;place-items:center;color:var(--tx3);font-size:12px;border:1px dashed var(--line2);border-radius:11px}
+
+/* sala */
+.sala{flex:1;display:grid;grid-template-columns:1fr 380px;gap:14px;min-height:0}
+.zones{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.mesas{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:10px}
+.mesa{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:11px;min-height:96px;position:relative}
+.mesa .nm{font-size:15px;font-weight:800}
+.mesa .st{font-size:11px;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:5px}
+.mesa .am{font-size:13px;font-weight:700;margin-top:8px}
+.mesa.free{background:transparent;border-style:dashed}
+.mesa.free .nm{color:var(--tx3)}
+.mesa .badge{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center}
+.side{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ln{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ln:last-child{border:0}
+
+/* cocina */
+.kds{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;min-height:0}
+.tk{background:var(--s1);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.tk .h{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font-weight:800;font-size:14px}
+.tk .it{padding:2px 12px 8px;font-size:14px}
+.tk .it div{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+.tk .it div:last-child{border:0}
+.tk .it b{color:var(--amber);width:18px}
+.tk .it q{quotes:none;display:block;color:var(--amber2);font-size:12px;margin:-4px 0 4px 28px}
+.tk .f{display:flex;gap:8px;padding:0 12px 12px}
+.tk .f .btn{flex:1}
+.hg{background:rgba(47,211,181,.16);color:var(--teal)} .hy{background:rgba(246,167,35,.18);color:var(--amber2)} .hr{background:rgba(255,107,107,.18);color:var(--red)}
+
+/* caja */
+.caja{flex:1;display:grid;grid-template-columns:1fr 470px;gap:14px;min-height:0}
+.box{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column}
+.mrow{display:grid;grid-template-columns:34px 1fr 120px 150px;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+.mrow:last-child{border:0}
+.mi{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800}
+.mbar{height:5px;border-radius:3px;background:var(--s3);margin-top:5px;overflow:hidden}.mbar i{display:block;height:100%;background:var(--amber);border-radius:3px}
+.pv{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.pv .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;background:var(--bg2);border-radius:9px;padding:9px}
+.pv .kv div{font-size:11px;color:var(--tx3)} .pv .kv b{display:block;color:var(--tx);font-size:13px;margin-top:1px}
+
+/* inventario */
+.inv{flex:1;display:grid;grid-template-columns:1fr 400px;gap:14px;min-height:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--tx3);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line)}
+tr:last-child td{border:0}
+.lvl{width:110px;height:6px;background:var(--s3);border-radius:3px;overflow:hidden}.lvl i{display:block;height:100%;border-radius:3px}
+
+/* ============ PHONE ============ */
+.phone{width:390px;height:844px;border-radius:46px;background:#000;padding:10px;box-shadow:0 0 0 1.5px #2a3a42,0 40px 80px rgba(0,0,0,.6);flex:none}
+.scr{width:100%;height:100%;border-radius:37px;overflow:hidden;background:var(--bg);position:relative;display:flex;flex-direction:column}
+.stb{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:700;flex:none}
+.ph{padding:4px 18px 10px;display:flex;align-items:center;gap:10px;flex:none}
+.lg{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
+.mchip{margin-left:auto;background:var(--amber);color:#1a1205;font-weight:800;font-size:12px;padding:5px 10px;border-radius:99px}
+.rate{margin:0 18px 10px;display:flex;justify-content:space-between;font-size:11px;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:8px 11px;flex:none}
+.search{margin:0 18px 10px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--tx3);flex:none}
+.cats{display:flex;gap:7px;padding:0 18px 10px;flex:none}
+.cats span{padding:7px 12px;border-radius:99px;font-size:12px;font-weight:700;background:var(--s1);border:1px solid var(--line);color:var(--tx2);white-space:nowrap}
+.cats span.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.list{padding:0 18px;flex:1;overflow:hidden}
+.it{display:flex;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:9px;margin-bottom:9px}
+.it .im{width:84px;height:84px;border-radius:12px;overflow:hidden;flex:none}
+.it h4{font-size:14px;margin-bottom:2px}
+.it p{font-size:11px;color:var(--tx2);line-height:1.35}
+.pr{font-weight:800;font-size:15px} .bs{font-size:10.5px;color:var(--tx3)}
+.plus{margin-left:auto;align-self:flex-end;width:30px;height:30px;border-radius:9px;background:var(--amber);color:#1a1205;display:grid;place-items:center;font-weight:800;font-size:18px}
+.fab{position:absolute;left:14px;right:14px;bottom:22px;background:var(--amber);color:#1a1205;border-radius:16px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:800;box-shadow:0 12px 30px rgba(246,167,35,.3)}
+.fab .c{background:#1a1205;color:var(--amber2);border-radius:7px;padding:1px 8px;margin-right:8px}
+.card{margin:0 18px 10px;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px}
+.step{display:flex;gap:11px;align-items:center;padding:7px 0;font-size:14px;font-weight:600;color:var(--tx3)}
+.step .ck{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;font-size:12px;flex:none}
+.step.ok{color:var(--tx)} .step.ok .ck{background:var(--teal);border-color:var(--teal);color:#04241e;font-weight:900}
+.step.now .ck{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-bg)}
+.step.now{color:var(--amber2)}
+.big{display:flex;align-items:center;gap:12px;margin:0 18px 10px;padding:16px;border-radius:16px;border:1.5px solid var(--line2);background:var(--s1);font-weight:800;font-size:16px}
+.big .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
+.toast{margin:0 18px 10px;display:flex;align-items:center;gap:10px;background:var(--teal-bg);border:1px solid rgba(47,211,181,.35);color:var(--teal);border-radius:14px;padding:12px 14px;font-weight:700;font-size:13px}
+.pm{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:7px;font-size:13px;font-weight:600;background:var(--s1)}
+.pm .rd{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);flex:none}
+.pm.on{border-color:var(--amber);background:var(--amber-bg)} .pm.on .rd{border:5px solid var(--amber)}
+.pm .x{margin-left:auto;font-size:11px;color:var(--tx3);font-weight:600}
+.cp{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.cp:last-child{border:0}
+.cp em{font-style:normal;color:var(--amber);font-weight:700;margin-left:6px;font-size:11px}
+.inp{border:1.5px solid var(--amber);border-radius:10px;padding:9px 11px;font-weight:800;letter-spacing:.2em;margin-top:5px}
+
+/* ============ COMPOSITE (flujo) ============ */
+.comp{width:1600px;height:900px;position:relative;overflow:hidden;border-radius:18px;background:
+  radial-gradient(700px 400px at 18% 30%,rgba(246,167,35,.22),transparent 70%),
+  radial-gradient(500px 300px at 8% 80%,rgba(220,90,30,.18),transparent 70%),
+  radial-gradient(900px 600px at 85% 10%,rgba(47,211,181,.10),transparent 70%),
+  #040d13}
+.comp .phonepos{position:absolute;left:60px;top:58px;transform:scale(.93);transform-origin:top left}
+.comp .head{position:absolute;left:470px;top:52px;right:60px;display:flex;align-items:flex-start;gap:24px}
+.comp .ttl{flex:1}
+.comp .stepn{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--amber);color:#1a1205;font-weight:900;font-size:18px;margin-right:12px;vertical-align:6px}
+.comp h2{font-size:34px;letter-spacing:-.03em;line-height:1.1;font-weight:800}
+.comp h2 em{font-style:normal;color:var(--amber)}
+.comp .sub{color:var(--tx2);font-size:17px;margin-top:8px}
+.comp .float{background:rgba(13,32,41,.92);border:1px solid var(--line2);border-radius:16px;padding:12px 16px;min-width:270px;box-shadow:0 20px 40px rgba(0,0,0,.4)}
+.comp .panelpos{position:absolute;left:470px;top:218px;transform:scale(.735);transform-origin:top left;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.comp .clock{position:absolute;left:470px;top:188px;display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px;color:var(--tx2)}
+.comp .brand{position:absolute;left:70px;bottom:30px;font-weight:800;font-size:18px;display:flex;gap:9px;align-items:center}
+.comp .brand span{width:28px;height:28px;border-radius:8px;background:var(--amber);color:#1a1205;display:grid;place-items:center}
+.chips{display:flex;gap:10px;flex-wrap:wrap}
+.chips span{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--line2);border-radius:99px;padding:8px 14px 8px 8px;font-weight:700;font-size:14px}
+.chips span b{width:24px;height:24px;border-radius:50%;background:var(--amber);color:#1a1205;display:grid;place-items:center;font-size:12px}
+.chips span i{font-style:normal;color:var(--teal);margin-left:2px}
+</style>
+</head>
+<body>
+<div id="defs"></div>
+<div id="root"></div>
+
+<script>
+const R = 245.5;
+const usd = v => '$' + v.toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const bs  = v => 'Bs ' + (v*R).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const bsr = v => 'Bs ' + v.toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const svg = (id,w,h) => `<svg width="${w}" height="${h}"><use href="#${id}"/></svg>`;
+const ICON = {
+  bell:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  bill:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  pay:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
+  clock:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  box:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>'
+};
+
+/* ---------------- PANEL ---------------- */
+const TABS = [['resumen','Resumen'],['sala','Sala'],['cocina','Cocina'],['caja','Caja'],['inventario','Inventario'],['menu','Menú']];
+function panel(tab, o={}){
+  const badges = {sala:o.stage>=3?2:1, caja:o.stage>=4?3:2, inventario:2};
+  return `<div class="panel">
+  <div class="ptop">
+    <div class="local"><span class="dot"></span>TU LOCAL</div>
+    <div class="sb" style="font-size:14px">Perros &amp; Burgers El Chamo <span class="dim">· Los Palos Grandes</span></div>
+    <div class="tabs">${TABS.map(([k,l])=>`<span class="${k===tab?'on':''}">${l}${badges[k]?`<i>${badges[k]}</i>`:''}</span>`).join('')}</div>
+    <div class="sp"></div>
+    <div class="chip"><span class="muted">Tasa BCV</span><b class="num">Bs ${R.toLocaleString('es-VE',{minimumFractionDigits:2})}</b></div>
+    <div class="chip">${ICON.clock}<b>SÁB ${o.time||'9:32 pm'}</b></div>
+    <div class="av">MG</div>
+  </div>
+  <div class="pbody">${({resumen:pResumen,sala:pSala,cocina:pCocina,caja:pCaja,inventario:pInv})[tab](o)}</div>
+  </div>`;
+}
+const oc = (code,who,amt,items,tag,cls,hl)=>`<div class="oc ${hl?'hl':''}"><div class="r1"><span>#${code}</span><span class="tag ${cls}">${tag}</span></div><div class="who">${who}</div><div class="r3 num">${usd(amt)} · ${items} ítems <span class="dim">· ${bs(amt)}</span></div></div>`;
+function pResumen(o){
+  const s=o.stage||0;
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="l">Ventas del turno</div><div class="v num">${usd(842.5)}</div><div class="s num">${bs(842.5)} · 46 cuentas</div></div>
+    <div class="kpi"><div class="l">Pedidos activos</div><div class="v num">${s>=1?6:5} <span class="sm ${s>=1?'':'dim'}" style="color:${s>=1?'var(--amber)':''};font-weight:700">${s>=1?'1 sin confirmar':'0 sin confirmar'}</span></div><div class="s">Tiempo prom. cocina 11 min</div></div>
+    <div class="kpi"><div class="l">Mesas ocupadas</div><div class="v num">${s>=0?9:8}<span class="dim" style="font-size:16px">/ 16</span></div><div class="s">Terraza 5 · Salón 4</div></div>
+    <div class="kpi"><div class="l">Pagos por verificar</div><div class="v num" style="color:var(--amber)">2</div><div class="s num">Bs 9.574,50 en pago móvil</div></div>
+  </div>
+  <div class="alerts">
+    <div class="alert"><div class="ic t-amber">${ICON.bell}</div><div style="flex:1"><div class="b">Mesa 4 llamó al mesonero</div><div class="xs dim">hace 40 s · Terraza</div></div><span class="btn">Voy yo</span></div>
+    <div class="alert"><div class="ic t-blue">${ICON.bill}</div><div style="flex:1"><div class="b">Mesa 11 pidió la cuenta</div><div class="xs dim num">${usd(12)} · ${bs(12)}</div></div><span class="btn">Ver cuenta</span></div>
+    <div class="alert"><div class="ic t-red">${ICON.box}</div><div style="flex:1"><div class="b">Pan de perro bajo mínimo</div><div class="xs dim">Quedan 36 und · mínimo 80</div></div><span class="btn">Comprar</span></div>
+  </div>
+  <div class="board">
+    <div class="col"><div class="colh"><span class="dot" style="background:var(--amber)"></span>Nuevos <span class="n">${s>=1?1:0}</span></div>
+      ${s>=1?oc('A7F2','Mesa 7',18.5,5,'Recibido','t-amber',o.hl==='nuevo')+`<div style="display:flex;gap:6px"><span class="btn g" style="flex:1">Confirmar</span><span class="btn">Ver</span></div>`:'<div class="empty">Sin pedidos nuevos</div>'}
+    </div>
+    <div class="col"><div class="colh"><span class="dot" style="background:var(--blue)"></span>En cocina <span class="n">2</span></div>
+      ${oc('A731','Mesa 2',13,3,'Confirmado','t-blue')}${oc('L032','Para llevar',14.5,5,'Confirmado','t-blue')}
+    </div>
+    <div class="col"><div class="colh"><span class="dot" style="background:var(--teal)"></span>Listos / En camino <span class="n">2</span></div>
+      ${oc('C04E','Mesa 9',8.5,2,'En camino','t-teal')}${oc('B88D','Mesa 3',22,4,'Listo','t-teal')}
+    </div>
+    <div class="col"><div class="colh"><span class="dot" style="background:var(--violet)"></span>Por cobrar <span class="n">2</span></div>
+      ${oc('9D1A','Mesa 11',12,3,'Pidió cuenta','t-violet')}${oc('9C77','Mesa 6',31.5,7,'Pago móvil','t-amber')}
+    </div>
+  </div>`;
+}
+function pSala(o){
+  const s=o.stage||0;
+  const M=[
+    [1,'Ocupada','teal',14],[2,'Ocupada','teal',13],[3,'Comiendo','teal',22],[4,s>=3?'Ocupada':'Llamó','teal',31.5,s>=3?null:'bell'],[5,'Libre'],[6,'Pagando','amber',31.5],
+    [7,s>=3?'Llamó al mesonero':'Ocupada',s>=3?'amber':'teal',18.5,s>=3?'bell':null],[8,'Libre'],[9,'Comiendo','teal',8.5],[10,'Libre'],[11,'Pidió cuenta','violet',12,'bill'],[12,'Libre'],
+  ];
+  const T=[[13,'Ocupada','teal',9],[14,'Libre'],[15,'Libre'],[16,'Ocupada','teal',16]];
+  const card=([n,st,c,a,b])=> st==='Libre'
+    ?`<div class="mesa free"><div class="nm">Mesa ${n}</div><div class="st dim"><span class="dot" style="background:var(--tx3)"></span>Libre</div></div>`
+    :`<div class="mesa ${b&&n===7&&s>=3?'hl':''}" style="${b?'border-color:'+(c==='violet'?'var(--violet)':'var(--amber)'):''}"><div class="nm">Mesa ${n}</div><div class="st" style="color:var(--${c})"><span class="dot" style="background:var(--${c})"></span>${st}</div><div class="am num">${usd(a)}</div>${b?`<div class="badge t-${c==='violet'?'violet':'amber'}">${ICON[b]}</div>`:''}</div>`;
+  return `<div class="kpis">
+    <div class="kpi"><div class="l">Mesas ocupadas</div><div class="v num">9<span class="dim" style="font-size:16px">/ 16</span></div><div class="s">Rotación hoy: 2,9 por mesa</div></div>
+    <div class="kpi"><div class="l">Llamados activos</div><div class="v num" style="color:var(--amber)">${s>=3?1:1}</div><div class="s">Respuesta prom. 48 s</div></div>
+    <div class="kpi"><div class="l">Cuentas pedidas</div><div class="v num" style="color:var(--violet)">1</div><div class="s">Mesa 11</div></div>
+    <div class="kpi"><div class="l">Mesoneros en turno</div><div class="v num">3</div><div class="s">Carlos · Andrea · Luis</div></div>
+  </div>
+  <div class="sala">
+    <div class="zones">
+      <div style="display:flex;align-items:center;gap:10px"><b>Terraza</b><span class="tag t-gray">12 mesas</span><div class="sp"></div><span class="xs dim">Toca una mesa para ver su cuenta</span></div>
+      <div class="mesas">${M.map(card).join('')}</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:16px"><b>Salón</b><span class="tag t-gray">4 mesas</span></div>
+      <div class="mesas">${T.map(card).join('')}</div>
+    </div>
+    <div class="side">
+      <div style="display:flex;align-items:center;gap:10px"><div style="font-size:22px;font-weight:800">Mesa 7</div><span class="tag ${s>=3?'t-amber':'t-teal'}">${s>=3?'Llamó al mesonero':'Ocupada'}</span></div>
+      ${s>=3?`<div class="alert hl" style="flex:none"><div class="ic t-amber">${ICON.bell}</div><div style="flex:1"><div class="b">Llamado al mesonero</div><div class="xs dim">"Más servilletas, por favor" · hace 5 s</div></div><span class="btn a">Voy yo</span></div>`:''}
+      <div class="xs dim">Abierta 9:28 pm · 3 personas · Mesonero: Carlos</div>
+      <div>
+        <div class="ln"><span>2 × Perro Especial</span><span class="num">${usd(7)}</span></div>
+        <div class="ln"><span>1 × Hamburguesa Doble</span><span class="num">${usd(7.5)}</span></div>
+        <div class="ln"><span>2 × Refresco 355 ml</span><span class="num">${usd(4)}</span></div>
+      </div>
+      <div style="background:var(--s1);border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center"><div><div class="xs dim">Total de la mesa</div><div style="font-size:24px;font-weight:800" class="num">${usd(18.5)}</div></div><div class="num muted b">${bs(18.5)}</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto"><span class="btn">+ Agregar ítem</span><span class="btn">Mover mesa</span><span class="btn">Dividir cuenta</span><span class="btn a">Cobrar</span></div>
+    </div>
+  </div>`;
+}
+function pCocina(o){
+  const s=o.stage||0;
+  const tk=(n,t,cls,items,btns,hl)=>`<div class="tk ${hl?'hl':''}"><div class="h ${cls}"><span>${n}</span><span class="num">${t}</span></div><div class="it">${items}</div><div class="f">${btns}</div></div>`;
+  return `<div style="display:flex;align-items:center;gap:10px">
+      <div class="tabs" style="margin:0"><span class="on">Todas</span><span>Plancha</span><span>Freidora</span><span>Barra</span></div><div class="sp"></div>
+      <span class="sm muted">Tiempo promedio hoy</span><b class="num">11:20</b><span class="tag t-teal" style="margin-left:8px">● Sonido activo</span></div>
+    <div class="kds">
+      <div><div class="colh" style="margin-bottom:10px"><span class="dot" style="background:var(--amber)"></span>NUEVAS <span class="n">${s>=2?3:2}</span></div>
+        ${s>=2?tk('Mesa 7 · #A7F2','00:12','hg','<div><b>2</b>Perro Especial</div><div><b>1</b>Hamburguesa Doble</div><q>sin cebolla · bien cocida</q><div><b>2</b>Refresco 355 ml</div>','<span class="btn g">Empezar</span>',true):''}
+        ${tk('Llevar · #L033','00:50','hg','<div><b>3</b>Perro Especial</div><div><b>2</b>Papas medianas</div>','<span class="btn g">Empezar</span>')}
+        ${tk('Mesa 13 · #A7F0','01:30','hg','<div><b>1</b>Arepa Reina Pepiada</div>','<span class="btn g">Empezar</span>')}
+      </div>
+      <div><div class="colh" style="margin-bottom:10px"><span class="dot" style="background:var(--blue)"></span>EN PREPARACIÓN <span class="n">2</span></div>
+        ${tk('Mesa 2 · #A731','14:22','hr','<div><b>2</b>Perro Full Polaco</div><div><b>1</b>Hamburguesa Clásica</div><q>sin pepinillos</q>','<span class="btn">Avisar demora</span><span class="btn g">Listo ✓</span>')}
+        ${tk('Llevar · #L032','08:10','hy','<div><b>2</b>Perro Especial</div><div><b>2</b>Arepa con queso</div><div><b>1</b>Malta</div>','<span class="btn">Avisar demora</span><span class="btn g">Listo ✓</span>')}
+      </div>
+      <div><div class="colh" style="margin-bottom:10px"><span class="dot" style="background:var(--teal)"></span>LISTAS PARA ENTREGAR <span class="n">2</span></div>
+        ${tk('Mesa 3 · #B88D','Lista','hg','<div><b>2</b>Hamburguesa Clásica</div><div><b>2</b>Papas medianas</div>','<span class="btn">Entregada</span>')}
+        ${tk('Mesa 9 · #C04E','Lista','hg','<div><b>1</b>Perro Especial</div><div><b>1</b>Malta</div>','<span class="btn">Entregada</span>')}
+      </div>
+    </div>`;
+}
+function pCaja(o){
+  const s=o.stage||0;
+  const ms=[
+    ['PM','#f6a723','#1a1205','Pago móvil',400,true],['TR','#5aa9ff','#04182e','Transferencia',150,true],
+    ['$','#2fd3b5','#04241e','Efectivo dólares',215,false,'IGTF $6,45'],['Z','#b69cff','#1b0f3a','Zelle',45,false,'IGTF $1,35'],
+    ['PV','#9fb6bd','#06121a','Punto de venta',25,true],['Bs','#64808a','#06121a','Efectivo bolívares',7.5,true]];
+  return `<div class="caja">
+    <div class="box">
+      <div style="display:flex;align-items:flex-start;gap:20px">
+        <div><div class="sm muted sb">Ventas del turno</div><div style="font-size:38px;font-weight:800;letter-spacing:-.03em" class="num">${usd(842.5)}</div><div class="muted num">${bs(842.5)} · tasa ${R.toLocaleString('es-VE',{minimumFractionDigits:2})}</div></div>
+        <div class="sp"></div>
+        <div style="text-align:right"><span class="tag t-teal">● Caja abierta · María G.</span><div class="xs dim" style="margin-top:6px">Desde 5:00 pm · fondo $20,00 + Bs 2.000,00</div></div>
+      </div>
+      <div style="margin-top:16px">
+        ${ms.map(([c,bg,fg,n,v,isBs,ex])=>`<div class="mrow"><div class="mi" style="background:${bg};color:${fg}">${c}</div>
+          <div><div class="sb">${n} ${ex?`<span class="tag t-gray" style="margin-left:6px">${ex}</span>`:''}</div><div class="mbar"><i style="width:${v/400*100}%"></i></div></div>
+          <div class="num muted" style="text-align:right">${isBs?bs(v):''}</div><div class="num b" style="text-align:right;font-size:15px">${usd(v)}</div></div>`).join('')}
+      </div>
+      <div style="display:flex;gap:10px;margin-top:auto;padding-top:12px"><span class="btn">Exportar Excel</span><span class="btn">Ver rechazados (1)</span><div class="sp"></div><span class="btn a">Cierre de caja</span></div>
+    </div>
+    <div class="box">
+      <div style="display:flex;align-items:center;gap:10px"><b style="font-size:15px">Pagos por verificar</b><span class="tag t-amber">${s>=4?3:2} pendientes</span></div>
+      ${s>=4?`<div class="pv hl"><div style="display:flex;align-items:center;gap:10px"><div class="mi" style="background:#f6a723;color:#1a1205">PM</div><div style="flex:1"><div class="b">Mesa 7 · Pago móvil</div><div class="xs dim">hace 8 s</div></div><div style="text-align:right"><div class="b num" style="font-size:17px">${bs(18.5)}</div><div class="xs dim num">${usd(18.5)}</div></div></div>
+        <div class="kv"><div>Referencia<b class="num">…048213</b></div><div>Banco origen<b>Banesco</b></div><div>Teléfono<b class="num">0424-1234567</b></div><div>Comprobante<b style="color:var(--blue)">Ver captura</b></div></div>
+        <div style="display:flex;gap:8px"><span class="btn g" style="flex:1">✓ Llegó</span><span class="btn r">✕ No llegó</span></div></div>`:''}
+      <div class="pv"><div style="display:flex;align-items:center;gap:10px"><div class="mi" style="background:#f6a723;color:#1a1205">PM</div><div style="flex:1"><div class="b">Mesa 6 · Pago móvil</div><div class="xs dim">hace 1 min</div></div><div style="text-align:right"><div class="b num" style="font-size:17px">${bs(31.5)}</div><div class="xs dim num">${usd(31.5)}</div></div></div>
+        <div class="kv"><div>Referencia<b class="num">…771902</b></div><div>Banco origen<b>Mercantil</b></div></div>
+        <div style="display:flex;gap:8px"><span class="btn g" style="flex:1">✓ Llegó</span><span class="btn r">✕ No llegó</span></div></div>
+      <div class="pv"><div style="display:flex;align-items:center;gap:10px"><div class="mi" style="background:#b69cff;color:#1b0f3a">Z</div><div style="flex:1"><div class="b">Para llevar #L031 · Zelle</div><div class="xs dim">hace 3 min · a nombre de "J. Pérez"</div></div><div class="b num" style="font-size:17px">${usd(13.6)}</div></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><span class="btn g" style="flex:1">✓ Llegó</span><span class="btn r">✕ No llegó</span></div></div>
+      ${s>=4?'':`<div class="pv" style="opacity:.7"><div class="xs dim">Próximamente: verificación automática leyendo las notificaciones del banco</div></div>`}
+    </div>
+  </div>`;
+}
+function pInv(o){
+  const rows=[['Pan de perro','und',36,80,0.18,'warn'],['Salchicha','und',142,60,0.32],['Papas pre-fritas','kg','18,400',10,2.10],['Carne molida','kg','6,750',4,6.80],['Carne mechada','kg','0,000',2,7.40,'out'],['Queso amarillo','kg','3,200','1,5',8.90],['Salsa de ajo','L','0,850',2,3.20,'warn'],['Aceite vegetal','L','14,000',6,2.40],['Refresco 355 ml','und',64,24,0.70]];
+  const pct={warn:20,out:0};
+  return `<div class="kpis">
+    <div class="kpi"><div class="l">Valor del inventario</div><div class="v num">${usd(1284.4)}</div><div class="s">58 insumos</div></div>
+    <div class="kpi"><div class="l">Bajo mínimo</div><div class="v num" style="color:var(--amber)">2</div><div class="s">Pan de perro · Salsa de ajo</div></div>
+    <div class="kpi"><div class="l">Agotados en el menú</div><div class="v num" style="color:var(--red)">1</div><div class="s">Papas Locas (falta carne mechada)</div></div>
+    <div class="kpi"><div class="l">Costo de ventas hoy</div><div class="v num">27,4 %</div><div class="s">Merma semana ${usd(18.2)}</div></div>
+  </div>
+  <div class="inv">
+    <div class="box" style="padding:8px 8px">
+      <table><thead><tr><th>Insumo</th><th>Unidad</th><th>Stock</th><th>Mínimo</th><th>Nivel</th><th>Costo prom.</th><th>Estado</th></tr></thead><tbody>
+      ${rows.map(([n,u,st,mn,c,f],i)=>`<tr><td class="sb">${n}</td><td class="muted">${u}</td><td class="b num" style="${f==='out'?'color:var(--red)':''}">${st} ${u}</td><td class="num dim">${mn} ${u}</td>
+        <td><div class="lvl"><i style="width:${f?pct[f]:[0,70,62,48,0,55,0,66,75][i]}%;background:${f==='warn'?'var(--amber)':'var(--teal)'}"></i></div></td>
+        <td class="num">${usd(c)} / ${u}</td><td><span class="tag ${f==='warn'?'t-amber':f==='out'?'t-red':'t-teal'}">${f==='warn'?'Bajo mínimo':f==='out'?'Agotado':'OK'}</span></td></tr>`).join('')}
+      </tbody></table>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="box"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><div style="width:40px;height:40px;border-radius:10px;overflow:hidden">${svg('hotdog',40,40)}</div><b>Receta · Perro Especial</b></div>
+        ${[['Pan de perro','1 und',.18],['Salchicha','1 und',.32],['Papitas','25 g',.15],['Repollo','30 g',.04],['Queso rallado','20 g',.18],['Salsas','20 ml',.06]].map(([a,b,c])=>`<div class="ln"><span>${a}</span><span class="muted">${b}</span><span class="num" style="width:50px;text-align:right">${usd(c)}</span></div>`).join('')}
+        <div style="display:flex;justify-content:space-between;margin-top:10px;background:var(--s1);border-radius:10px;padding:10px"><div><div class="xs dim">Costo</div><b>${usd(.93)}</b></div><div><div class="xs dim">Precio</div><b>${usd(3.5)}</b></div><div><div class="xs dim">Margen</div><b style="color:var(--teal)">73 %</b></div></div>
+      </div>
+      <div class="box"><b style="margin-bottom:6px">Movimientos</b>
+        <div class="ln"><span><span class="tag t-gray">Venta</span> Mesa 7 · Pan de perro</span><span class="num" style="color:var(--red)">−2 und</span></div>
+        <div class="ln"><span><span class="tag t-blue">Compra</span> Papas · saco 25 kg</span><span class="num" style="color:var(--teal)">+25,000 kg</span></div>
+        <div class="ln"><span><span class="tag t-amber">Merma</span> Salsa de ajo</span><span class="num" style="color:var(--red)">−0,500 L</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- PHONE ---------------- */
+const phead = `<div class="stb"><span>9:32</span><span>●●● 4G ▮</span></div>
+  <div class="ph"><div class="lg">${svg('logo',34,34)}</div><div><div class="b" style="font-size:15px">El Chamo</div><div class="xs dim">Perros &amp; Burgers</div></div><span class="mchip">● MESA 7</span></div>`;
+const item=(img,n,d,p,extra='')=>`<div class="it"><div class="im">${svg(img,84,84)}</div><div style="flex:1;display:flex;flex-direction:column"><h4>${n}</h4><p>${d}</p><div style="display:flex;margin-top:auto;align-items:flex-end"><div><div class="pr num">${usd(p)}</div><div class="bs num">${bs(p)}</div></div>${extra||'<div class="plus">+</div>'}</div></div></div>`;
+function phMenu(){return `<div class="phone"><div class="scr">${phead}
+  <div class="rate"><span class="muted">Tasa BCV de hoy</span><b class="num">1 $ = Bs 245,50</b></div>
+  <div class="search">Buscar en el menú…</div>
+  <div class="cats"><span class="on">Perros</span><span>Hamburguesas</span><span>Arepas</span><span>Bebidas</span></div>
+  <div class="list">
+   ${item('hotdog','Perro Especial','Salchicha, papitas, repollo, queso rallado y salsas de la casa.',3.5,'<div class="plus" style="width:auto;padding:0 9px;font-size:13px">2 ✓</div>')}
+   ${item('burger','Hamburguesa Doble','Doble carne, queso amarillo, tocineta, tomate y lechuga.',7.5,'<div class="plus" style="width:auto;padding:0 9px;font-size:13px">1 ✓</div>')}
+   ${item('arepa','Arepa Reina Pepiada','Pollo, aguacate y mayonesa. Masa hecha en casa.',4)}
+   ${item('drink','Refresco 355 ml','Cola, naranja o uva. Bien frío.',2,'<div class="plus" style="width:auto;padding:0 9px;font-size:13px">2 ✓</div>')}
+  </div>
+  <div class="fab"><span><span class="c">5</span>Enviar pedido</span><span class="num">${usd(18.5)} · ${bs(18.5)}</span></div>
+  </div></div>`;}
+function phEstado(st=2){return `<div class="phone"><div class="scr">${phead}
+  <div style="margin:0 18px 12px;height:190px;border-radius:18px;overflow:hidden;position:relative">${svg('burger',354,190).replace('<svg','<svg preserveAspectRatio="xMidYMid slice" viewBox="0 10 100 80"')}
+    <div style="position:absolute;inset:auto 0 0 0;padding:14px;background:linear-gradient(transparent,rgba(0,0,0,.75))"><div class="b">Pedido #A7F2</div><div class="xs" style="opacity:.8">5 ítems · ${usd(18.5)}</div></div></div>
+  <div class="card"><span class="tag t-amber">Mesa 7</span>
+    <div style="margin-top:8px">
+      <div class="step ok"><span class="ck">✓</span>Pedido recibido</div>
+      <div class="step ${st>=2?'ok':'now'}"><span class="ck">${st>=2?'✓':''}</span>${st>=2?'Confirmado por el local':'Esperando confirmación…'}</div>
+      <div class="step ${st>=2?'now':''}"><span class="ck"></span>En la cocina${st>=2?' · ~10 min':''}</div>
+      <div class="step"><span class="ck"></span>En camino a tu mesa</div>
+      <div class="step"><span class="ck"></span>Entregado</div>
+    </div></div>
+  <div class="card" style="padding:12px 14px">
+    <div class="cp"><span>2 × Perro Especial</span><span class="num">${usd(7)}</span></div>
+    <div class="cp"><span>1 × Hamburguesa Doble <span class="dim">· sin cebolla</span></span><span class="num">${usd(7.5)}</span></div>
+    <div class="cp"><span>2 × Refresco 355 ml</span><span class="num">${usd(4)}</span></div>
+  </div>
+  <div class="fab" style="background:var(--s2);color:var(--tx);box-shadow:none;border:1px solid var(--line2)"><span>+ Pedir algo más</span><span class="num muted">${bs(18.5)}</span></div>
+  </div></div>`;}
+function phAcciones(){return `<div class="phone"><div class="scr">${phead}
+  <div class="list" style="flex:none;opacity:.55">
+   ${item('hotdog','Perro Full Polaco','Salchicha polaca, tocineta, maíz y queso.',5)}
+   ${item('fries','Papas medianas','Papas fritas crujientes con salsa.',2.5)}
+  </div>
+  <div style="margin-top:6px"></div>
+  <div class="big"><div class="ic t-amber">${ICON.bell}</div><div style="flex:1">Llamar al mesonero<div class="xs dim" style="font-weight:500">Servilletas, cubiertos, ayuda…</div></div></div>
+  <div class="toast">✓ Ya avisamos a Carlos, va en camino</div>
+  <div class="big"><div class="ic t-violet">${ICON.bill}</div><div style="flex:1">Pedir la cuenta<div class="xs dim num" style="font-weight:500">Total ${usd(18.5)} · ${bs(18.5)}</div></div></div>
+  <div class="big"><div class="ic t-teal">${ICON.pay}</div><div style="flex:1">Pagar desde aquí<div class="xs dim" style="font-weight:500">Pago móvil, transferencia, Zelle…</div></div></div>
+  </div></div>`;}
+function phPago(){return `<div class="phone"><div class="scr">${phead}
+  <div class="card" style="text-align:center;padding:12px"><div class="xs dim sb">TOTAL A PAGAR · MESA 7</div><div style="font-size:30px;font-weight:800;letter-spacing:-.03em" class="num">${bs(18.5)}</div><div class="sm muted num">≈ ${usd(18.5)} · tasa 245,50 · válida 15 min</div></div>
+  <div style="padding:0 18px">
+    <div class="pm on"><span class="rd"></span>Pago móvil<span class="x">Bs</span></div>
+    <div class="pm"><span class="rd"></span>Transferencia<span class="x">Bs</span></div>
+    <div class="pm"><span class="rd"></span>Efectivo en dólares<span class="x">+3% IGTF</span></div>
+    <div class="pm"><span class="rd"></span>Zelle<span class="x">+3% IGTF</span></div>
+    <div class="pm"><span class="rd"></span>Punto de venta / Efectivo Bs<span class="x">en la mesa</span></div>
+  </div>
+  <div class="card" style="padding:10px 14px">
+    <div class="cp"><span class="muted">Banco</span><b>0102 Venezuela</b></div>
+    <div class="cp"><span class="muted">Teléfono</span><b class="num">0414-555-1234<em>Copiar</em></b></div>
+    <div class="cp"><span class="muted">RIF</span><b class="num">J-41234567-8<em>Copiar</em></b></div>
+    <div class="xs dim sb" style="margin-top:8px">Referencia (últimos 6)</div><div class="inp num">048213</div>
+  </div>
+  <div class="fab" style="justify-content:center">Enviar pago a caja</div>
+  </div></div>`;}
+
+/* ---------------- COMPOSITES ---------------- */
+function comp(id,{n,title,sub,phone,tab,stage,hl,float,time}){
+  return `<div class="comp" id="${id}">
+    <div class="phonepos">${phone}</div>
+    <div class="head"><div class="ttl"><h2>${n!=null?`<span class="stepn">${n}</span>`:''}${title}</h2>${sub?`<div class="sub" style="${n==null?'margin-left:0':''}">${sub}</div>`:''}</div>${float||''}</div>
+    <div class="clock">${ICON.clock}SÁB ${time} · Panel del local</div>
+    <div class="panelpos">${panel(tab,{stage,hl,time})}</div>
+    <div class="brand"><span>Q</span>MesaQR</div>
+  </div>`;
+}
+const fStatus=`<div class="float"><span class="tag t-amber">Mesa 7</span><div class="step ok" style="padding:6px 0 2px"><span class="ck">✓</span>Pedido recibido</div><div class="step" style="padding:4px 0"><span class="ck"></span>Pedido confirmado</div></div>`;
+const fCall=`<div class="float"><div class="step ok"><span class="ck">✓</span>Ya avisamos al mesonero</div></div>`;
+const fPay=`<div class="float"><div class="xs dim sb">MESA 7 PAGÓ</div><div class="b num" style="font-size:20px">${bs(18.5)}</div><div class="xs muted">Pago móvil · Ref …048213</div></div>`;
+const fAll=`<div class="chips" style="max-width:460px;justify-content:flex-end"><span><b>1</b>Pedido<i>✓</i></span><span><b>2</b>Cocina<i>✓</i></span><span><b>3</b>Mesonero<i>✓</i></span><span><b>4</b>Pago<i>✓</i></span><span><b>5</b>Inventario<i>✓</i></span></div>`;
+
+document.getElementById('root').innerHTML = `
+<div class="wrap">
+${comp('f0-qr',{title:'La mesa 7 escaneó el QR.<br><em>Mira lo que pasa en tu local.</em>',sub:'Se abre el menú al instante. Sin descargar nada.',phone:phMenu(),tab:'resumen',stage:0,time:'9:30 pm'})}
+${comp('f1-pedido',{n:1,title:'Piden desde el celular',sub:'El pedido llega al panel con el número de mesa.',phone:phEstado(1),tab:'resumen',stage:1,hl:'nuevo',float:fStatus,time:'9:32 pm'})}
+${comp('f2-cocina',{n:2,title:'La cocina lo ve al instante',sub:'Con notas, tiempos y estación. Se descuenta el inventario.',phone:phEstado(),tab:'cocina',stage:2,time:'9:33 pm'})}
+${comp('f3-mesonero',{n:3,title:'Llaman al mesonero desde la mesa',sub:'Y todo el salón lo ve en tiempo real.',phone:phAcciones(),tab:'sala',stage:3,float:fCall,time:'10:05 pm'})}
+${comp('f4-pago',{n:4,title:'Piden la cuenta y pagan<br>en <em>bolívares o dólares</em>',sub:'Pago móvil, transferencia, Zelle o efectivo. Caja confirma con un toque.',phone:phPago(),tab:'caja',stage:4,float:fPay,time:'10:40 pm'})}
+${comp('f5-todo',{title:'Todo tu local,<br><em>en una sola pantalla.</em>',sub:'Pedidos, cocina, mesoneros, caja e inventario.',phone:phMenu(),tab:'resumen',stage:1,float:fAll,time:'10:41 pm'})}
+</div>
+<div class="wrap">
+  <div id="p-resumen">${panel('resumen',{stage:1})}</div>
+  <div id="p-sala">${panel('sala',{stage:3})}</div>
+  <div id="p-cocina">${panel('cocina',{stage:2})}</div>
+  <div id="p-caja">${panel('caja',{stage:4})}</div>
+  <div id="p-inventario">${panel('inventario',{})}</div>
+</div>
+<div class="wrap" id="cliente" style="padding:30px;gap:30px;background:#040d13;border-radius:18px;width:fit-content">
+  ${phMenu()}${phEstado()}${phAcciones()}${phPago()}
+</div>`;
+</script>
+</body>
+</html>

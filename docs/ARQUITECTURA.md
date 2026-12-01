@@ -43,6 +43,24 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
                  └──────────────┘
 ```
 
+### 2.0 Panel de Operaciones unificado (eje del producto)
+Inspirado en el concepto "todo el local en una sola pantalla": el personal trabaja en **un solo panel**
+con pestañas, y cada acción del cliente aparece al instante (WebSocket) en la pestaña correspondiente.
+
+| Pestaña | Qué muestra | Evento en vivo que la alimenta |
+|---|---|---|
+| **Resumen** | Ventas del turno ($ y Bs), pedidos activos, mesas ocupadas, pagos por verificar, alertas y tablero Nuevos → En cocina → Listos → Por cobrar | `order.created`, `order.status`, `waiter.called`, `bill.requested`, `payment.reported`, `stock.low` |
+| **Sala** | Mapa de mesas por zona con estado (libre, ocupada, llamó, pidió cuenta, pagando) y la cuenta de cada mesa | `table.session.*`, `waiter.called`, `bill.requested` |
+| **Cocina** | Comandas por estación con temporizador | `order.confirmed` |
+| **Caja** | Ventas por método y moneda, IGTF, pagos por verificar (Llegó / No llegó), cierre de caja | `payment.reported`, `payment.verified` |
+| **Inventario** | Insumos, alertas de mínimo, recetas y costos | `stock.movement`, `stock.low` |
+| **Menú** | Editor de productos, fotos, precios y QR de mesas | — |
+
+Cada rol ve solo las pestañas que le corresponden (el mesonero: Resumen y Sala; cocina: Cocina; cajero: Resumen, Sala y Caja).
+El cliente, desde su teléfono, tiene 3 acciones siempre visibles: **pedir**, **llamar al mesonero** y **pedir la cuenta / pagar**.
+
+Mockups de este concepto: `docs/mockups/v2/` (flujo paso a paso `f0`–`f5`, pestañas `p-*` y pantallas del cliente).
+
 ### 2.1 Menú digital QR (cliente)
 - URL por mesa: `https://mesaqr.app/{negocio}/m/{tokenMesa}` (el token identifica negocio, sucursal y mesa).
 - Sin instalar nada, sin registrarse. Opcional: nombre / teléfono para avisos.
@@ -255,7 +273,7 @@ Cliente            Menú/API              Mesonero        Cocina        Caja
 
 | Fase | Contenido |
 |---|---|
-| **0. Diseño** | Esta arquitectura + mockups de pantallas (carpeta `docs/mockups`). |
+| **0. Diseño** | Esta arquitectura + mockups de pantallas (`docs/mockups`, versión 2 = panel unificado). |
 | **1. MVP Menú** | Monorepo, auth, negocios, editor de menú con fotos, QR por mesa, menú público USD/Bs, tasa BCV. |
 | **2. Pedidos** | Sesiones de mesa, carrito, pedidos en tiempo real, panel de mesonero, KDS de cocina. |
 | **3. Pagos y caja** | Cuenta, métodos de pago, reporte de pago móvil/transferencia, verificación en caja, efectivo y vuelto, pagos divididos, cierre de caja, IGTF. |
