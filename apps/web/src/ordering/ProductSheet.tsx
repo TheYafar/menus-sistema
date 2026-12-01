@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fmtUsd, type ModifierGroupDTO, type ProductDTO } from '@mesaqr/shared';
-import { Price, ProductImage, Sheet, Icon } from '../components/ui';
+import { Price, Sheet, Icon } from '../components/ui';
 import { makeLine, unitPrice, validateSelection, type CartLine } from './cart';
 
 const GROUP_HINT: Record<ModifierGroupDTO['kind'], (g: ModifierGroupDTO) => string> = {
@@ -25,6 +25,7 @@ export function ProductSheet({ product, rate, editing, onClose, onSave }: {
     // preselecciona la primera opción de los grupos obligatorios
     return product.groups.filter((g) => g.kind === 'CHOOSE' && g.required).map((g) => g.modifiers[0]?.id).filter(Boolean) as string[];
   });
+  const [removed, setRemoved] = useState<string[]>(editing?.removedIngredientIds ?? []);
   const [qty, setQty] = useState(editing?.qty ?? 1);
   const [note, setNote] = useState(editing?.note ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function ProductSheet({ product, rate, editing, onClose, onSave }: {
   function save() {
     const err = validateSelection(product, selected);
     if (err) return setError(err);
-    onSave(makeLine(product, qty, selected, note, editing?.key));
+    onSave(makeLine(product, qty, selected, removed, note, editing?.key));
   }
 
   const total = unitPrice(product, selected) * qty;
@@ -88,6 +89,33 @@ export function ProductSheet({ product, rate, editing, onClose, onSave }: {
         </div>
         <Price cents={product.priceCents} rate={rate} />
       </div>
+
+      {product.ingredients.length > 0 && (
+        <div style={{ marginTop: 18 }}>
+          <div className="row" style={{ marginBottom: 8 }}>
+            <b style={{ fontSize: 15 }}>¿Qué lleva?</b>
+            <span className="tag t-gray">Toca lo que NO quieres</span>
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 7 }}>
+            {product.ingredients.map((ing) => {
+              const off = removed.includes(ing.id);
+              return (
+                <button
+                  key={ing.id}
+                  className={`ing ${off ? 'off' : ''} ${ing.removable ? '' : 'locked'}`}
+                  disabled={!ing.removable}
+                  aria-pressed={!off}
+                  title={ing.removable ? undefined : 'Este ingrediente no se puede quitar'}
+                  onClick={() => setRemoved((r) => (off ? r.filter((x) => x !== ing.id) : [...r, ing.id]))}
+                >
+                  <span className="ing-ic">{!ing.removable ? '🔒' : off ? '✕' : '✓'}</span>
+                  {off ? `Sin ${ing.name.toLowerCase()}` : ing.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {product.groups.map((g) => (
         <div key={g.id} style={{ marginTop: 18 }}>

@@ -15,6 +15,8 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
   y dejar un **comentario para el chef**; además hay un comentario general "para el chef o el mesonero".
   Para evitar abusos: máximo 5 pedidos por minuto por mesa, precios recalculados en el servidor y QR regenerable.
 - **El mesonero también toma pedidos** desde el panel con la misma ficha del cliente.
+- **Ingredientes:** el encargado define lo que lleva cada producto y si se puede quitar; el cliente desmarca lo que no quiere.
+- **Roles al entrar:** Propietario y Encargado (todo), Cajero (caja), Mesonero (sala), Cocina (comandas e inventario).
 - **Multi-negocio desde el día 1:** cada negocio se registra con su login; menú, mesas, QR, pedidos y personal
   están aislados por `tenantId` (verificado con pruebas automáticas).
 
@@ -29,8 +31,9 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
 | 0. Diseño | ✅ Arquitectura + mockups v1 y v2 |
 | 1. Menú | ✅ Registro/login de negocios, editor de menú con fotos y opciones, mesas y QR, tasa manual |
 | 2. Pedidos | ✅ Pedido del cliente con opciones y notas, tiempo real, Resumen, Sala, Cocina, llamar mesonero, pedir cuenta, mesonero toma pedidos |
-| 3. Pagos y caja | ⏳ Siguiente: métodos de pago, reporte de pago móvil, verificación en caja, IGTF, cierre de caja |
-| 4. Inventario | ⏳ Pendiente |
+| 3. Pagos y caja | ✅ 7 métodos (pago móvil, transferencia, Zelle, Binance, efectivo $/Bs, punto), pagos parciales, IGTF, verificación en caja, vuelto, cierre automático de mesa, apertura/cierre de caja |
+| 4. Inventario | ✅ Insumos por und/kg/L, ingredientes enlazados con cantidad, descuento por venta, devolución al cancelar, compras con costo promedio, mermas, conteo, agotado automático, costo y margen por plato |
+| UX | ✅ Paleta "Sabor" (cálidos + verde complementario + violeta), cocina en tema oscuro, entrada por rol, foto con cámara o galería comprimida |
 | 5–6. Reportes y automatización | ⏳ Pendiente (incluye tasa BCV automática) |
 
 ---

@@ -8,6 +8,7 @@ import { MenuBrowser } from '../ordering/MenuBrowser';
 import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
+import { PaySheet } from './PaySheet';
 
 interface SessionSummary { id: string | null; status: 'OPEN' | 'BILL_REQUESTED' | null; totalCents: number; orders: OrderDTO[] }
 
@@ -35,6 +36,8 @@ export function CustomerPage() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [waiterPending, setWaiterPending] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [paidAll, setPaidAll] = useState(false);
 
   useRealtime({ qrToken }, (event, payload) => {
     if (event === EVENTS.orderUpdated) {
@@ -46,8 +49,14 @@ export function CustomerPage() {
     } else if (event === EVENTS.callUpdated) {
       setWaiterPending(false);
       show('El mesonero ya viene en camino', 'ok');
+    } else if (event === EVENTS.paymentUpdated) {
+      const p = payload as { status: string; rejectReason: string | null };
+      if (p.status === 'VERIFIED') show('¡Pago confirmado por la caja!', 'ok');
+      if (p.status === 'REJECTED') show(`La caja no encontró tu pago: ${p.rejectReason ?? 'revisa la referencia'}`, 'err');
+      session.reload();
     } else if (event === EVENTS.tableUpdated && (payload as { closed?: boolean })?.closed) {
       session.reload();
+      if ((payload as { paid?: boolean }).paid) setPaidAll(true);
       show('¡Gracias por tu visita!', 'ok');
     }
   });
@@ -103,24 +112,27 @@ export function CustomerPage() {
 
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 16px 120px' }}>
-      {/* encabezado */}
-      <header className="row" style={{ padding: '16px 0 10px', gap: 12 }}>
-        {tenant.logoUrl ? (
-          <img src={tenant.logoUrl} alt="" style={{ width: 44, height: 44, borderRadius: 12, objectFit: 'cover' }} />
-        ) : (
-          <div className="brand-mark" style={{ width: 44, height: 44, borderRadius: 12, fontSize: 20 }}>{tenant.name[0]}</div>
-        )}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="b" style={{ fontSize: 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenant.name}</div>
-          {rate > 0 && <div className="xs dim num">Tasa del día: Bs {formatCents(rate)} por $1</div>}
+      {/* encabezado alegre con el color del negocio */}
+      <header className="hero">
+        <div className="row" style={{ gap: 12 }}>
+          {tenant.logoUrl ? (
+            <img src={tenant.logoUrl} alt="" style={{ width: 50, height: 50, borderRadius: 14, objectFit: 'cover', border: '2px solid rgba(255,255,255,.7)' }} />
+          ) : (
+            <div style={{ width: 50, height: 50, borderRadius: 14, background: 'rgba(255,255,255,.95)', color: 'var(--accent)', display: 'grid', placeItems: 'center', fontSize: 24, fontWeight: 900 }}>{tenant.name[0]}</div>
+          )}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: '-.02em', lineHeight: 1.15 }}>{tenant.name}</div>
+            <div style={{ fontSize: 12, opacity: .9, marginTop: 2 }}>¡Bienvenido! Pide desde aquí 👋</div>
+          </div>
+          <span className="chip-w">● {menu.data.table.name}</span>
         </div>
-        <span className="tag t-accent" style={{ fontSize: 12, padding: '6px 10px' }}>● {menu.data.table.name}</span>
+        {rate > 0 && <div className="chip-w num" style={{ display: 'inline-block', marginTop: 12, fontWeight: 700 }}>Tasa del día: Bs {formatCents(rate)} por $1</div>}
       </header>
 
-      <div className="row" style={{ background: 'var(--s1)', borderRadius: 12, padding: 4, marginBottom: 4 }}>
+      <div className="row" style={{ background: 'var(--s2)', borderRadius: 14, padding: 4, marginBottom: 4 }}>
         {(['menu', 'cuenta'] as const).map((v) => (
           <button key={v} className="btn sm" onClick={() => setView(v)}
-            style={{ flex: 1, background: view === v ? 'var(--s3)' : 'transparent', borderColor: 'transparent' }}>
+            style={{ flex: 1, background: view === v ? 'var(--s1)' : 'transparent', borderColor: 'transparent', boxShadow: view === v ? 'var(--shadow)' : 'none' }}>
             {v === 'menu' ? 'Menú' : <>Mi cuenta {active.length > 0 && <span className="tag t-accent">{active.length} en curso</span>}</>}
           </button>
         ))}
@@ -130,7 +142,14 @@ export function CustomerPage() {
         <MenuBrowser categories={menu.data.categories} rate={rate} cart={cart.lines} onPick={(p) => setPicking({ product: p })} />
       ) : (
         <div className="stack" style={{ marginTop: 12 }}>
-          {!orders.length && <div className="empty">Todavía no has pedido nada. ¡Mira el menú!</div>}
+          {paidAll && !orders.length && (
+            <div className="card" style={{ textAlign: 'center', background: 'var(--teal-bg)', border: 0 }}>
+              <div style={{ fontSize: 34 }}>🎉</div>
+              <b style={{ fontSize: 17, color: 'var(--teal)' }}>¡Cuenta pagada!</b>
+              <p className="sm muted">Gracias por visitarnos. ¡Vuelve pronto!</p>
+            </div>
+          )}
+          {!orders.length && !paidAll && <div className="empty">Todavía no has pedido nada. ¡Mira el menú!</div>}
           {orders.slice().reverse().map((o) => (
             <div key={o.id} className="card">
               <div className="row">
@@ -151,7 +170,7 @@ export function CustomerPage() {
                       <div key={s.status} className="row" style={{ color: done ? 'var(--tx)' : 'var(--tx3)', fontWeight: 600 }}>
                         <span style={{
                           width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 900,
-                          background: done ? 'var(--teal)' : 'transparent', color: '#04241e',
+                          background: done ? 'var(--teal)' : 'transparent', color: '#fff',
                           border: done ? 0 : '2px solid var(--line2)', animation: now ? 'pulse 1.6s infinite' : undefined,
                         }}>{done ? '✓' : ''}</span>
                         <span style={{ color: now ? 'var(--accent2)' : undefined }}>{s.label}</span>
@@ -185,7 +204,10 @@ export function CustomerPage() {
               {Icon.bill} Pedir la cuenta
             </button>
           </div>
-          <p className="xs dim" style={{ textAlign: 'center' }}>Pronto: paga desde aquí con pago móvil, transferencia o Zelle.</p>
+          {session.data && session.data.totalCents > 0 && (
+            <button className="btn ok lg block" onClick={() => setPayOpen(true)}>💳 Pagar desde aquí</button>
+          )}
+          <p className="xs dim" style={{ textAlign: 'center' }}>Pago móvil · Transferencia · Zelle · Binance · Efectivo · Punto</p>
         </div>
       )}
 
@@ -230,6 +252,10 @@ export function CustomerPage() {
           }}
           onSend={send}
         />
+      )}
+      {payOpen && (
+        <PaySheet qrToken={qrToken} onClose={() => setPayOpen(false)}
+          onSent={() => { setPayOpen(false); show('Pago enviado. La caja lo está verificando…', 'ok'); session.reload(); }} />
       )}
       {callOpen && <CallSheet onClose={() => setCallOpen(false)} onCall={(m) => call('WAITER', m)} />}
       <Toast toast={toast} />

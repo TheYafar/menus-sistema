@@ -1,31 +1,48 @@
-// Recorrido completo en navegador real: cliente pide con opciones -> el panel lo recibe en vivo.
-// Requiere API (4000) y web (5173) corriendo y los datos de demo (pnpm db:seed).
+// Recorrido completo en navegador real con varios roles a la vez.
+// Requiere API (4000) y web (5173) corriendo y los datos de demo recién cargados (pnpm db:seed).
 // Uso: node apps/web/e2e/demo.mjs <qrMesaElChamo> <qrMesaLaReina> [carpetaCapturas]
 import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
-import { mkdirSync } from 'node:fs';
 
 const [qrA, qrB, outDir = 'docs/screenshots'] = process.argv.slice(2);
 if (!qrA || !qrB) throw new Error('Faltan los tokens QR');
 mkdirSync(outDir, { recursive: true });
 const BASE = 'http://localhost:5173';
-const shot = (page, name) => page.screenshot({ path: `${outDir}/${name}.png` });
+const shot = async (page, name) => { await page.waitForTimeout(350); await page.screenshot({ path: `${outDir}/${name}.png` }); };
 const log = (...a) => console.log('✓', ...a);
 
 const browser = await chromium.launch();
+
+async function staff(email, expectTab) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/login`);
+  await page.fill('#email', email);
+  await page.fill('#pass', 'demo1234');
+  await page.click('button:has-text("Entrar")');
+  await page.waitForURL(`**/panel/${expectTab}`);
+  await page.waitForFunction(() => document.querySelector('.local')?.getAttribute('title')?.includes('Conectado'));
+  await page.waitForSelector('.role-banner');
+  return page;
+}
+
 try {
-  // ---------- Panel del local (dueño) ----------
-  const panelCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  const panel = await panelCtx.newPage();
-  await panel.goto(`${BASE}/login`);
-  await panel.fill('#email', 'dueno@elchamo.test');
-  await panel.fill('#pass', 'demo1234');
-  await panel.click('button:has-text("Entrar")');
-  await panel.waitForURL('**/panel/resumen');
-  await panel.waitForSelector('.local .conn');
-  await panel.waitForFunction(() => document.querySelector('.local')?.getAttribute('title')?.includes('Conectado'));
-  log('dueño entró al panel y está conectado en tiempo real');
+  // ---------- Cada rol entra a su pantalla ----------
+  const owner = await staff('dueno@elchamo.test', 'resumen');
+  await shot(owner, '00-propietario-resumen');
+  log('propietario entra a Resumen');
+  const cashier = await staff('caja@elchamo.test', 'caja');
+  log('cajero entra a Caja');
+  const waiter = await staff('mesonero@elchamo.test', 'sala');
+  await shot(waiter, '00-mesonero-sala');
+  log('mesonero entra a Sala');
+  const kitchen = await staff('cocina@elchamo.test', 'cocina');
+  log('cocina entra a Cocina (tema oscuro)');
+  const tabs = await waiter.$$eval('nav.tabs a', (as) => as.map((a) => a.textContent));
+  if (tabs.some((t) => /Caja|Menú|Inventario|Ajustes/.test(t))) throw new Error(`El mesonero ve pestañas que no debe: ${tabs}`);
+  log('el mesonero no ve Caja, Menú, Inventario ni Ajustes');
 
   // ---------- Teléfono del cliente ----------
   const phoneCtx = await browser.newContext({ ...devices['iPhone 13'] });
@@ -33,105 +50,127 @@ try {
   await phone.goto(`${BASE}/m/${qrA}`);
   await phone.waitForSelector('text=Perro Especial');
   await shot(phone, '01-cliente-menu');
-  log('cliente ve el menú de El Chamo');
+  log('cliente ve el menú');
 
   await phone.click('button.card:has-text("Perro Especial")');
-  await phone.waitForSelector('text=Quitar ingredientes');
-  await phone.click('button.check:has-text("Sin cebolla")');
+  await phone.waitForSelector('text=¿Qué lleva?');
+  await phone.click('button.ing:has-text("Cebolla")');
+  await phone.waitForSelector('button.ing.off:has-text("Sin cebolla")');
+  if (await phone.isEnabled('button.ing:has-text("Pan")')) throw new Error('El pan no debería poder quitarse');
   await phone.click('button.check:has-text("Extra queso")');
   await phone.click('button.check:has-text("Extra tocineta")');
   await phone.fill('textarea', 'Bien tostado el pan, por favor');
   await phone.click('button[aria-label="Más"]');
   await phone.evaluate(() => document.querySelector('.sheet')?.scrollTo(0, 0));
-  await phone.waitForTimeout(400);
   await shot(phone, '02-cliente-ficha-producto');
   const addText = await phone.textContent('button:has-text("Agregar al pedido")');
-  if (!addText.includes('$10,00')) throw new Error(`Precio esperado $10,00 (2 × 5,00), vino: ${addText}`);
+  if (!addText.includes('$10,00')) throw new Error(`Precio esperado $10,00, vino: ${addText}`);
   await phone.click('button:has-text("Agregar al pedido")');
-  log('ficha: quitó cebolla, agregó queso y tocineta, nota para el chef, 2 unidades = $10,00');
+  log('ficha: quitó la cebolla (el pan tiene candado), agregó queso y tocineta, nota al chef = $10,00');
 
   await phone.click('button.card:has-text("Hamburguesa Doble")');
   await phone.click('button.check:has-text("Bien cocida")');
-  await phone.click('button.check:has-text("Sin tomate")');
+  await phone.click('button.ing:has-text("Tomate")');
   await phone.click('button:has-text("Agregar al pedido")');
   await phone.click('button.card:has-text("Refresco 355 ml")');
   await phone.click('button.check:has-text("Naranja")');
   await phone.click('button:has-text("Agregar al pedido")');
-
   await phone.click('button:has-text("Ver pedido")');
-  await phone.waitForSelector('text=Comentario para el chef o el mesonero');
   await phone.fill('.sheet textarea', 'Somos 3, traer todo junto');
-  await phone.waitForTimeout(400);
   await shot(phone, '03-cliente-carrito');
   await phone.click('button:has-text("Enviar a la cocina")');
   await phone.waitForSelector('text=Recibido en cocina');
   log('pedido enviado directo a cocina');
 
-  // ---------- El panel lo recibe al instante ----------
-  await panel.waitForSelector('.ticket.fresh:has-text("Mesa 1")', { timeout: 5000 });
-  await panel.waitForTimeout(300);
-  await shot(panel, '04-panel-resumen-pedido-nuevo');
-  log('el panel recibió el pedido en tiempo real (sin recargar)');
-
-  await panel.click('nav.tabs a:has-text("Cocina")');
-  await panel.waitForSelector('.ticket:has-text("SIN CEBOLLA")');
-  await panel.waitForSelector('.ticket:has-text("Bien tostado el pan")');
-  await panel.waitForSelector('.ticket:has-text("Somos 3, traer todo junto")');
-  await shot(panel, '05-panel-cocina');
-  log('cocina ve SIN CEBOLLA, + extras, notas por plato y nota general');
-  await panel.click('.ticket:has-text("Mesa 1") button:has-text("Empezar")');
-
+  // ---------- Cocina (oscuro) ----------
+  await kitchen.waitForSelector('.ticket:has-text("SIN CEBOLLA")', { timeout: 5000 });
+  await kitchen.waitForSelector('.ticket:has-text("SIN TOMATE")');
+  await shot(kitchen, '05-cocina');
+  log('cocina recibe al instante: SIN CEBOLLA, SIN TOMATE, extras y notas');
+  await kitchen.click('.ticket:has-text("Mesa 1") button:has-text("Empezar")');
   await phone.waitForFunction(() => document.body.innerText.includes('Preparando'));
-  await phone.waitForTimeout(400);
   await shot(phone, '06-cliente-seguimiento');
-  log('el teléfono del cliente se actualizó a "Preparando"');
+  log('el cliente ve "Preparando"');
+
+  await owner.waitForSelector('.ticket:has-text("Mesa 1")');
+  await shot(owner, '04-propietario-resumen-pedido');
 
   // ---------- Llamar al mesonero ----------
   await phone.click('button:has-text("Llamar mesonero")');
   await phone.click('.sheet button:has-text("Servilletas")');
   await phone.click('button:has-text("Llamar ahora")');
-  await panel.click('nav.tabs a:has-text("Sala")');
-  await panel.waitForSelector('.mesa:has-text("Llamó al mesonero")');
-  await panel.click('.mesa:has-text("Mesa 1")');
-  await panel.waitForSelector('text=“Servilletas”');
-  await shot(panel, '07-panel-sala-llamado');
-  log('la sala muestra el llamado de la Mesa 1 con su mensaje');
-  await panel.click('.alert button:has-text("Voy yo")');
+  await waiter.waitForSelector('.mesa:has-text("Llamó al mesonero")');
+  await waiter.click('.mesa:has-text("Mesa 1")');
+  await waiter.waitForSelector('text=“Servilletas”');
+  await shot(waiter, '07-mesonero-llamado');
+  await waiter.click('.alert button:has-text("Voy yo")');
   await phone.waitForSelector('text=El mesonero ya viene en camino');
-  log('el cliente recibe "El mesonero ya viene en camino"');
+  log('el mesonero atiende el llamado y el cliente recibe el aviso');
 
-  // ---------- El mesonero toma un pedido ----------
-  await panel.click('button:has-text("+ Tomar pedido")');
-  await panel.click('.sheet button.card:has-text("Malta")');
-  await panel.click('.sheet button:has-text("Agregar al pedido")');
-  await panel.click('button:has-text("Revisar (1)")');
-  await panel.click('button:has-text("Enviar a la cocina")');
-  await panel.waitForSelector('text=Pedido #2 enviado a cocina');
-  log('el mesonero tomó un pedido desde el panel');
+  // ---------- El mesonero agrega una malta ----------
+  await waiter.click('button:has-text("+ Tomar pedido")');
+  await waiter.click('.sheet button.card:has-text("Malta")');
+  await waiter.click('.sheet button:has-text("Agregar al pedido")');
+  await waiter.click('button:has-text("Revisar (1)")');
+  await waiter.click('button:has-text("Enviar a la cocina")');
+  await waiter.waitForSelector('text=enviado a cocina');
+  log('el mesonero tomó un pedido');
 
-  // ---------- Otro negocio: menú distinto ----------
-  const otherCtx = await browser.newContext({ ...devices['iPhone 13'] });
-  const other = await otherCtx.newPage();
+  // ---------- Pago por pago móvil ----------
+  await phone.waitForTimeout(500);
+  await phone.click('button:has-text("Pagar desde aquí")');
+  await phone.waitForSelector('text=¿Cómo vas a pagar?');
+  await phone.click('.sheet button.check:has-text("Pago móvil")');
+  await phone.waitForSelector('text=1. Paga desde tu banco a:');
+  await phone.fill('.sheet .card input >> nth=0', '048213');
+  await phone.fill('.sheet input[placeholder="Banesco"]', 'Banesco');
+  await phone.fill('.sheet input[placeholder="0424-1234567"]', '0424-1234567');
+  await phone.evaluate(() => document.querySelector('.sheet')?.scrollTo(0, 0));
+  await shot(phone, '08-cliente-pago');
+  await phone.click('button:has-text("Ya pagué, enviar a caja")');
+  log('cliente reporta pago móvil con referencia');
+
+  await cashier.waitForSelector('.card:has-text("Pago móvil"):has-text("048213")', { timeout: 5000 });
+  await shot(cashier, '09-cajero-por-verificar');
+  log('el cajero lo ve al instante para verificar');
+  await cashier.click('.card:has-text("048213") button:has-text("Llegó")');
+  await phone.waitForSelector('text=¡Cuenta pagada!', { timeout: 5000 });
+  await shot(phone, '10-cliente-pagado');
+  await cashier.waitForTimeout(500);
+  await shot(cashier, '11-cajero-verificado');
+  log('caja verificó: la mesa se cerró sola y el cliente ve "¡Cuenta pagada!"');
+
+  // ---------- Inventario descontado ----------
+  await owner.click('nav.tabs a:has-text("Inventario")');
+  await owner.waitForSelector('text=Movimientos recientes');
+  await owner.waitForSelector('.tag:has-text("Venta")');
+  await shot(owner, '12-propietario-inventario');
+  log('el inventario se descontó solo con la venta');
+
+  // ---------- Editor de producto con ingredientes y foto ----------
+  await owner.click('nav.tabs a:has-text("Menú y precios")');
+  await owner.click('button:has-text("Perros calientes")');
+  await owner.click('.row:has-text("Perro Especial") >> button:has-text("Editar")');
+  await owner.waitForSelector('text=Tomar foto');
+  await shot(owner, '13-propietario-editor-producto');
+  await owner.evaluate(() => document.querySelector('.sheet')?.scrollTo(0, 420));
+  await shot(owner, '14-propietario-editor-ingredientes');
+  await owner.click('.sheet-head button[aria-label="Cerrar"]');
+  log('editor con foto (cámara/galería), ingredientes enlazados, costo y margen');
+
+  await owner.click('nav.tabs a:has-text("Ajustes")');
+  await owner.waitForSelector('text=Métodos de pago');
+  await owner.evaluate(() => [...document.querySelectorAll('b')].find((b) => b.textContent === 'Métodos de pago')?.scrollIntoView());
+  await shot(owner, '15-propietario-metodos-pago');
+  log('métodos de pago configurables');
+
+  // ---------- Otro negocio ----------
+  const other = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
   await other.goto(`${BASE}/m/${qrB}`);
   await other.waitForSelector('text=Reina Pepiada');
-  const txt = await other.textContent('body');
-  if (txt.includes('Perro Especial')) throw new Error('¡La Reina muestra productos de El Chamo!');
-  await shot(other, '08-otro-negocio-menu');
-  log('Arepera La Reina muestra SOLO su menú');
-
-  // ---------- Editor de menú y QR ----------
-  await panel.click('nav.tabs a:has-text("Menú")');
-  await panel.click('button:has-text("Perros calientes")');
-  await panel.click('.row:has-text("Perro Especial") >> button:has-text("Editar")');
-  await panel.waitForSelector('text=Opciones para el cliente');
-  await panel.waitForTimeout(400);
-  await shot(panel, '09-panel-editor-producto');
-  await panel.click('.sheet-head button[aria-label="Cerrar"]');
-  await panel.click('nav.tabs a:has-text("Mesas y QR")');
-  await panel.waitForSelector('img[alt="QR Mesa 1"]');
-  await panel.waitForTimeout(500);
-  await shot(panel, '10-panel-mesas-qr');
-  log('editor de producto y QR por mesa');
+  if ((await other.textContent('body')).includes('Perro Especial')) throw new Error('¡La Reina muestra productos de El Chamo!');
+  await shot(other, '16-otro-negocio-menu');
+  log('Arepera La Reina muestra SOLO su menú y su color');
 
   console.log('\nTODO OK');
 } finally {

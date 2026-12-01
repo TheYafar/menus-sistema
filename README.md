@@ -5,8 +5,12 @@ Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas 
 - El cliente escanea el QR de la mesa, arma su pedido **quitando o agregando ingredientes**, deja un
   **comentario para el chef** y lo envía **directo a la cocina**.
 - La cocina y el salón lo ven **al instante** en el panel (Resumen · Sala · Cocina).
-- El cliente puede **llamar al mesonero** y **pedir la cuenta** desde el teléfono.
-- El mesonero también puede **tomar pedidos** desde el panel.
+- El cliente puede **llamar al mesonero**, **pedir la cuenta** y **pagar desde el teléfono**:
+  pago móvil, transferencia, Zelle, Binance, efectivo ($ o Bs) o punto. IGTF 3% automático en divisas.
+- La **caja** verifica cada pago (Llegó / No llegó), cobra en efectivo con vuelto, y la mesa se cierra sola al quedar pagada.
+- **Inventario** por unidad, kilo o litro: cada venta descuenta los insumos de la receta y el plato se marca
+  **agotado solo** cuando falta un ingrediente obligatorio.
+- Cada persona entra con su **rol**: Propietario, Encargado, Cajero, Mesonero o Cocina, y ve solo lo suyo.
 - Precios en **$ y Bs** con la tasa del día.
 
 Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
@@ -54,11 +58,24 @@ pnpm dev
 
 | Negocio | Correo | Rol |
 |---|---|---|
-| Perros & Burgers El Chamo | dueno@elchamo.test | Dueño |
-| | mesonero@elchamo.test | Mesonero |
-| | cocina@elchamo.test | Cocina |
-| | caja@elchamo.test | Cajero |
-| Arepera La Reina | dueno@lareina.test | Dueño |
+| Perros & Burgers El Chamo | dueno@elchamo.test | Propietario → entra a Resumen |
+| | encargada@elchamo.test | Encargado → Resumen (menú, precios, inventario, caja) |
+| | caja@elchamo.test | Cajero → Caja |
+| | mesonero@elchamo.test | Mesonero → Sala |
+| | cocina@elchamo.test | Cocina → Cocina (tema oscuro) |
+| Arepera La Reina | dueno@lareina.test | Propietario |
+
+### Qué ve cada rol
+
+| Pestaña | Propietario / Encargado | Cajero | Mesonero | Cocina |
+|---|:-:|:-:|:-:|:-:|
+| Resumen | ✓ | ✓ | ✓ | |
+| Sala (mesas, tomar pedidos) | ✓ | ✓ | ✓ | |
+| Cocina | ✓ | | | ✓ |
+| Caja (verificar y cobrar) | ✓ | ✓ | | |
+| Menú y precios (fotos, ingredientes) | ✓ | | | |
+| Inventario | ✓ | | | ✓ (ver y mermas) |
+| Mesas y QR, Ajustes (métodos de pago, personal) | ✓ | | | |
 
 ## Pruebas
 

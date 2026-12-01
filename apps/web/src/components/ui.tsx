@@ -38,11 +38,11 @@ export function Price({ cents, rate, big, inline }: { cents: number; rate: numbe
   );
 }
 
-const PALETTE = ['#f6a723', '#2fd3b5', '#5aa9ff', '#b69cff', '#ff8a5b', '#7ad66b'];
+const PALETTE = ['#FF5A1F', '#FFB020', '#0FA968', '#7C5CFF', '#E64980', '#2F80ED'];
 export function ProductImage({ url, name, size }: { url: string | null; name: string; size: number }) {
   const color = PALETTE[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % PALETTE.length];
   return (
-    <div className="pimg" style={{ width: size, height: size, background: url ? undefined : `linear-gradient(135deg, ${color}, ${color}88)`, fontSize: size * 0.38 }}>
+    <div className="pimg" style={{ width: size, height: size, background: url ? undefined : `linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 65%, #FFC23D))`, fontSize: size * 0.38 }}>
       {url ? <img src={url} alt="" loading="lazy" /> : name.slice(0, 1).toUpperCase()}
     </div>
   );

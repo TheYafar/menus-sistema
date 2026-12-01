@@ -1,8 +1,9 @@
 /**
- * Datos de demostración: dos negocios distintos, cada uno con su menú, mesas y personal.
+ * Datos de demostración: dos negocios distintos, cada uno con su menú, ingredientes,
+ * inventario, métodos de pago, mesas y personal.
  * Uso: pnpm db:seed  (borra y vuelve a crear SOLO estos dos negocios de demo)
  */
-import { PrismaClient, type ModifierKind } from '@prisma/client';
+import { PrismaClient, type ModifierKind, type PaymentMethodKind, type Unit } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 
@@ -10,57 +11,112 @@ const prisma = new PrismaClient();
 const token = () => randomBytes(9).toString('base64url');
 
 type G = { name: string; kind: ModifierKind; required?: boolean; maxSelect?: number; mods: [string, number][] };
-type P = { name: string; desc: string; price: number; station: string; img?: string; tags?: string[]; groups?: G[]; available?: boolean };
+/** [nombre, ¿se puede quitar?, insumo (clave), cantidad en milésimas] */
+type I = [string, boolean, string?, number?];
+type P = { name: string; desc: string; price: number; station: string; tags?: string[]; ing?: I[]; groups?: G[] };
+/** clave -> [nombre, unidad, stock (milésimas), mínimo, costo centavos por unidad, categoría] */
+type Inv = Record<string, [string, Unit, number, number, number, string]>;
 
-const sinPerro: G = { name: 'Quitar ingredientes', kind: 'REMOVE', mods: [['Sin cebolla', 0], ['Sin repollo', 0], ['Sin papitas', 0], ['Sin salsas', 0]] };
+// ---------------- El Chamo ----------------
+const chamoInv: Inv = {
+  panPerro: ['Pan de perro', 'UNIT', 36_000, 80_000, 18, 'Panadería'],
+  salchicha: ['Salchicha', 'UNIT', 142_000, 60_000, 32, 'Proteínas'],
+  polaca: ['Salchicha polaca', 'UNIT', 40_000, 20_000, 65, 'Proteínas'],
+  panBurger: ['Pan de hamburguesa', 'UNIT', 48_000, 30_000, 25, 'Panadería'],
+  carne: ['Carne de hamburguesa 150 g', 'UNIT', 45_000, 20_000, 110, 'Proteínas'],
+  mechada: ['Carne mechada', 'KG', 0, 2_000, 740, 'Proteínas'],
+  papas: ['Papas pre-fritas', 'KG', 18_400, 10_000, 210, 'Vegetales'],
+  papitas: ['Papitas de bolsa', 'KG', 4_000, 2_000, 600, 'Vegetales'],
+  repollo: ['Repollo', 'KG', 3_500, 1_000, 120, 'Vegetales'],
+  cebolla: ['Cebolla', 'KG', 5_000, 2_000, 150, 'Vegetales'],
+  tomate: ['Tomate', 'KG', 4_200, 2_000, 180, 'Vegetales'],
+  lechuga: ['Lechuga', 'KG', 1_800, 1_000, 200, 'Vegetales'],
+  queso: ['Queso amarillo', 'KG', 3_200, 1_500, 890, 'Lácteos'],
+  tocineta: ['Tocineta', 'KG', 1_200, 1_000, 1100, 'Proteínas'],
+  ajo: ['Salsa de ajo (casera)', 'L', 850, 2_000, 320, 'Salsas'],
+  rosada: ['Salsa rosada', 'L', 3_000, 1_000, 280, 'Salsas'],
+  refresco: ['Refresco lata 355 ml', 'UNIT', 64_000, 24_000, 70, 'Bebidas'],
+  malta: ['Malta 250 ml', 'UNIT', 30_000, 12_000, 60, 'Bebidas'],
+};
+
 const extrasPerro: G = { name: 'Agregar extras', kind: 'ADD', maxSelect: 3, mods: [['Extra queso', 50], ['Extra tocineta', 100], ['Huevo frito', 75], ['Maíz', 25]] };
-const salsas: G = { name: 'Salsas', kind: 'ADD', mods: [['Salsa de ajo', 0], ['Salsa rosada', 0], ['Salsa tártara', 0], ['Picante', 0]] };
+const salsas: G = { name: 'Salsas aparte', kind: 'ADD', mods: [['Salsa tártara', 0], ['Picante', 0], ['Mostaza', 0]] };
 const termino: G = { name: 'Término de la carne', kind: 'CHOOSE', required: true, mods: [['Término medio', 0], ['Tres cuartos', 0], ['Bien cocida', 0]] };
-const sinBurger: G = { name: 'Quitar ingredientes', kind: 'REMOVE', mods: [['Sin cebolla', 0], ['Sin tomate', 0], ['Sin lechuga', 0], ['Sin pepinillos', 0]] };
 const extrasBurger: G = { name: 'Agregar extras', kind: 'ADD', maxSelect: 3, mods: [['Extra carne', 200], ['Extra queso', 50], ['Tocineta', 100], ['Huevo', 75]] };
 const refresco: G = { name: 'Sabor', kind: 'CHOOSE', required: true, mods: [['Cola', 0], ['Naranja', 0], ['Uva', 0], ['Limón', 0]] };
 const tamPapas: G = { name: 'Tamaño', kind: 'CHOOSE', required: true, mods: [['Pequeña', 0], ['Mediana', 100], ['Grande', 200]] };
 
+const ingPerro: I[] = [
+  ['Pan', false, 'panPerro', 1000], ['Salchicha', false, 'salchicha', 1000], ['Papitas', true, 'papitas', 25],
+  ['Repollo', true, 'repollo', 30], ['Cebolla', true, 'cebolla', 15], ['Queso rallado', true, 'queso', 20],
+  ['Salsa de ajo', true, 'ajo', 15], ['Salsa rosada', true, 'rosada', 15],
+];
+const ingBurger: I[] = [
+  ['Pan', false, 'panBurger', 1000], ['Carne', false, 'carne', 1000], ['Queso amarillo', true, 'queso', 25],
+  ['Lechuga', true, 'lechuga', 15], ['Tomate', true, 'tomate', 30], ['Cebolla', true, 'cebolla', 15], ['Salsas', true, 'rosada', 20],
+];
+
 const chamo: Record<string, P[]> = {
   'Perros calientes': [
-    { name: 'Perro Sencillo', desc: 'Salchicha, papitas, repollo y salsas.', price: 250, station: 'Plancha', groups: [sinPerro, extrasPerro, salsas] },
-    { name: 'Perro Especial', desc: 'Salchicha, papitas, repollo, cebolla, queso rallado y salsas de la casa.', price: 350, station: 'Plancha', tags: ['Popular'], groups: [sinPerro, extrasPerro, salsas] },
-    { name: 'Perro Full Polaco', desc: 'Salchicha polaca, tocineta, maíz, queso amarillo y papitas.', price: 500, station: 'Plancha', groups: [sinPerro, extrasPerro, salsas] },
+    { name: 'Perro Sencillo', desc: 'Salchicha, papitas, repollo y salsas.', price: 250, station: 'Plancha', ing: [ingPerro[0], ingPerro[1], ingPerro[2], ingPerro[3], ingPerro[6], ingPerro[7]], groups: [extrasPerro, salsas] },
+    { name: 'Perro Especial', desc: 'Salchicha, papitas, repollo, cebolla, queso rallado y salsas de la casa.', price: 350, station: 'Plancha', tags: ['Popular'], ing: ingPerro, groups: [extrasPerro, salsas] },
+    { name: 'Perro Full Polaco', desc: 'Salchicha polaca, tocineta, maíz, queso amarillo y papitas.', price: 500, station: 'Plancha', ing: [['Pan', false, 'panPerro', 1000], ['Salchicha polaca', false, 'polaca', 1000], ['Tocineta', true, 'tocineta', 20], ['Maíz', true], ['Queso amarillo', true, 'queso', 25], ['Papitas', true, 'papitas', 25]], groups: [extrasPerro, salsas] },
   ],
   Hamburguesas: [
-    { name: 'Hamburguesa Clásica', desc: 'Carne 150 g, queso amarillo, lechuga, tomate y cebolla.', price: 550, station: 'Plancha', groups: [termino, sinBurger, extrasBurger, salsas] },
-    { name: 'Hamburguesa Doble', desc: 'Doble carne, doble queso, tocineta, lechuga y tomate.', price: 750, station: 'Plancha', tags: ['Popular'], groups: [termino, sinBurger, extrasBurger, salsas] },
+    { name: 'Hamburguesa Clásica', desc: 'Carne 150 g, queso amarillo, lechuga, tomate y cebolla.', price: 550, station: 'Plancha', ing: ingBurger, groups: [termino, extrasBurger] },
+    { name: 'Hamburguesa Doble', desc: 'Doble carne, doble queso, tocineta, lechuga y tomate.', price: 750, station: 'Plancha', tags: ['Popular'], ing: [['Pan', false, 'panBurger', 1000], ['Carne doble', false, 'carne', 2000], ['Queso doble', true, 'queso', 50], ['Tocineta', true, 'tocineta', 25], ['Lechuga', true, 'lechuga', 15], ['Tomate', true, 'tomate', 30]], groups: [termino, extrasBurger] },
   ],
   Acompañantes: [
-    { name: 'Papas fritas', desc: 'Papas crujientes con sal.', price: 250, station: 'Freidora', groups: [tamPapas, salsas] },
-    { name: 'Papas Locas', desc: 'Papas con carne mechada, queso y salsas.', price: 600, station: 'Freidora', available: false },
+    { name: 'Papas fritas', desc: 'Papas crujientes con sal.', price: 250, station: 'Freidora', ing: [['Papas', false, 'papas', 200], ['Sal', true]], groups: [tamPapas] },
+    { name: 'Papas Locas', desc: 'Papas con carne mechada, queso y salsas.', price: 600, station: 'Freidora', ing: [['Papas', false, 'papas', 250], ['Carne mechada', false, 'mechada', 120], ['Queso amarillo', true, 'queso', 40], ['Salsas', true, 'rosada', 20]] },
   ],
   Bebidas: [
-    { name: 'Refresco 355 ml', desc: 'Bien frío.', price: 200, station: 'Barra', groups: [refresco] },
-    { name: 'Malta', desc: 'Botella 250 ml.', price: 150, station: 'Barra' },
-    { name: 'Papelón con limón', desc: 'Natural, hecho en casa.', price: 200, station: 'Barra', tags: ['Casero'] },
+    { name: 'Refresco 355 ml', desc: 'Bien frío.', price: 200, station: 'Barra', ing: [['Lata', false, 'refresco', 1000], ['Hielo', true]], groups: [refresco] },
+    { name: 'Malta', desc: 'Botella 250 ml.', price: 150, station: 'Barra', ing: [['Malta', false, 'malta', 1000]] },
+    { name: 'Papelón con limón', desc: 'Natural, hecho en casa.', price: 200, station: 'Barra', tags: ['Casero'], ing: [['Hielo', true]] },
   ],
 };
 
+// ---------------- La Reina ----------------
+const reinaInv: Inv = {
+  harina: ['Harina de maíz', 'KG', 20_000, 5_000, 140, 'Secos'],
+  pollo: ['Pollo desmechado', 'KG', 3_000, 1_000, 650, 'Proteínas'],
+  aguacate: ['Aguacate', 'UNIT', 12_000, 6_000, 80, 'Vegetales'],
+  quesoBlanco: ['Queso blanco', 'KG', 2_500, 1_000, 700, 'Lácteos'],
+  caraotas: ['Caraotas negras', 'KG', 4_000, 1_000, 220, 'Secos'],
+};
 const relleno: G = { name: 'Relleno extra', kind: 'ADD', maxSelect: 2, mods: [['Queso guayanés', 100], ['Aguacate', 75], ['Plátano', 50]] };
 const masa: G = { name: 'Masa', kind: 'CHOOSE', required: true, mods: [['Maíz blanco', 0], ['Maíz amarillo', 0]] };
-const sinArepa: G = { name: 'Quitar', kind: 'REMOVE', mods: [['Sin mayonesa', 0], ['Sin cilantro', 0]] };
 const reina: Record<string, P[]> = {
   Arepas: [
-    { name: 'Reina Pepiada', desc: 'Pollo, aguacate y mayonesa.', price: 400, station: 'Cocina', tags: ['Popular'], groups: [masa, sinArepa, relleno] },
-    { name: 'Pabellón', desc: 'Carne mechada, caraotas, plátano y queso.', price: 500, station: 'Cocina', groups: [masa, relleno] },
-    { name: 'Dominó', desc: 'Caraotas negras y queso blanco rallado.', price: 300, station: 'Cocina', groups: [masa, relleno] },
+    { name: 'Reina Pepiada', desc: 'Pollo, aguacate y mayonesa.', price: 400, station: 'Cocina', tags: ['Popular'], ing: [['Arepa', false, 'harina', 120], ['Pollo', false, 'pollo', 100], ['Aguacate', true, 'aguacate', 500], ['Mayonesa', true], ['Cilantro', true]], groups: [masa, relleno] },
+    { name: 'Pabellón', desc: 'Carne mechada, caraotas, plátano y queso.', price: 500, station: 'Cocina', ing: [['Arepa', false, 'harina', 120], ['Carne mechada', false], ['Caraotas', true, 'caraotas', 60], ['Plátano', true], ['Queso', true, 'quesoBlanco', 30]], groups: [masa, relleno] },
+    { name: 'Dominó', desc: 'Caraotas negras y queso blanco rallado.', price: 300, station: 'Cocina', ing: [['Arepa', false, 'harina', 120], ['Caraotas', false, 'caraotas', 80], ['Queso blanco', true, 'quesoBlanco', 40]], groups: [masa, relleno] },
   ],
   Empanadas: [
     { name: 'Empanada de queso', desc: 'Masa de maíz, queso blanco.', price: 150, station: 'Freidora' },
     { name: 'Empanada de carne', desc: 'Carne molida guisada.', price: 180, station: 'Freidora' },
   ],
   Jugos: [
-    { name: 'Jugo natural', desc: 'Vaso de 400 ml.', price: 250, station: 'Barra', groups: [{ name: 'Fruta', kind: 'CHOOSE', required: true, mods: [['Parchita', 0], ['Mango', 0], ['Fresa', 50], ['Guanábana', 50]] }] },
+    { name: 'Jugo natural', desc: 'Vaso de 400 ml.', price: 250, station: 'Barra', ing: [['Azúcar', true], ['Hielo', true]], groups: [{ name: 'Fruta', kind: 'CHOOSE', required: true, mods: [['Parchita', 0], ['Mango', 0], ['Fresa', 50], ['Guanábana', 50]] }] },
   ],
 };
 
-async function createTenant(opts: { slug: string; name: string; rate: number; color: string; menu: Record<string, P[]>; tables: number; users: [string, string, 'OWNER' | 'WAITER' | 'KITCHEN' | 'CASHIER'][] }) {
+const methods = (holder: string, rif: string, phone: string, email: string): [PaymentMethodKind, Record<string, string>][] => [
+  ['PAGO_MOVIL', { bank: '0102 Banco de Venezuela', phone, idDoc: rif }],
+  ['TRANSFERENCIA', { bank: '0134 Banesco', account: '0134 0458 21 0001234567', holder, idDoc: rif }],
+  ['ZELLE', { email, holder: 'José Rodríguez' }],
+  ['BINANCE', { payId: '284519377', email }],
+  ['EFECTIVO_USD', {}],
+  ['EFECTIVO_BS', {}],
+  ['PUNTO', {}],
+];
+
+async function createTenant(opts: {
+  slug: string; name: string; rate: number; color: string; menu: Record<string, P[]>; inv: Inv; tables: number;
+  users: [string, string, 'OWNER' | 'MANAGER' | 'WAITER' | 'KITCHEN' | 'CASHIER'][];
+  pay: [PaymentMethodKind, Record<string, string>][];
+}) {
   await prisma.tenant.deleteMany({ where: { slug: opts.slug } });
   const passwordHash = await bcrypt.hash('demo1234', 10);
   const tenant = await prisma.tenant.create({
@@ -79,13 +135,24 @@ async function createTenant(opts: { slug: string; name: string; rate: number; co
           qrToken: token(),
         })),
       },
+      paymentMethods: { create: opts.pay.map(([kind, details], i) => ({ kind, details, sortOrder: i })) },
     },
   });
+
+  const invIds: Record<string, string> = {};
+  for (const [key, [name, unit, stock, min, cost, category]] of Object.entries(opts.inv)) {
+    const it = await prisma.inventoryItem.create({ data: { tenantId: tenant.id, name, unit, stockMilli: stock, minStockMilli: min, costCents: cost, category } });
+    invIds[key] = it.id;
+    if (stock) await prisma.stockMovement.create({ data: { tenantId: tenant.id, itemId: it.id, type: 'PURCHASE', qtyMilli: stock, costCents: Math.round((stock * cost) / 1000), note: 'Inventario inicial' } });
+  }
+
   let ci = 0;
   for (const [catName, products] of Object.entries(opts.menu)) {
     const cat = await prisma.category.create({ data: { tenantId: tenant.id, name: catName, sortOrder: ci++ } });
     let pi = 0;
     for (const p of products) {
+      // agotado si un ingrediente obligatorio no alcanza
+      const short = (p.ing ?? []).some(([, removable, key, qty]) => !removable && key && qty && opts.inv[key][2] < qty);
       await prisma.product.create({
         data: {
           tenantId: tenant.id,
@@ -95,8 +162,14 @@ async function createTenant(opts: { slug: string; name: string; rate: number; co
           priceCents: p.price,
           station: p.station,
           tags: p.tags ?? [],
-          available: p.available ?? true,
+          available: !short,
+          autoDisabled: short,
           sortOrder: pi++,
+          ingredients: {
+            create: (p.ing ?? []).map(([name, removable, key, qty], i) => ({
+              name, removable, inventoryItemId: key ? invIds[key] : null, qtyMilli: key ? qty ?? 0 : 0, sortOrder: i,
+            })),
+          },
           groups: {
             create: (p.groups ?? []).map((g, gi) => ({
               name: g.name,
@@ -119,24 +192,29 @@ async function main() {
     slug: 'el-chamo',
     name: 'Perros & Burgers El Chamo',
     rate: 24550,
-    color: '#f6a723',
+    color: '#FF5A1F',
     menu: chamo,
+    inv: chamoInv,
     tables: 12,
     users: [
       ['José Rodríguez', 'dueno@elchamo.test', 'OWNER'],
+      ['Daniela Suárez', 'encargada@elchamo.test', 'MANAGER'],
       ['Carlos Pérez', 'mesonero@elchamo.test', 'WAITER'],
       ['Ana Gómez', 'cocina@elchamo.test', 'KITCHEN'],
       ['María González', 'caja@elchamo.test', 'CASHIER'],
     ],
+    pay: methods('Inversiones El Chamo C.A.', 'J-41234567-8', '0414-555-1234', 'pagos@elchamo.test'),
   });
   const b = await createTenant({
     slug: 'arepera-la-reina',
     name: 'Arepera La Reina',
     rate: 24550,
-    color: '#2fd3b5',
+    color: '#0FA968',
     menu: reina,
+    inv: reinaInv,
     tables: 6,
     users: [['Luisa Martínez', 'dueno@lareina.test', 'OWNER']],
+    pay: methods('Arepera La Reina C.A.', 'J-50987654-3', '0412-777-8899', 'pagos@lareina.test').filter(([k]) => k !== 'BINANCE'),
   });
   const t = await prisma.diningTable.findFirst({ where: { tenantId: a.id }, orderBy: { sortOrder: 'asc' } });
   const t2 = await prisma.diningTable.findFirst({ where: { tenantId: b.id }, orderBy: { sortOrder: 'asc' } });

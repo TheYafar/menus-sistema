@@ -15,12 +15,15 @@ const Sala = lazy(() => import('./panel/Sala').then((m) => ({ default: m.Sala })
 const Cocina = lazy(() => import('./panel/Cocina').then((m) => ({ default: m.Cocina })));
 const MenuEditor = lazy(() => import('./panel/MenuEditor').then((m) => ({ default: m.MenuEditor })));
 const Mesas = lazy(() => import('./panel/Mesas').then((m) => ({ default: m.Mesas })));
+const Caja = lazy(() => import('./panel/Caja').then((m) => ({ default: m.Caja })));
+const Inventario = lazy(() => import('./panel/Inventario').then((m) => ({ default: m.Inventario })));
 const Ajustes = lazy(() => import('./panel/Ajustes').then((m) => ({ default: m.Ajustes })));
 
 function PanelHome() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  const home = user.role === 'KITCHEN' ? 'cocina' : 'resumen';
+  // misma regla que HOME_TAB en PanelLayout (aquí para no cargar el panel antes de tiempo)
+  const home = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina' }[user.role];
   return <Navigate to={home} replace />;
 }
 
@@ -57,7 +60,9 @@ createRoot(document.getElementById('root')!).render(
             <Route path="resumen" element={gate('resumen', <Resumen />)} />
             <Route path="sala" element={gate('sala', <Sala />)} />
             <Route path="cocina" element={gate('cocina', <Cocina />)} />
+            <Route path="caja" element={gate('caja', <Caja />)} />
             <Route path="menu" element={gate('menu', <MenuEditor />)} />
+            <Route path="inventario" element={gate('inventario', <Inventario />)} />
             <Route path="mesas" element={gate('mesas', <Mesas />)} />
             <Route path="ajustes" element={gate('ajustes', <Ajustes />)} />
           </Route>

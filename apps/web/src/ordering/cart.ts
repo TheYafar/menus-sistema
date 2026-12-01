@@ -9,6 +9,8 @@ export interface CartLine {
   imageUrl: string | null;
   qty: number;
   modifierIds: string[];
+  /** Ingredientes que el cliente quitó */
+  removedIngredientIds: string[];
   /** Para mostrar: "Sin cebolla", "+ Extra queso" */
   modifierLabels: { text: string; kind: 'REMOVE' | 'ADD' | 'CHOOSE' }[];
   unitCents: number;
@@ -25,9 +27,13 @@ export function unitPrice(product: ProductDTO, modifierIds: string[]): number {
   return total;
 }
 
-export function labelsFor(product: ProductDTO, modifierIds: string[]): CartLine['modifierLabels'] {
+export function labelsFor(product: ProductDTO, modifierIds: string[], removedIngredientIds: string[] = []): CartLine['modifierLabels'] {
   const sel = new Set(modifierIds);
   const out: CartLine['modifierLabels'] = [];
+  const removed = new Set(removedIngredientIds);
+  for (const ing of product.ingredients ?? []) {
+    if (removed.has(ing.id)) out.push({ kind: 'REMOVE', text: `Sin ${ing.name.toLowerCase()}` });
+  }
   for (const g of product.groups) {
     for (const m of g.modifiers) {
       if (!sel.has(m.id)) continue;
@@ -51,7 +57,7 @@ export function validateSelection(product: ProductDTO, modifierIds: string[]): s
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
 
-export function makeLine(product: ProductDTO, qty: number, modifierIds: string[], note: string, key?: string): CartLine {
+export function makeLine(product: ProductDTO, qty: number, modifierIds: string[], removedIngredientIds: string[], note: string, key?: string): CartLine {
   return {
     key: key ?? newKey(),
     productId: product.id,
@@ -59,7 +65,8 @@ export function makeLine(product: ProductDTO, qty: number, modifierIds: string[]
     imageUrl: product.imageUrl,
     qty,
     modifierIds,
-    modifierLabels: labelsFor(product, modifierIds),
+    removedIngredientIds,
+    modifierLabels: labelsFor(product, modifierIds, removedIngredientIds),
     unitCents: unitPrice(product, modifierIds),
     note: note.trim(),
   };
@@ -70,7 +77,10 @@ export const cartCount = (lines: CartLine[]) => lines.reduce((s, l) => s + l.qty
 
 export function toOrderInput(lines: CartLine[], note: string): NewOrderInput {
   return {
-    items: lines.map((l) => ({ productId: l.productId, qty: l.qty, modifierIds: l.modifierIds, note: l.note || undefined })),
+    items: lines.map((l) => ({
+      productId: l.productId, qty: l.qty, modifierIds: l.modifierIds,
+      removedIngredientIds: l.removedIngredientIds ?? [], note: l.note || undefined,
+    })),
     note: note.trim() || undefined,
   };
 }

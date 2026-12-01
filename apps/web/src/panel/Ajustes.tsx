@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ROLE_LABEL, formatCents, parseAmountToCents, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
+import { PAYMENT_METHODS, ROLE_LABEL, formatCents, parseAmountToCents, type PaymentMethodDTO, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
+import { MethodBadge } from './Caja';
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { useAuth } from '../auth/AuthContext';
@@ -12,7 +13,7 @@ export function Ajustes() {
   const [params] = useSearchParams();
   const [rate, setRate] = useState(tenant?.rateBsCents ? formatCents(tenant.rateBsCents) : '');
   const [name, setName] = useState(tenant?.name ?? '');
-  const [color, setColor] = useState(tenant?.primaryColor ?? '#f6a723');
+  const [color, setColor] = useState(tenant?.primaryColor ?? '#FF5A1F');
   const users = useData(() => api<UserDTO[]>('/users'), []);
   const [nu, setNu] = useState({ name: '', email: '', password: '', role: 'WAITER' as Role });
 
@@ -85,9 +86,11 @@ export function Ajustes() {
         <button className="btn primary" style={{ marginTop: 14 }} onClick={saveBusiness}>Guardar</button>
       </div>
 
+      <PaymentMethodsBox />
+
       <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
         <b style={{ fontSize: 16 }}>Personal</b>
-        <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El mesonero ve Resumen y Sala; cocina ve Cocina; caja ve Resumen, Sala y Cocina.</p>
+        <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El <b>encargado</b> maneja menú, precios, inventario y caja; el <b>cajero</b> verifica pagos; el <b>mesonero</b> atiende la sala; <b>cocina</b> ve las comandas y el inventario.</p>
         <table className="t" style={{ marginTop: 10 }}>
           <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th /></tr></thead>
           <tbody>
@@ -107,10 +110,52 @@ export function Ajustes() {
           <input className="input" style={{ flex: 1, minWidth: 180 }} type="email" placeholder="Correo" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
           <input className="input" style={{ flex: 1, minWidth: 150 }} type="password" placeholder="Contraseña (mín. 8)" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
           <select className="select" style={{ width: 150 }} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as Role })}>
-            {(['WAITER', 'KITCHEN', 'CASHIER', 'MANAGER'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            {(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </select>
           <button className="btn primary" onClick={addUser}>Agregar</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PaymentMethodsBox() {
+  const { show } = usePanel();
+  const data = useData(() => api<PaymentMethodDTO[]>('/payment-methods'), []);
+  const [draft, setDraft] = useState<PaymentMethodDTO[] | null>(null);
+  const list = draft ?? data.data ?? [];
+  const set = (kind: string, patch: Partial<PaymentMethodDTO>) => setDraft(list.map((m) => (m.kind === kind ? { ...m, ...patch } : m)));
+
+  async function save() {
+    try { await api('/payment-methods', { method: 'PUT', body: list }); setDraft(null); data.reload(); show('Métodos de pago guardados', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+
+  return (
+    <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
+      <div className="row"><b style={{ fontSize: 16 }}>Métodos de pago</b><div className="spacer" /><button className="btn primary" disabled={!draft} onClick={save}>Guardar</button></div>
+      <p className="xs dim" style={{ marginTop: 4 }}>Lo que actives aparece en el teléfono del cliente al pagar, con tus datos y un botón para copiarlos. Zelle, Binance y efectivo en dólares cobran IGTF 3%.</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12, marginTop: 12 }}>
+        {list.map((m) => {
+          const info = PAYMENT_METHODS[m.kind];
+          return (
+            <div key={m.kind} className="card" style={{ borderTop: `4px solid ${m.enabled ? info.color : 'var(--line)'}`, opacity: m.enabled ? 1 : .75 }}>
+              <div className="row">
+                <MethodBadge kind={m.kind} size={30} />
+                <b style={{ flex: 1 }}>{info.label}</b>
+                {info.igtf && <span className="tag t-sun">IGTF</span>}
+                <button className={`switch ${m.enabled ? 'on' : ''}`} onClick={() => set(m.kind, { enabled: !m.enabled })} aria-label={`Activar ${info.label}`} />
+              </div>
+              {m.enabled && info.fields.map((f) => (
+                <div key={f.key}>
+                  <label className="label">{f.label}</label>
+                  <input className="input" placeholder={f.placeholder} value={m.details[f.key] ?? ''} onChange={(e) => set(m.kind, { details: { ...m.details, [f.key]: e.target.value } })} />
+                </div>
+              ))}
+              {m.enabled && !info.fields.length && <p className="xs dim" style={{ marginTop: 8 }}>Se cobra en el local. El cliente avisa desde su teléfono y la caja confirma.</p>}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
