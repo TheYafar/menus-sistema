@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { ROLE_LABEL, formatCents, parseAmountToCents, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
+import { api } from '../lib/api';
+import { useData } from '../lib/hooks';
+import { useAuth } from '../auth/AuthContext';
+import { usePanel } from './PanelContext';
+
+export function Ajustes() {
+  const { tenant, setTenant } = useAuth();
+  const { show, menu, tables } = usePanel();
+  const [params] = useSearchParams();
+  const [rate, setRate] = useState(tenant?.rateBsCents ? formatCents(tenant.rateBsCents) : '');
+  const [name, setName] = useState(tenant?.name ?? '');
+  const [color, setColor] = useState(tenant?.primaryColor ?? '#f6a723');
+  const users = useData(() => api<UserDTO[]>('/users'), []);
+  const [nu, setNu] = useState({ name: '', email: '', password: '', role: 'WAITER' as Role });
+
+  async function saveRate() {
+    const cents = parseAmountToCents(rate);
+    if (!cents) return show('Escribe la tasa, ej: 245,50', 'err');
+    try { setTenant(await api<TenantPublicDTO>('/tenant/rate', { method: 'PUT', body: { rateBsCents: cents } })); show('Tasa actualizada', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function saveBusiness() {
+    try { setTenant(await api<TenantPublicDTO>('/tenant', { method: 'PATCH', body: { name, primaryColor: color } })); show('Datos guardados', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function uploadLogo(file: File) {
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const { url } = await api<{ url: string }>('/uploads', { body: fd });
+      setTenant(await api<TenantPublicDTO>('/tenant', { method: 'PATCH', body: { logoUrl: url } }));
+      show('Logo actualizado', 'ok');
+    } catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function addUser() {
+    try { await api('/users', { body: nu }); setNu({ name: '', email: '', password: '', role: 'WAITER' }); users.reload(); show('Usuario creado', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+
+  const steps = [
+    { done: !!tenant?.rateBsCents, text: 'Configura la tasa del día' },
+    { done: menu.some((c) => c.products.length), text: 'Carga tu menú', to: '/panel/menu' },
+    { done: tables.length > 0, text: 'Crea tus mesas e imprime los QR', to: '/panel/mesas' },
+    { done: (users.data?.length ?? 0) > 1, text: 'Agrega a tu personal (mesoneros, cocina, caja)' },
+  ];
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14, alignItems: 'start' }}>
+      {(params.get('bienvenida') || steps.some((s) => !s.done)) && (
+        <div className="panelbox" style={{ gridColumn: '1 / -1', borderColor: 'var(--accent)' }}>
+          <b style={{ fontSize: 16 }}>Pon tu local a funcionar en 4 pasos</b>
+          <div className="row" style={{ flexWrap: 'wrap', marginTop: 10, gap: 10 }}>
+            {steps.map((s, i) => (
+              <div key={i} className="chip" style={{ borderColor: s.done ? 'var(--teal)' : undefined }}>
+                <span style={{ color: s.done ? 'var(--teal)' : 'var(--accent)', fontWeight: 900 }}>{s.done ? '✓' : i + 1}</span>
+                {s.to && !s.done ? <Link to={s.to}>{s.text}</Link> : <span className={s.done ? 'dim' : ''}>{s.text}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="panelbox">
+        <b style={{ fontSize: 16 }}>Tasa del día</b>
+        <p className="xs dim" style={{ marginTop: 4 }}>Los precios se cargan en $ y el cliente ve también el monto en Bs con esta tasa. {tenant?.rateUpdatedAt && `Última actualización: ${new Date(tenant.rateUpdatedAt).toLocaleString('es-VE')}`}</p>
+        <label className="label">Bolívares por 1 dólar</label>
+        <div className="row"><input className="input num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="245,50" /><button className="btn primary" onClick={saveRate}>Guardar</button></div>
+        <p className="xs dim" style={{ marginTop: 8 }}>Próximamente: actualización automática con la tasa oficial del BCV.</p>
+      </div>
+
+      <div className="panelbox">
+        <b style={{ fontSize: 16 }}>Tu negocio</b>
+        <label className="label">Nombre</label>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="label">Color principal del menú</label>
+        <div className="row"><input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: 48, height: 38, border: 0, background: 'none' }} /><span className="num dim">{color}</span></div>
+        <label className="label">Logo</label>
+        <div className="row">
+          {tenant?.logoUrl && <img src={tenant.logoUrl} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover' }} />}
+          <label className="btn sm">Subir logo<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && uploadLogo(e.target.files[0])} /></label>
+        </div>
+        <button className="btn primary" style={{ marginTop: 14 }} onClick={saveBusiness}>Guardar</button>
+      </div>
+
+      <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
+        <b style={{ fontSize: 16 }}>Personal</b>
+        <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El mesonero ve Resumen y Sala; cocina ve Cocina; caja ve Resumen, Sala y Cocina.</p>
+        <table className="t" style={{ marginTop: 10 }}>
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th /></tr></thead>
+          <tbody>
+            {users.data?.map((u) => (
+              <tr key={u.id}>
+                <td className="sb">{u.name}</td><td className="muted">{u.email}</td><td>{ROLE_LABEL[u.role]}</td>
+                <td>{u.active ? <span className="tag t-teal">Activo</span> : <span className="tag t-gray">Inactivo</span>}</td>
+                <td style={{ textAlign: 'right' }}>{u.role !== 'OWNER' && (
+                  <button className="btn sm" onClick={async () => { try { await api(`/users/${u.id}`, { method: 'PATCH', body: { active: !u.active } }); users.reload(); } catch (e) { show((e as Error).message, 'err'); } }}>{u.active ? 'Desactivar' : 'Activar'}</button>
+                )}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="row" style={{ marginTop: 14, flexWrap: 'wrap', gap: 8 }}>
+          <input className="input" style={{ flex: 1, minWidth: 150 }} placeholder="Nombre" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} />
+          <input className="input" style={{ flex: 1, minWidth: 180 }} type="email" placeholder="Correo" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
+          <input className="input" style={{ flex: 1, minWidth: 150 }} type="password" placeholder="Contraseña (mín. 8)" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
+          <select className="select" style={{ width: 150 }} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as Role })}>
+            {(['WAITER', 'KITCHEN', 'CASHIER', 'MANAGER'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </select>
+          <button className="btn primary" onClick={addUser}>Agregar</button>
+        </div>
+      </div>
+    </div>
+  );
+}

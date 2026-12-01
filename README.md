@@ -1,7 +1,77 @@
 # MesaQR — Sistema de menús QR para Venezuela
 
-Menú digital por QR, pedidos desde la mesa, cobro en Bs/USD con verificación de pago móvil
-y transferencias en caja, cocina en tiempo real e inventario de insumos con recetas.
+Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas y sus QR):
 
-- Arquitectura: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)
-- Mockups: [`docs/mockups/`](docs/mockups/)
+- El cliente escanea el QR de la mesa, arma su pedido **quitando o agregando ingredientes**, deja un
+  **comentario para el chef** y lo envía **directo a la cocina**.
+- La cocina y el salón lo ven **al instante** en el panel (Resumen · Sala · Cocina).
+- El cliente puede **llamar al mesonero** y **pedir la cuenta** desde el teléfono.
+- El mesonero también puede **tomar pedidos** desde el panel.
+- Precios en **$ y Bs** con la tasa del día.
+
+Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
+
+## Estructura
+
+```
+apps/api       Servidor: Fastify + Prisma (PostgreSQL) + Socket.IO
+apps/web       App web: React + Vite (menú del cliente, login y panel)
+packages/shared  Tipos y utilidades de dinero (USD/Bs) compartidos
+```
+
+## Ejecutar en tu computadora
+
+Necesitas Node 22, pnpm 10 y Docker (para PostgreSQL).
+
+```bash
+docker compose up -d postgres
+```
+
+```bash
+pnpm install
+```
+
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+
+```bash
+pnpm db:migrate
+```
+
+```bash
+pnpm db:seed
+```
+
+```bash
+pnpm dev
+```
+
+- Panel: http://localhost:5173/login
+- El comando `pnpm db:seed` imprime el link del menú de la Mesa 1 de cada negocio de demo.
+
+### Usuarios de demo (contraseña `demo1234`)
+
+| Negocio | Correo | Rol |
+|---|---|---|
+| Perros & Burgers El Chamo | dueno@elchamo.test | Dueño |
+| | mesonero@elchamo.test | Mesonero |
+| | cocina@elchamo.test | Cocina |
+| | caja@elchamo.test | Cajero |
+| Arepera La Reina | dueno@lareina.test | Dueño |
+
+## Pruebas
+
+```bash
+pnpm test
+```
+
+Las pruebas del servidor usan una base de datos aparte (`mesaqr_test`, o la que indiques en `TEST_DATABASE_URL`).
+Cubren el cálculo de precios con opciones, el flujo completo del pedido, los llamados, los roles y
+el **aislamiento entre negocios**.
+
+Recorrido en navegador real (con API y web corriendo y los datos de demo cargados):
+
+```bash
+node apps/web/e2e/demo.mjs <qr-mesa-el-chamo> <qr-mesa-la-reina>
+```

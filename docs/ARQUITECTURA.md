@@ -7,6 +7,32 @@ del mercado venezolano. Cada negocio tiene su menú digital accesible por QR en 
 recibe pedidos, cobra en bolívares o divisas (pago móvil, transferencia, efectivo, punto,
 Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
 
+## Estado actual y decisiones tomadas
+
+**Decisiones del dueño del producto (dic. 2026):**
+- **Pedido directo a cocina:** el cliente arma su pedido y lo envía sin aprobación del mesonero. En cada plato
+  puede **quitar ingredientes**, **agregar extras** (con precio) y **elegir opciones** (término, tamaño, sabor),
+  y dejar un **comentario para el chef**; además hay un comentario general "para el chef o el mesonero".
+  Para evitar abusos: máximo 5 pedidos por minuto por mesa, precios recalculados en el servidor y QR regenerable.
+- **El mesonero también toma pedidos** desde el panel con la misma ficha del cliente.
+- **Multi-negocio desde el día 1:** cada negocio se registra con su login; menú, mesas, QR, pedidos y personal
+  están aislados por `tenantId` (verificado con pruebas automáticas).
+
+**Stack implementado** (versión simplificada del propuesto en la sección 3, para avanzar más rápido con menos piezas):
+- API: **Fastify** (en vez de NestJS) + Prisma + PostgreSQL + Socket.IO.
+- Web: **React + Vite** en una sola app (menú del cliente + panel). El panel se carga aparte para que el
+  teléfono del cliente descargue solo el menú.
+- Fotos: se guardan en disco del servidor (`apps/api/uploads`) — pasar a R2/S3 antes de producción.
+
+| Fase | Estado |
+|---|---|
+| 0. Diseño | ✅ Arquitectura + mockups v1 y v2 |
+| 1. Menú | ✅ Registro/login de negocios, editor de menú con fotos y opciones, mesas y QR, tasa manual |
+| 2. Pedidos | ✅ Pedido del cliente con opciones y notas, tiempo real, Resumen, Sala, Cocina, llamar mesonero, pedir cuenta, mesonero toma pedidos |
+| 3. Pagos y caja | ⏳ Siguiente: métodos de pago, reporte de pago móvil, verificación en caja, IGTF, cierre de caja |
+| 4. Inventario | ⏳ Pendiente |
+| 5–6. Reportes y automatización | ⏳ Pendiente (incluye tasa BCV automática) |
+
 ---
 
 ## 1. Requisitos clave del mercado venezolano

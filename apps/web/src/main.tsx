@@ -1,0 +1,70 @@
+import { StrictMode, Suspense, lazy } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import './styles.css';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { CustomerPage } from './customer/CustomerPage';
+
+// El panel y el login se cargan aparte: el teléfono del cliente solo descarga el menú.
+const LoginPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.RegisterPage })));
+const PanelLayout = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.PanelLayout })));
+const RoleGate = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.RoleGate })));
+const Resumen = lazy(() => import('./panel/Resumen').then((m) => ({ default: m.Resumen })));
+const Sala = lazy(() => import('./panel/Sala').then((m) => ({ default: m.Sala })));
+const Cocina = lazy(() => import('./panel/Cocina').then((m) => ({ default: m.Cocina })));
+const MenuEditor = lazy(() => import('./panel/MenuEditor').then((m) => ({ default: m.MenuEditor })));
+const Mesas = lazy(() => import('./panel/Mesas').then((m) => ({ default: m.Mesas })));
+const Ajustes = lazy(() => import('./panel/Ajustes').then((m) => ({ default: m.Ajustes })));
+
+function PanelHome() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  const home = user.role === 'KITCHEN' ? 'cocina' : 'resumen';
+  return <Navigate to={home} replace />;
+}
+
+function Landing() {
+  return (
+    <div className="auth-wrap">
+      <div className="auth-card" style={{ maxWidth: 520 }}>
+        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-mark">Q</span>MesaQR</div>
+        <h1 style={{ fontSize: 28, letterSpacing: '-.03em', lineHeight: 1.15 }}>Todo tu local, <span style={{ color: 'var(--accent)' }}>en una sola pantalla.</span></h1>
+        <p className="muted" style={{ marginTop: 10 }}>Tus clientes escanean el QR de la mesa, piden desde el celular quitando o agregando lo que quieran, y la cocina lo recibe al instante. Precios en $ y Bs con la tasa del día.</p>
+        <div className="row" style={{ marginTop: 20, gap: 10 }}>
+          <Link className="btn primary lg" to="/registro">Registrar mi negocio</Link>
+          <Link className="btn lg" to="/login">Entrar</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const gate = (tab: string, el: React.ReactNode) => <RoleGate tab={tab}>{el}</RoleGate>;
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AuthProvider>
+      <BrowserRouter>
+        <Suspense fallback={<div className="empty" style={{ margin: 20, border: 0 }}>Cargando…</div>}>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/m/:qrToken" element={<CustomerPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/registro" element={<RegisterPage />} />
+          <Route path="/panel" element={<PanelLayout />}>
+            <Route index element={<PanelHome />} />
+            <Route path="resumen" element={gate('resumen', <Resumen />)} />
+            <Route path="sala" element={gate('sala', <Sala />)} />
+            <Route path="cocina" element={gate('cocina', <Cocina />)} />
+            <Route path="menu" element={gate('menu', <MenuEditor />)} />
+            <Route path="mesas" element={gate('mesas', <Mesas />)} />
+            <Route path="ajustes" element={gate('ajustes', <Ajustes />)} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </AuthProvider>
+  </StrictMode>,
+);
