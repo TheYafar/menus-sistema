@@ -16,11 +16,8 @@ export interface Realtime {
 /** Implementación vacía (tests / sin socket). */
 export const noopRealtime: Realtime = { toTenant() {}, toTable() {} };
 
-export function attachRealtime(httpServer: HttpServer, app: FastifyInstance, corsOrigins: string[]): Realtime {
-  const io = new Server(httpServer, {
-    path: '/socket.io',
-    cors: { origin: corsOrigins.length ? corsOrigins : true },
-  });
+export function attachRealtime(httpServer: HttpServer, app: FastifyInstance, origin: string[] | boolean): Realtime & { close: () => Promise<void> } {
+  const io = new Server(httpServer, { path: '/socket.io', cors: { origin } });
 
   io.on('connection', async (socket) => {
     const { token, qrToken } = (socket.handshake.auth ?? {}) as { token?: string; qrToken?: string };
@@ -48,6 +45,7 @@ export function attachRealtime(httpServer: HttpServer, app: FastifyInstance, cor
   });
 
   return {
+    close: () => new Promise((r) => { io.close(() => r()); }),
     toTenant: (tenantId, event, payload) => io.to(`tenant:${tenantId}`).emit(event, payload),
     toTable: (tableId, event, payload) => io.to(`table:${tableId}`).emit(event, payload),
   };

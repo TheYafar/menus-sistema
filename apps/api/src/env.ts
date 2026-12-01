@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 function required(name: string, fallback?: string): string {
   const v = process.env[name] ?? fallback;
   if (!v) throw new Error(`Falta la variable de entorno ${name}`);
@@ -5,15 +7,42 @@ function required(name: string, fallback?: string): string {
 }
 
 const isProd = process.env.NODE_ENV === 'production';
+const list = (v?: string) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+const jwtSecret = isProd ? required('JWT_SECRET') : required('JWT_SECRET', 'dev-secret-no-usar-en-produccion');
+if (isProd && jwtSecret.length < 32) throw new Error('JWT_SECRET debe tener al menos 32 caracteres en producción');
+
+const webDist = process.env.WEB_DIST ?? new URL('../../web/dist', import.meta.url).pathname;
 
 export const env = {
   isProd,
   port: Number(process.env.PORT ?? 4000),
   databaseUrl: required('DATABASE_URL'),
-  jwtSecret: isProd ? required('JWT_SECRET') : required('JWT_SECRET', 'dev-secret-no-usar-en-produccion'),
-  /** Orígenes permitidos para CORS (separados por coma). Vacío = cualquiera en desarrollo. */
-  corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  jwtSecret,
+  /**
+   * Orígenes permitidos para CORS (separados por coma).
+   * Vacío: en desarrollo cualquiera; en producción solo el mismo dominio (la web la sirve esta misma app).
+   */
+  corsOrigins: list(process.env.CORS_ORIGINS),
   /** URL pública de la app web, usada para armar el link de los QR. */
   publicWebUrl: process.env.PUBLIC_WEB_URL ?? 'http://localhost:5173',
   uploadsDir: process.env.UPLOADS_DIR ?? new URL('../uploads', import.meta.url).pathname,
+  /** Carpeta con la web compilada (apps/web/dist). Si existe, esta app la sirve. */
+  webDist: existsSync(webDist) && process.env.SERVE_WEB !== '0' ? webDist : null,
+  /** Detrás de Caddy/un balanceador: confiar en X-Forwarded-For para la IP real. */
+  trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
+  /** Límites de intentos (se desactivan en las pruebas). */
+  rateLimit: process.env.RATE_LIMIT !== '0',
+  /** Almacenamiento de fotos S3 compatible (Cloudflare R2, AWS S3, MinIO). Si falta, se usa el disco. */
+  s3: process.env.S3_BUCKET
+    ? {
+        bucket: process.env.S3_BUCKET,
+        endpoint: process.env.S3_ENDPOINT || undefined,
+        region: process.env.S3_REGION || 'auto',
+        accessKeyId: required('S3_ACCESS_KEY_ID'),
+        secretAccessKey: required('S3_SECRET_ACCESS_KEY'),
+        /** URL pública de donde se leen las fotos (dominio del bucket o CDN) */
+        publicUrl: required('S3_PUBLIC_URL').replace(/\/$/, ''),
+      }
+    : null,
 };

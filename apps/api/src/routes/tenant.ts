@@ -1,18 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { extname, join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { EVENTS } from '@mesaqr/shared';
 import { prisma } from '../db.js';
-import { env } from '../env.js';
 import { ADMIN_ROLES, HttpError, badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { aplicarATenants, estadoTasa } from '../services/rates.js';
+import { sniffImage, storage } from '../services/storage.js';
 
 const tenantSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -27,7 +23,6 @@ const userSchema = z.object({
   role: z.enum(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN']),
 });
 
-const ALLOWED_IMAGES = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
 export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
   const admin = { onRequest: [app.authenticate], preHandler: [requireRole(...ADMIN_ROLES)] };
@@ -102,13 +97,13 @@ export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
   app.post('/uploads', admin, async (req) => {
     const file = await req.file();
     if (!file) throw badRequest('No se recibió ninguna imagen');
-    const ext = extname(file.filename).toLowerCase();
-    if (!ALLOWED_IMAGES.has(ext) || !file.mimetype.startsWith('image/')) throw badRequest('Solo se permiten imágenes JPG, PNG o WEBP');
-    const dir = join(env.uploadsDir, req.user.tenantId);
-    await mkdir(dir, { recursive: true });
-    const name = `${randomBytes(10).toString('hex')}${ext}`;
-    await pipeline(file.file, createWriteStream(join(dir, name)));
-    if (file.file.truncated) throw badRequest('La imagen pesa más de 5 MB');
-    return { url: `/uploads/${req.user.tenantId}/${name}` };
+    const body = await file.toBuffer().catch(() => {
+      throw badRequest('La imagen pesa más de 5 MB');
+    });
+    // se mira el contenido real del archivo, no la extensión ni lo que dice el navegador
+    const img = sniffImage(body);
+    if (!img) throw badRequest('Solo se permiten imágenes JPG, PNG o WEBP');
+    const key = `${req.user.tenantId}/${randomBytes(12).toString('hex')}.${img.ext}`;
+    return { url: await storage.put(key, body, img.type) };
   });
 }

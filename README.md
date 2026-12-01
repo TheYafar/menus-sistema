@@ -28,6 +28,19 @@ apps/web       App web: React + Vite (menú del cliente, login y panel)
 packages/shared  Tipos y utilidades de dinero (USD/Bs) compartidos
 ```
 
+## Poner en producción
+
+Guía completa en **[`DESPLIEGUE.md`](DESPLIEGUE.md)**: VPS con Docker + Caddy (HTTPS automático) o Railway,
+fotos en Cloudflare R2, respaldos diarios y lista de revisión antes de abrir.
+
+```bash
+cp .env.production.example .env
+```
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
 ## Ejecutar en tu computadora
 
 Necesitas Node 22, pnpm 10 y Docker (para PostgreSQL).

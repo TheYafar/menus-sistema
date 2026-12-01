@@ -52,7 +52,9 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     };
   });
 
-  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/orders', async (req, reply) => {
+  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
+
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/orders', limit(30), async (req, reply) => {
     const table = await tableByToken(req.params.qrToken);
     const input = parse(newOrderSchema, req.body);
     const order = await createOrder({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt });
@@ -73,7 +75,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   });
 
   /** El cliente reporta un pago (pago móvil, transferencia, Zelle, Binance) o avisa que paga en efectivo/punto. */
-  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/payments', async (req, reply) => {
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/payments', limit(20), async (req, reply) => {
     const table = await tableByToken(req.params.qrToken);
     const { receivedCents: _no, ...input } = parse(paymentInputSchema, req.body);
     const p = await createPayment({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt });
@@ -82,7 +84,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   });
 
   /** Llamar al mesonero o pedir la cuenta. */
-  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/calls', async (req, reply) => {
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/calls', limit(20), async (req, reply) => {
     const table = await tableByToken(req.params.qrToken);
     const body = parse(callSchema, req.body);
 

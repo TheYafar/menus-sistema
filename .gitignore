@@ -5,3 +5,4 @@ dist
 apps/api/uploads/*
 !apps/api/uploads/.gitkeep
 coverage
+backups/

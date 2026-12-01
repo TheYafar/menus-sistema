@@ -24,7 +24,7 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
 - API: **Fastify** (en vez de NestJS) + Prisma + PostgreSQL + Socket.IO.
 - Web: **React + Vite** en una sola app (menú del cliente + panel). El panel se carga aparte para que el
   teléfono del cliente descargue solo el menú.
-- Fotos: se guardan en disco del servidor (`apps/api/uploads`) — pasar a R2/S3 antes de producción.
+- Fotos: Cloudflare R2 / S3 compatible (o disco con volumen si no se configura). Se validan por su contenido real.
 
 | Fase | Estado |
 |---|---|
@@ -35,6 +35,7 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
 | 4. Inventario | ✅ Insumos por und/kg/L, ingredientes enlazados con cantidad, descuento por venta, devolución al cancelar, compras con costo promedio, mermas, conteo, agotado automático, costo y margen por plato |
 | UX | ✅ Paleta "Sabor" (cálidos + verde complementario + violeta), cocina en tema oscuro, entrada por rol, foto con cámara o galería comprimida |
 | 5. Reportes | ✅ Ventas, cobrado por método, por día y por hora, más vendidos con ganancia (costo al vender), origen QR/mesonero, cancelaciones, caja; exportar a Excel |
+| Producción | ✅ Un solo contenedor (API + web + tiempo real), migraciones al arrancar, Docker + Caddy (HTTPS), fotos en R2/S3 o disco, límites de intentos, cabeceras de seguridad, CORS cerrado, respaldos y restauración, instalable en tablet (PWA). Ver `DESPLIEGUE.md` |
 | 6. Automatización | 🟡 Tasa BCV automática hecha; faltan lector de notificaciones bancarias, WhatsApp, impresoras, facturación fiscal |
 
 ---

@@ -1,9 +1,12 @@
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import jwt from '@fastify/jwt';
 import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { mkdirSync } from 'node:fs';
+import { prisma } from './db.js';
 import { env } from './env.js';
 import { HttpError, errorHandler } from './http.js';
 import { noopRealtime, type Realtime } from './realtime.js';
@@ -17,23 +20,64 @@ import { publicRoutes } from './routes/public.js';
 import { tableRoutes } from './routes/tables.js';
 import { tenantRoutes } from './routes/tenant.js';
 
+/** Orígenes permitidos: los configurados; si no hay, en producción solo el mismo dominio. */
+export function corsOrigin(): string[] | boolean {
+  if (env.corsOrigins.length) return env.corsOrigins;
+  return !env.isProd;
+}
+
 /**
  * Construye la app HTTP. `realtime` se pasa como un objeto mutable para poder
  * conectar Socket.IO después de crear el servidor HTTP.
  */
-export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; realtime?: { current: Realtime } } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_000_000 });
+export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; realtime?: { current: Realtime }; rateLimit?: boolean } = {}) {
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_000_000, trustProxy: env.trustProxy });
   const rtRef = opts.realtime ?? { current: noopRealtime };
   const rt: Realtime = {
     toTenant: (...a) => rtRef.current.toTenant(...a),
     toTable: (...a) => rtRef.current.toTable(...a),
   };
 
-  await app.register(cors, { origin: env.corsOrigins.length ? env.corsOrigins : true });
+  // ---------- Seguridad ----------
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        // React usa estilos en línea (atributo style)
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:', ...(env.s3 ? [env.s3.publicUrl] : [])],
+        connectSrc: ["'self'", 'ws:', 'wss:'],
+        fontSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+    // las fotos se pueden ver desde el menú aunque estén en otro dominio (R2/CDN)
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginEmbedderPolicy: false,
+  });
+  await app.register(cors, { origin: corsOrigin() });
+  if (opts.rateLimit ?? env.rateLimit) {
+    // límite general por IP; las rutas sensibles tienen el suyo (login, registro, pedidos públicos)
+    await app.register(rateLimit, {
+      max: 600,
+      timeWindow: '1 minute',
+      errorResponseBuilder: () => ({ statusCode: 429, error: 'Demasiadas solicitudes seguidas. Espera un momento e intenta de nuevo.' }),
+    });
+  }
   await app.register(jwt, { secret: env.jwtSecret });
   await app.register(multipart, { limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
-  mkdirSync(env.uploadsDir, { recursive: true });
-  await app.register(fastifyStatic, { root: env.uploadsDir, prefix: '/uploads/', decorateReply: false });
+  if (!env.s3) {
+    mkdirSync(env.uploadsDir, { recursive: true });
+    await app.register(fastifyStatic, {
+      root: env.uploadsDir, prefix: '/uploads/', decorateReply: false,
+      // los nombres son únicos: caché larga
+      maxAge: '365d', immutable: true,
+    });
+  }
 
   app.decorate('authenticate', async (req) => {
     try {
@@ -44,7 +88,17 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   });
 
   app.setErrorHandler(errorHandler);
-  app.get('/health', async () => ({ ok: true }));
+
+  /** Salud: la app responde y la base de datos también. */
+  app.get('/health', async (_req, reply) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { ok: true, db: true };
+    } catch {
+      reply.status(503);
+      return { ok: false, db: false };
+    }
+  });
 
   await app.register(
     async (api) => {
@@ -60,6 +114,28 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
     },
     { prefix: '/api' },
   );
+
+  // ---------- La web (un solo contenedor: misma dirección para web, API y tiempo real) ----------
+  if (env.webDist) {
+    await app.register(fastifyStatic, {
+      root: env.webDist,
+      prefix: '/',
+      wildcard: false,
+      cacheControl: false, // lo ponemos nosotros abajo
+      setHeaders: (res, path) => {
+        // los archivos con huella en el nombre no cambian nunca; index.html siempre se revisa
+        res.setHeader('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+    // cualquier otra ruta de la web (/m/:qr, /panel/...) devuelve la app
+    app.setNotFoundHandler((req, reply) => {
+      const p = req.url.split('?')[0];
+      if (req.method === 'GET' && !p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/socket.io')) {
+        return reply.type('text/html').header('cache-control', 'no-cache').sendFile('index.html');
+      }
+      return reply.status(404).send({ error: 'No encontrado' });
+    });
+  }
 
   return app;
 }

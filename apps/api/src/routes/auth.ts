@@ -41,7 +41,10 @@ export async function authRoutes(app: FastifyInstance) {
     app.jwt.sign({ sub: u.id, tenantId: u.tenantId, role: u.role, name: u.name }, { expiresIn: '7d' });
 
   /** Registra un negocio nuevo con su usuario dueño. */
-  app.post('/auth/register', async (req, reply): Promise<AuthResponse> => {
+  // límites por IP: evitan adivinar contraseñas y registros masivos (activos si hay rate limit)
+  const limit = (max: number, timeWindow: string) => ({ config: { rateLimit: { max, timeWindow } } });
+
+  app.post('/auth/register', limit(10, '1 hour'), async (req, reply): Promise<AuthResponse> => {
     const body = parse(registerSchema, req.body);
     if (await prisma.user.findUnique({ where: { email: body.email } })) {
       throw new HttpError(409, 'Ya existe una cuenta con ese correo');
@@ -67,7 +70,7 @@ export async function authRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/auth/login', async (req): Promise<AuthResponse> => {
+  app.post('/auth/login', limit(10, '5 minutes'), async (req): Promise<AuthResponse> => {
     const body = parse(loginSchema, req.body);
     const user = await prisma.user.findUnique({ where: { email: body.email }, include: { tenant: true } });
     const ok = user && user.active && (await bcrypt.compare(body.password, user.passwordHash));

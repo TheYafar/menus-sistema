@@ -1,0 +1,58 @@
+# =============================================================================
+# MesaQR en un VPS: PostgreSQL + MesaQR + Caddy (HTTPS automático con Let's Encrypt)
+#   cp .env.production.example .env   (y completa las claves)
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Ver DESPLIEGUE.md
+# =============================================================================
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mesaqr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: mesaqr
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesaqr -d mesaqr"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    image: mesaqr:latest
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://mesaqr:${POSTGRES_PASSWORD}@postgres:5432/mesaqr
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+      PUBLIC_WEB_URL: https://${DOMAIN:?Falta DOMAIN en .env}
+      # fotos en Cloudflare R2 / S3 (opcional; si se deja vacío, van al volumen "uploads")
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+    volumes: [uploads:/data/uploads]
+    expose: ["4000"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

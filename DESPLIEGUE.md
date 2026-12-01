@@ -1,0 +1,153 @@
+# Poner MesaQR en internet
+
+MesaQR es **un solo contenedor** (servidor + web + tiempo real) más una base de datos PostgreSQL.
+Hay dos caminos, igual que con KiosPOS:
+
+| | VPS con Docker (recomendado) | Railway |
+|---|---|---|
+| Costo | ~$6/mes (Vultr Miami, DigitalOcean, Hetzner) | según uso (~$5–10/mes) |
+| HTTPS | automático con Caddy (Let's Encrypt) | automático |
+| Control | total (tus datos en tu servidor) | administrado |
+| Respaldos | `ops/backup.sh` + cron | los de Railway + `pg_dump` |
+
+---
+
+## Opción 1 — VPS con Docker
+
+### 1. Servidor y dominio
+1. Crea un VPS con **Ubuntu 22.04 o 24.04** (1 GB de RAM alcanza para empezar; 2 GB es más cómodo).
+2. Apunta tu dominio (ej. `menu.tunegocio.com`) a la IP del VPS con un registro **A**.
+   Si no tienes dominio, uno gratis de [duckdns.org](https://www.duckdns.org) sirve.
+3. Abre los puertos **80** y **443** en el firewall del proveedor.
+
+### 2. Instalar Docker
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
+### 3. Bajar el proyecto y configurarlo
+```bash
+git clone https://github.com/TheYafar/menus-sistema
+```
+```bash
+cd menus-sistema
+```
+```bash
+cp .env.production.example .env
+```
+Edita `.env` (con `nano .env`) y cambia **DOMAIN**, **POSTGRES_PASSWORD** y **JWT_SECRET**.
+Para generar claves seguras:
+```bash
+openssl rand -base64 48
+```
+
+### 4. Levantarlo
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+La primera vez tarda unos minutos (construye la imagen). Al arrancar, MesaQR **aplica solo las
+migraciones** de la base de datos. Caddy saca el certificado HTTPS en cuanto el dominio responda.
+
+Comprueba que está vivo:
+```bash
+curl https://menu.tunegocio.com/health
+```
+Debe responder `{"ok":true,"db":true}`.
+
+### 5. Crear tu negocio
+Entra a `https://menu.tunegocio.com/registro`, registra el negocio (quedas como **Propietario**)
+y sigue los 4 pasos de Ajustes: tasa (automática del BCV), menú, mesas con sus QR y personal.
+
+### 6. Respaldos automáticos (¡no te lo saltes!)
+```bash
+sh ops/backup.sh
+```
+Para que sea diario a las 3:30 a. m., abre el programador de tareas con:
+```bash
+crontab -e
+```
+y agrega esta línea (cambia la ruta):
+```
+30 3 * * * cd /root/menus-sistema && sh ops/backup.sh >> backups/backup.log 2>&1
+```
+Guarda 30 días en `backups/`. **Copia esa carpeta fuera del servidor** de vez en cuando
+(a tu PC o a Google Drive): si el servidor se pierde, el respaldo también.
+
+Para restaurar un respaldo (reemplaza los datos actuales):
+```bash
+sh ops/restore.sh backups/mesaqr-db-AAAAMMDD-HHMM.sql.gz
+```
+
+### 7. Actualizar a una versión nueva
+```bash
+git pull
+```
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+Las migraciones nuevas se aplican solas. La app se apaga de forma ordenada (termina lo que está haciendo).
+
+---
+
+## Fotos en Cloudflare R2 (recomendado)
+
+Sin configurar nada, las fotos se guardan en el disco del servidor (volumen `uploads`, incluido en
+los respaldos). Con **R2** las fotos no ocupan el servidor, cargan rápido desde cualquier lado y no
+se pierden si cambias de VPS. R2 tiene 10 GB gratis al mes.
+
+1. En Cloudflare → **R2** → *Create bucket* (ej. `mesaqr-fotos`).
+2. En el bucket → *Settings* → **Public access**: conecta un dominio propio (ej. `fotos.tunegocio.com`)
+   o activa el dominio `r2.dev`.
+3. R2 → *Manage API tokens* → crea un token con permiso **Object Read & Write** solo para ese bucket.
+4. En `.env`:
+   ```
+   S3_BUCKET=mesaqr-fotos
+   S3_ENDPOINT=https://<ID-de-cuenta>.r2.cloudflarestorage.com
+   S3_REGION=auto
+   S3_ACCESS_KEY_ID=<del token>
+   S3_SECRET_ACCESS_KEY=<del token>
+   S3_PUBLIC_URL=https://fotos.tunegocio.com
+   ```
+5. Reinicia: `docker compose -f docker-compose.prod.yml up -d`
+
+También funciona con AWS S3 o MinIO (mismas variables).
+
+---
+
+## Opción 2 — Railway
+
+1. [railway.app](https://railway.app) → **New Project** → **Deploy from GitHub repo** → `menus-sistema`.
+   Railway detecta el `Dockerfile` de la raíz.
+2. **+ New → Database → PostgreSQL**.
+3. En el servicio de la app → **Variables**:
+   ```
+   DATABASE_URL=${{Postgres.DATABASE_URL}}
+   JWT_SECRET=<openssl rand -base64 48>
+   PUBLIC_WEB_URL=https://<tu-dominio-o-subdominio-de-railway>
+   TRUST_PROXY=1
+   ```
+   y las de R2 (en Railway conviene R2: el disco del contenedor se borra en cada despliegue,
+   salvo que agregues un **Volume** montado en `/data/uploads`).
+4. **Settings → Networking → Generate Domain** (o conecta el tuyo).
+
+---
+
+## Qué trae para producción
+
+- **Un solo contenedor**: la web, la API y el tiempo real salen del mismo dominio (sin problemas de CORS).
+- **Migraciones automáticas** al arrancar y **apagado ordenado** (al actualizar no se corta un cobro a la mitad).
+- **Seguridad**: límite de intentos de inicio de sesión (10 cada 5 minutos por IP) y de registro;
+  límites en pedidos, pagos y llamados públicos; cabeceras de seguridad (CSP, HSTS, anti-iframe);
+  CORS cerrado; secreto de sesión obligatorio de 32+ caracteres; las fotos se validan por su
+  contenido real (no por la extensión).
+- **Salud**: `/health` revisa que la base de datos responda (Docker lo usa para reiniciar si se cae).
+- **Tasa BCV automática**: se lee de bcv.org.ve (respaldo: ve.dolarapi.com) cada 15 minutos.
+- **Instalable**: en la tablet o el teléfono del personal, abre el panel y usa *“Agregar a la pantalla de inicio”*.
+
+## Antes de abrirlo al público — revisa
+
+- [ ] `.env` con claves propias (nunca las de ejemplo) y fuera de git.
+- [ ] `curl https://tu-dominio/health` responde `{"ok":true,"db":true}`.
+- [ ] La tasa del día en Ajustes dice **Automática · BCV** con la fecha valor de hoy.
+- [ ] Respaldo diario en cron y una copia fuera del servidor.
+- [ ] Imprimiste los QR de las mesas **desde el dominio final** (el QR lleva la dirección del sitio).

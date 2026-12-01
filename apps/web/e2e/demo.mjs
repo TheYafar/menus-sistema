@@ -9,7 +9,7 @@ const { chromium, devices } = require('playwright');
 const [qrA, qrB, outDir = 'docs/screenshots'] = process.argv.slice(2);
 if (!qrA || !qrB) throw new Error('Faltan los tokens QR');
 mkdirSync(outDir, { recursive: true });
-const BASE = 'http://localhost:5173';
+const BASE = process.env.E2E_BASE ?? 'http://localhost:5173';
 const shot = async (page, name) => { await page.waitForTimeout(350); await page.screenshot({ path: `${outDir}/${name}.png` }); };
 const log = (...a) => console.log('✓', ...a);
 

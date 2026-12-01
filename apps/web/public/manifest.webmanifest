@@ -1,0 +1,17 @@
+{
+  "name": "MesaQR · Panel del local",
+  "short_name": "MesaQR",
+  "description": "Pedidos, cocina, caja e inventario de tu local en una sola pantalla.",
+  "start_url": "/panel",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFF7EE",
+  "theme_color": "#FF5A1F",
+  "lang": "es-VE",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
