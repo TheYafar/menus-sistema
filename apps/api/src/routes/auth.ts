@@ -5,6 +5,7 @@ import type { AuthResponse } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { HttpError, parse, type AuthUser } from '../http.js';
 import { toTenantDTO } from '../mappers.js';
+import { redondearTasa, vigente } from '../services/rates.js';
 
 export function slugify(s: string): string {
   return s
@@ -47,10 +48,12 @@ export async function authRoutes(app: FastifyInstance) {
     }
     const slug = await uniqueSlug(slugify(body.businessName));
     const passwordHash = await bcrypt.hash(body.password, 10);
+    const bcv = await vigente();
     const tenant = await prisma.tenant.create({
       data: {
         name: body.businessName,
         slug,
+        ...(bcv ? { rateBsCents: redondearTasa(bcv.rateBsCents), rateUpdatedAt: new Date() } : {}),
         users: { create: { email: body.email, name: body.name, passwordHash, role: 'OWNER' } },
       },
       include: { users: true },

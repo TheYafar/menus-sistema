@@ -23,7 +23,7 @@ export const HOME_TAB: Record<Role, string> = { OWNER: 'resumen', MANAGER: 'resu
 export const homeTabFor = (role: Role) => HOME_TAB[role];
 
 const ROLE_STYLE: Record<Role, { c1: string; c2: string; icon: string; text: string }> = {
-  OWNER: { c1: '#FFB020', c2: '#FF5A1F', icon: '👑', text: 'Ves todo el local: ventas, precios, inventario, caja y personal.' },
+  OWNER: { c1: '#FFB020', c2: '#FF5A1F', icon: '👑', text: 'Ves todo el local: ventas, precios, costos y márgenes, inventario, caja y personal.' },
   MANAGER: { c1: '#FFB020', c2: '#FF5A1F', icon: '🧭', text: 'Manejas el menú y los precios, el inventario, la caja y el salón.' },
   CASHIER: { c1: '#9B7BFF', c2: '#5B3FE0', icon: '💳', text: 'Verifica los pagos que reportan las mesas y cobra en caja.' },
   WAITER: { c1: '#22C58B', c2: '#0A8F57', icon: '🍽️', text: 'Atiende los llamados de las mesas y toma pedidos.' },

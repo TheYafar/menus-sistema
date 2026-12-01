@@ -86,9 +86,9 @@ describe('ingredientes e inventario', () => {
     expect(p.autoDisabled).toBe(true);
 
     // cancelar el primer pedido devuelve 2 panes y el producto vuelve a estar disponible
-    await inject({ method: 'PATCH', url: `/api/orders/${o1.json().id}/status`, headers: auth(token), payload: { status: 'CANCELLED' } });
+    await inject({ method: 'PATCH', url: `/api/orders/${o1.json().id}/status`, headers: auth(token), payload: { status: 'CANCELLED', reason: 'Cliente se fue' } });
     // cancelar dos veces no devuelve doble
-    await inject({ method: 'PATCH', url: `/api/orders/${o1.json().id}/status`, headers: auth(token), payload: { status: 'CANCELLED' } });
+    await inject({ method: 'PATCH', url: `/api/orders/${o1.json().id}/status`, headers: auth(token), payload: { status: 'CANCELLED', reason: 'Cliente se fue' } });
     items = await inv();
     expect(items.find((i) => i.id === pan.id)!.stockMilli).toBe(2000);
     p = (await inject({ method: 'GET', url: '/api/menu', headers: auth(token) })).json()[0].products[0];

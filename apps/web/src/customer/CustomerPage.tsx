@@ -159,7 +159,7 @@ export function CustomerPage() {
                 <span className="num b">{fmtUsd(o.totalCents)}</span>
               </div>
               {o.status === 'CANCELLED' ? (
-                <div className="tag t-red" style={{ marginTop: 8 }}>Cancelado</div>
+                <div className="tag t-red" style={{ marginTop: 8, textTransform: 'none', fontSize: 12 }}>Cancelado{o.cancelReason ? `: ${o.cancelReason}` : ''}</div>
               ) : (
                 <div className="stack" style={{ gap: 6, marginTop: 10 }}>
                   {STEPS.map((s, i) => {

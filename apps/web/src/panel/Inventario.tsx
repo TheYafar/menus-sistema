@@ -16,6 +16,7 @@ export function Inventario() {
   const { inventory, menu, reloadInventory, show } = usePanel();
   const { user } = useAuth();
   const isAdmin = user?.role === 'OWNER' || user?.role === 'MANAGER';
+  const isOwner = user?.role === 'OWNER';
   const movements = useData(() => api<StockMovementDTO[]>('/inventory/movements'), []);
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -25,14 +26,18 @@ export function Inventario() {
 
   const cats = useMemo(() => [...new Set(inventory.map((i) => i.category).filter(Boolean))] as string[], [inventory]);
   const list = inventory.filter((i) => (!cat || i.category === cat) && (!q || i.name.toLowerCase().includes(q.toLowerCase())));
-  const value = inventory.reduce((s, i) => s + costOf(Math.max(0, i.stockMilli), i.costCents), 0);
+  const value = inventory.reduce((s, i) => s + costOf(Math.max(0, i.stockMilli), i.costCents ?? 0), 0);
   const low = inventory.filter((i) => i.active && i.stockMilli <= i.minStockMilli);
   const soldOut = menu.flatMap((c) => c.products).filter((p) => p.autoDisabled);
 
   return (
     <>
       <div className="kpis">
-        <div className="kpi" style={{ ['--kc' as string]: 'var(--blue)' }}><div className="l">Valor del inventario</div><div className="v num">{fmtUsd(value)}</div><div className="s">{inventory.length} insumos</div></div>
+        {isOwner ? (
+          <div className="kpi" style={{ ['--kc' as string]: 'var(--blue)' }}><div className="l">Valor del inventario</div><div className="v num">{fmtUsd(value)}</div><div className="s">{inventory.length} insumos</div></div>
+        ) : (
+          <div className="kpi" style={{ ['--kc' as string]: 'var(--blue)' }}><div className="l">Insumos</div><div className="v num">{inventory.length}</div><div className="s">Costos: solo los ve el propietario</div></div>
+        )}
         <div className="kpi" style={{ ['--kc' as string]: 'var(--sun)' }}><div className="l">Bajo el mínimo</div><div className="v num" style={{ color: low.length ? '#C27C00' : undefined }}>{low.length}</div><div className="s">{low.slice(0, 3).map((i) => i.name).join(', ') || 'Todo en orden'}</div></div>
         <div className="kpi" style={{ ['--kc' as string]: 'var(--red)' }}><div className="l">Agotados en el menú</div><div className="v num" style={{ color: soldOut.length ? 'var(--red)' : undefined }}>{soldOut.length}</div><div className="s">{soldOut.map((p) => p.name).join(', ') || 'Ninguno'}</div></div>
       </div>
@@ -53,7 +58,7 @@ export function Inventario() {
       <div className="split" style={{ gridTemplateColumns: '1fr 380px' }}>
         <div className="panelbox" style={{ padding: 6, overflowX: 'auto' }}>
           <table className="t">
-            <thead><tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Nivel</th><th>Costo</th><th>Estado</th><th /></tr></thead>
+            <thead><tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Nivel</th>{isOwner && <th>Costo</th>}<th>Estado</th><th /></tr></thead>
             <tbody>
               {list.map((i) => {
                 const out = i.stockMilli <= 0;
@@ -65,7 +70,7 @@ export function Inventario() {
                     <td className="num b" style={{ color: out ? 'var(--red)' : undefined }}>{formatQty(i.stockMilli, i.unit)}</td>
                     <td className="num dim">{formatQty(i.minStockMilli, i.unit)}</td>
                     <td><div style={{ width: 110, height: 7, background: 'var(--s3)', borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: out ? 'var(--red)' : isLow ? 'var(--sun)' : 'var(--teal)' }} /></div></td>
-                    <td className="num">{fmtUsd(i.costCents)}<span className="dim">/{UNIT_LABEL[i.unit]}</span></td>
+                    {isOwner && <td className="num">{fmtUsd(i.costCents ?? 0)}<span className="dim">/{UNIT_LABEL[i.unit]}</span></td>}
                     <td><span className={`tag ${out ? 't-red' : isLow ? 't-sun' : 't-teal'}`}>{out ? 'Agotado' : isLow ? 'Bajo mínimo' : 'OK'}</span></td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {isAdmin && <button className="btn sm" onClick={() => setMoving({ kind: 'PURCHASE', item: i })}>+ Compra</button>}{' '}
@@ -97,16 +102,16 @@ export function Inventario() {
         </div>
       </div>
 
-      {editing && <ItemSheet item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reloadInventory(); show('Insumo guardado', 'ok'); }} />}
+      {editing && <ItemSheet showCost={isOwner} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reloadInventory(); show('Insumo guardado', 'ok'); }} />}
       {moving && <MoveSheet kind={moving.kind} item={moving.item} items={inventory} onClose={() => setMoving(null)} onSaved={(msg) => { setMoving(null); reloadInventory(); movements.reload(); show(msg, 'ok'); }} />}
     </>
   );
 }
 
-function ItemSheet({ item, onClose, onSaved }: { item: InventoryItemDTO | null; onClose: () => void; onSaved: () => void }) {
+function ItemSheet({ item, showCost, onClose, onSaved }: { item: InventoryItemDTO | null; showCost: boolean; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({
     name: item?.name ?? '', unit: (item?.unit ?? 'UNIT') as Unit, category: item?.category ?? '',
-    stock: '', min: item ? qtyBigValue(item.minStockMilli) : '', cost: item ? formatCents(item.costCents) : '',
+    stock: '', min: item ? qtyBigValue(item.minStockMilli) : '', cost: item?.costCents != null ? formatCents(item.costCents) : '',
   });
   const [error, setError] = useState<string | null>(null);
   async function save() {
@@ -115,7 +120,7 @@ function ItemSheet({ item, onClose, onSaved }: { item: InventoryItemDTO | null; 
     const initial = f.stock ? parseQtyBig(f.stock) : 0;
     if (!f.name.trim()) return setError('Ponle nombre');
     if (minStockMilli == null || costCents == null || initial == null) return setError('Revisa los números (ej: 2,5)');
-    const body = { name: f.name.trim(), unit: f.unit, category: f.category.trim() || null, minStockMilli, costCents };
+    const body = { name: f.name.trim(), unit: f.unit, category: f.category.trim() || null, minStockMilli, ...(showCost ? { costCents } : {}) };
     try {
       if (item) await api(`/inventory/${item.id}`, { method: 'PATCH', body });
       else await api('/inventory', { body: { ...body, initialStockMilli: initial } });
@@ -146,7 +151,7 @@ function ItemSheet({ item, onClose, onSaved }: { item: InventoryItemDTO | null; 
       <div className="row" style={{ gap: 10 }}>
         {!item && <div style={{ flex: 1 }}><label className="label">Stock actual ({u})</label><input className="input num" inputMode="decimal" value={f.stock} onChange={(e) => setF({ ...f, stock: e.target.value })} placeholder="0" /></div>}
         <div style={{ flex: 1 }}><label className="label">Mínimo ({u})</label><input className="input num" inputMode="decimal" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} placeholder="0" /></div>
-        <div style={{ flex: 1 }}><label className="label">Costo por {u} ($)</label><input className="input num" inputMode="decimal" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} placeholder="0,00" /></div>
+        {showCost && <div style={{ flex: 1 }}><label className="label">Costo por {u} ($)</label><input className="input num" inputMode="decimal" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} placeholder="0,00" /></div>}
       </div>
     </Sheet>
   );

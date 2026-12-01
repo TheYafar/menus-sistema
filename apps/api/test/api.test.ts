@@ -258,7 +258,7 @@ describe('aislamiento entre negocios', () => {
     const oA = (await app.inject({ method: 'POST', url: `/api/public/t/${menuA.tables[0].qrToken}/orders`, payload: { items: [{ productId: menuA.product.id, qty: 1, modifierIds: [] }] } })).json();
     const ordersB = (await app.inject({ method: 'GET', url: '/api/orders', headers: auth(b.token) })).json() as OrderDTO[];
     expect(ordersB.map((o) => o.id)).not.toContain(oA.id);
-    expect((await app.inject({ method: 'PATCH', url: `/api/orders/${oA.id}/status`, headers: auth(b.token), payload: { status: 'CANCELLED' } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'PATCH', url: `/api/orders/${oA.id}/status`, headers: auth(b.token), payload: { status: 'CANCELLED', reason: 'Cliente se fue' } })).statusCode).toBe(404);
 
     // los números de pedido son independientes por negocio
     const oB = (await app.inject({ method: 'POST', url: `/api/public/t/${qrB}/orders`, payload: { items: [{ productId: prodB.id, qty: 1, modifierIds: [] }] } })).json();

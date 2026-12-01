@@ -56,6 +56,20 @@ enum CallStatus {
 
 /// Unidad base de un insumo. Las cantidades se guardan en MILÉSIMAS:
 /// KG -> gramos, L -> mililitros, UNIT -> milésimas de unidad.
+enum RateMode {
+  BCV
+  MANUAL
+}
+
+/// Tasa oficial del BCV por fecha valor (portado de KiosPOS tasas_bcv). Es global, no por negocio.
+model BcvRate {
+  fechaValor  DateTime @id @db.Date
+  /// Céntimos de Bs por 1 USD, exacta (ej. 24557)
+  rateBsCents Int
+  source      String
+  updatedAt   DateTime @updatedAt
+}
+
 enum Unit {
   UNIT
   KG
@@ -102,6 +116,8 @@ model Tenant {
   rateUpdatedAt DateTime?
   /// Contador para numerar pedidos por negocio (#1, #2, ...)
   orderSeq      Int       @default(0)
+  /// BCV = la tasa se actualiza sola con el BCV; MANUAL = el propietario la fijó a mano
+  rateMode      RateMode  @default(BCV)
   /// IGTF en puntos básicos (300 = 3%)
   igtfBps       Int       @default(300)
   createdAt     DateTime  @default(now())
@@ -451,6 +467,9 @@ model Order {
   rateBsCents     Int
   createdByUserId String?
   createdBy       User?         @relation(fields: [createdByUserId], references: [id])
+  /// Cancelación: motivo y quién canceló (queda registrado)
+  cancelReason    String?
+  cancelledById   String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 

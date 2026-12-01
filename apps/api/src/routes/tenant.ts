@@ -12,6 +12,7 @@ import { env } from '../env.js';
 import { ADMIN_ROLES, HttpError, badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
+import { aplicarATenants, estadoTasa } from '../services/rates.js';
 
 const tenantSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -43,20 +44,33 @@ export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
     return toTenantDTO(t);
   });
 
-  /** Tasa del día en céntimos de Bs por USD (la puede cambiar también el cajero). */
+  /** Estado de la tasa BCV automática (todo el personal la puede ver). */
+  app.get('/rates/bcv', { onRequest: [app.authenticate] }, async (req) => {
+    const t = await prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId } });
+    return { ...(await estadoTasa()), mode: t.rateMode, tenantRateBsCents: t.rateBsCents, tenantRateUpdatedAt: t.rateUpdatedAt };
+  });
+
+  /** Corregir la tasa a mano: SOLO el propietario. Pasa a modo manual hasta que vuelva al BCV. */
   app.put(
     '/tenant/rate',
-    { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'CASHIER')] },
+    { onRequest: [app.authenticate], preHandler: [requireRole('OWNER')] },
     async (req) => {
       const { rateBsCents } = parse(z.object({ rateBsCents: z.number().int().min(1).max(1_000_000_00) }), req.body);
       const t = await prisma.tenant.update({
         where: { id: req.user.tenantId },
-        data: { rateBsCents, rateUpdatedAt: new Date() },
+        data: { rateBsCents, rateUpdatedAt: new Date(), rateMode: 'MANUAL' },
       });
       rt.toTenant(t.id, EVENTS.menuUpdated, {});
       return toTenantDTO(t);
     },
   );
+
+  /** Volver a la tasa automática del BCV (solo el propietario). */
+  app.post('/tenant/rate/auto', { onRequest: [app.authenticate], preHandler: [requireRole('OWNER')] }, async (req) => {
+    await prisma.tenant.update({ where: { id: req.user.tenantId }, data: { rateMode: 'BCV' } });
+    await aplicarATenants(rt, req.user.tenantId);
+    return toTenantDTO(await prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId } }));
+  });
 
   // ---------- Personal ----------
   app.get('/users', admin, async (req) => {

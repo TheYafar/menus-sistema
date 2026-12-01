@@ -77,6 +77,7 @@ export function toOrderDTO(o: OrderRow): OrderDTO {
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
     createdByName: o.createdBy?.name ?? null,
+    cancelReason: o.cancelReason,
     items: o.items.map((i) => ({
       id: i.id,
       productId: i.productId,

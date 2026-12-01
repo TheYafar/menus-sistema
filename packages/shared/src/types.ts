@@ -74,6 +74,8 @@ export interface OrderDTO {
   tableId: string | null; tableName: string | null; sessionId: string | null;
   totalCents: number; rateBsCents: number; createdAt: string; updatedAt: string;
   createdByName: string | null; items: OrderItemDTO[];
+  /** Si se canceló: el motivo */
+  cancelReason?: string | null;
 }
 export interface ServiceCallDTO {
   id: string; kind: CallKind; message: string | null; status: 'PENDING' | 'ATTENDED';
@@ -192,9 +194,13 @@ export const MOVEMENT_LABEL: Record<StockMovementType, string> = {
 
 export interface InventoryItemDTO {
   id: string; name: string; unit: Unit; category: string | null; stockMilli: number; minStockMilli: number;
-  costCents: number; active: boolean; usedIn: number;
+  /** Solo lo ve el propietario (null para los demás) */
+  costCents: number | null; active: boolean; usedIn: number;
 }
 export interface StockMovementDTO {
   id: string; itemId: string; itemName: string; unit: Unit; type: StockMovementType; qtyMilli: number;
   costCents: number | null; note: string | null; createdAt: string;
 }
+
+/** Quién puede cancelar un pedido (siempre con motivo). */
+export const CANCEL_ROLES: Role[] = ['OWNER', 'MANAGER', 'CASHIER'];

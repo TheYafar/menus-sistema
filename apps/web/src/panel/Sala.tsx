@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ORDER_STATUS_LABEL, fmtBsFromUsd, fmtUsd, type OrderDTO, type ProductDTO, type TableDTO } from '@mesaqr/shared';
+import { CANCEL_ROLES, ORDER_STATUS_LABEL, fmtBsFromUsd, fmtUsd, type OrderDTO, type ProductDTO, type TableDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { Icon, Sheet } from '../components/ui';
@@ -10,6 +10,7 @@ import { MenuBrowser } from '../ordering/MenuBrowser';
 import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
 import { toOrderInput, useCart, cartCount, cartTotal, type CartLine } from '../ordering/cart';
+import { cancelOrder } from './Cocina';
 
 interface Session { id: string | null; status: string | null; totalCents: number; orders: OrderDTO[] }
 
@@ -22,7 +23,8 @@ function tableState(t: TableDTO, callKinds: Set<string>) {
 
 export function Sala() {
   const { tables, calls, orders, reloadTables, reloadCalls, show } = usePanel();
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
+  const canCancel = !!user && CANCEL_ROLES.includes(user.role);
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('mesa');
   const selected = tables.find((t) => t.id === selectedId) ?? null;
@@ -110,6 +112,11 @@ export function Sala() {
                 <div key={o.id} style={{ marginBottom: 10 }}>
                   <div className="row xs dim" style={{ marginBottom: 2 }}>
                     <b>#{o.number}</b> · {ORDER_STATUS_LABEL[o.status]} {o.source === 'WAITER' && `· ${o.createdByName ?? 'mesonero'}`}
+                    {o.status === 'CANCELLED' && o.cancelReason && <span style={{ color: 'var(--red)' }}>· “{o.cancelReason}”</span>}
+                    <span className="spacer" />
+                    {canCancel && o.status !== 'CANCELLED' && o.status !== 'DELIVERED' && (
+                      <button className="btn ghost sm" style={{ color: 'var(--red)', padding: '2px 6px' }} onClick={async () => { await cancelOrder(o.id, o.number, show); session.reload(); }}>Cancelar</button>
+                    )}
                   </div>
                   {o.items.map((it) => (
                     <div key={it.id} className="ln" style={{ opacity: o.status === 'CANCELLED' ? .4 : 1, textDecoration: o.status === 'CANCELLED' ? 'line-through' : undefined }}>

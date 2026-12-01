@@ -15,7 +15,7 @@ export function recipeCost(ings: { inventoryItemId?: string | null; qtyMilli?: n
   let linked = 0;
   for (const i of ings) {
     const it = i.inventoryItemId ? inventory.find((x) => x.id === i.inventoryItemId) : null;
-    if (it && i.qtyMilli) { cost += costOf(i.qtyMilli, it.costCents); linked++; }
+    if (it && i.qtyMilli && it.costCents != null) { cost += costOf(i.qtyMilli, it.costCents); linked++; }
   }
   return { cost, linked };
 }

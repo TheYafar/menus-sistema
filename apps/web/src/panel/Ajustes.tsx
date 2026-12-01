@@ -11,18 +11,11 @@ export function Ajustes() {
   const { tenant, setTenant } = useAuth();
   const { show, menu, tables } = usePanel();
   const [params] = useSearchParams();
-  const [rate, setRate] = useState(tenant?.rateBsCents ? formatCents(tenant.rateBsCents) : '');
   const [name, setName] = useState(tenant?.name ?? '');
   const [color, setColor] = useState(tenant?.primaryColor ?? '#FF5A1F');
   const users = useData(() => api<UserDTO[]>('/users'), []);
   const [nu, setNu] = useState({ name: '', email: '', password: '', role: 'WAITER' as Role });
 
-  async function saveRate() {
-    const cents = parseAmountToCents(rate);
-    if (!cents) return show('Escribe la tasa, ej: 245,50', 'err');
-    try { setTenant(await api<TenantPublicDTO>('/tenant/rate', { method: 'PUT', body: { rateBsCents: cents } })); show('Tasa actualizada', 'ok'); }
-    catch (e) { show((e as Error).message, 'err'); }
-  }
   async function saveBusiness() {
     try { setTenant(await api<TenantPublicDTO>('/tenant', { method: 'PATCH', body: { name, primaryColor: color } })); show('Datos guardados', 'ok'); }
     catch (e) { show((e as Error).message, 'err'); }
@@ -42,7 +35,7 @@ export function Ajustes() {
   }
 
   const steps = [
-    { done: !!tenant?.rateBsCents, text: 'Configura la tasa del día' },
+    { done: !!tenant?.rateBsCents, text: 'Tasa del día (automática del BCV)' },
     { done: menu.some((c) => c.products.length), text: 'Carga tu menú', to: '/panel/menu' },
     { done: tables.length > 0, text: 'Crea tus mesas e imprime los QR', to: '/panel/mesas' },
     { done: (users.data?.length ?? 0) > 1, text: 'Agrega a tu personal (mesoneros, cocina, caja)' },
@@ -64,13 +57,7 @@ export function Ajustes() {
         </div>
       )}
 
-      <div className="panelbox">
-        <b style={{ fontSize: 16 }}>Tasa del día</b>
-        <p className="xs dim" style={{ marginTop: 4 }}>Los precios se cargan en $ y el cliente ve también el monto en Bs con esta tasa. {tenant?.rateUpdatedAt && `Última actualización: ${new Date(tenant.rateUpdatedAt).toLocaleString('es-VE')}`}</p>
-        <label className="label">Bolívares por 1 dólar</label>
-        <div className="row"><input className="input num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="245,50" /><button className="btn primary" onClick={saveRate}>Guardar</button></div>
-        <p className="xs dim" style={{ marginTop: 8 }}>Próximamente: actualización automática con la tasa oficial del BCV.</p>
-      </div>
+      <RateBox />
 
       <div className="panelbox">
         <b style={{ fontSize: 16 }}>Tu negocio</b>
@@ -157,6 +144,60 @@ function PaymentMethodsBox() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+interface RateState {
+  vigente: { rateBsCents: number; exactaBsCents: number; fechaValor: string; source: string } | null;
+  publicada: { rateBsCents: number; fechaValor: string } | null;
+  actualizado: string | null; desactualizada: boolean; mode: 'BCV' | 'MANUAL'; tenantRateBsCents: number; tenantRateUpdatedAt: string | null;
+}
+
+/** Tasa del día: automática del BCV (portado de KiosPOS). Solo el propietario la corrige a mano. */
+function RateBox() {
+  const { user, setTenant } = useAuth();
+  const { show } = usePanel();
+  const st = useData(() => api<RateState>('/rates/bcv'), []);
+  const [manual, setManual] = useState('');
+  const isOwner = user?.role === 'OWNER';
+  const d = st.data;
+  const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  async function corregir() {
+    const cents = parseAmountToCents(manual);
+    if (!cents) return show('Escribe la tasa, ej: 245,50', 'err');
+    try { setTenant(await api<TenantPublicDTO>('/tenant/rate', { method: 'PUT', body: { rateBsCents: cents } })); setManual(''); st.reload(); show('Tasa corregida a mano', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function volver() {
+    try { setTenant(await api<TenantPublicDTO>('/tenant/rate/auto', { method: 'POST' })); st.reload(); show('Volviste a la tasa automática del BCV', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+
+  return (
+    <div className="panelbox">
+      <div className="row"><b style={{ fontSize: 16 }}>Tasa del día</b><div className="spacer" />
+        {d && <span className={`tag ${d.mode === 'BCV' ? 't-teal' : 't-sun'}`}>{d.mode === 'BCV' ? 'Automática · BCV' : 'Corregida a mano'}</span>}</div>
+      <div className="num" style={{ fontSize: 30, fontWeight: 900, marginTop: 6 }}>Bs {formatCents(d?.tenantRateBsCents ?? 0)} <span className="sm dim" style={{ fontWeight: 600 }}>por $1</span></div>
+      {d?.vigente ? (
+        <p className="xs dim" style={{ marginTop: 2 }}>
+          BCV: Bs {formatCents(d.vigente.exactaBsCents)} (fecha valor {fecha(d.vigente.fechaValor)}{d.vigente.source !== 'BCV' ? ', vía respaldo' : ''}), redondeada hacia arriba al bolívar.
+          {d.publicada && d.publicada.fechaValor !== d.vigente.fechaValor && ` El BCV ya publicó Bs ${formatCents(d.publicada.rateBsCents)} para el ${fecha(d.publicada.fechaValor)}.`}
+        </p>
+      ) : (
+        <p className="xs" style={{ marginTop: 2, color: 'var(--red)' }}>Todavía no se pudo leer la tasa del BCV. {isOwner ? 'Puedes cargarla a mano mientras tanto.' : 'Avísale al propietario.'}</p>
+      )}
+      {d?.desactualizada && d.vigente && <p className="xs" style={{ color: '#C27C00' }}>La tasa del BCV tiene varios días sin actualizarse.</p>}
+      {isOwner ? (
+        <>
+          <label className="label">Corregir a mano (solo el propietario)</label>
+          <div className="row"><input className="input num" inputMode="decimal" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="245,50" /><button className="btn" onClick={corregir}>Usar esta</button></div>
+          {d?.mode === 'MANUAL' && <button className="btn primary block" style={{ marginTop: 10 }} onClick={volver}>Volver a la tasa automática del BCV</button>}
+        </>
+      ) : (
+        <p className="xs dim" style={{ marginTop: 8 }}>Solo el propietario puede corregir la tasa.</p>
+      )}
     </div>
   );
 }

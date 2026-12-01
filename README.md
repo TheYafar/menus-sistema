@@ -13,7 +13,7 @@ Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas 
 - **Inventario** por unidad, kilo o litro: cada venta descuenta los insumos de la receta y el plato se marca
   **agotado solo** cuando falta un ingrediente obligatorio.
 - Cada persona entra con su **rol**: Propietario, Encargado, Cajero, Mesonero o Cocina, y ve solo lo suyo.
-- Precios en **$ y Bs** con la tasa del día.
+- Precios en **$ y Bs** con la **tasa del BCV automática** (solo el propietario la corrige a mano).
 
 Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · roles: [`docs/ROLES.md`](docs/ROLES.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
 
@@ -68,6 +68,8 @@ pnpm dev
 | Arepera La Reina | dueno@lareina.test | Propietario |
 
 ### Qué ve cada rol
+
+Detalle completo y decisiones en [`docs/ROLES.md`](docs/ROLES.md). Resumen:
 
 | Pestaña | Propietario / Encargado | Cajero | Mesonero | Cocina |
 |---|:-:|:-:|:-:|:-:|

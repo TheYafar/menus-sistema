@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { EVENTS } from '@mesaqr/shared';
+import { CANCEL_ROLES, EVENTS } from '@mesaqr/shared';
 import { prisma } from '../db.js';
-import { notFound, parse, requireRole } from '../http.js';
+import { badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { orderInclude, toCallDTO, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { createOrder } from '../services/orders.js';
@@ -52,9 +52,23 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
   );
 
   app.patch<{ Params: { id: string } }>('/orders/:id/status', staff, async (req) => {
-    const { status } = parse(z.object({ status: z.enum(['RECEIVED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']) }), req.body);
+    const { status, reason } = parse(
+      z.object({ status: z.enum(['RECEIVED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']), reason: z.string().trim().max(200).optional() }),
+      req.body,
+    );
     const tenantId = req.user.tenantId;
-    const r = await prisma.order.updateMany({ where: { id: req.params.id, tenantId }, data: { status } });
+    if (status === 'CANCELLED') {
+      // Cancelar: solo propietario, encargado y cajero, y siempre con motivo (queda registrado).
+      if (!CANCEL_ROLES.includes(req.user.role)) throw forbidden('Solo el propietario, el encargado o el cajero pueden cancelar pedidos');
+      if (!reason || reason.length < 3) throw badRequest('Escribe el motivo de la cancelación');
+      const prev = await prisma.order.findFirst({ where: { id: req.params.id, tenantId } });
+      if (!prev) throw notFound('Pedido');
+      if (prev.status === 'CANCELLED') throw badRequest('Este pedido ya estaba cancelado');
+    }
+    const r = await prisma.order.updateMany({
+      where: { id: req.params.id, tenantId },
+      data: { status, ...(status === 'CANCELLED' ? { cancelReason: reason, cancelledById: req.user.sub } : {}) },
+    });
     if (!r.count) throw notFound('Pedido');
     if (status === 'CANCELLED') {
       const back = await prisma.$transaction((tx) => returnForOrder(tx, tenantId, req.params.id, req.user.sub));

@@ -32,6 +32,9 @@ export async function inventoryRoutes(app: FastifyInstance, rt: Realtime) {
   const view = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER')] };
   const admin = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER')] };
 
+  /** Costos y márgenes: solo los ve el propietario. */
+  const seesCost = (role: string) => role === 'OWNER';
+
   app.get('/inventory', view, async (req): Promise<InventoryItemDTO[]> => {
     const items = await prisma.inventoryItem.findMany({
       where: { tenantId: req.user.tenantId },
@@ -40,12 +43,13 @@ export async function inventoryRoutes(app: FastifyInstance, rt: Realtime) {
     });
     return items.map((i) => ({
       id: i.id, name: i.name, unit: i.unit, category: i.category, stockMilli: i.stockMilli,
-      minStockMilli: i.minStockMilli, costCents: i.costCents, active: i.active, usedIn: i._count.ingredients,
+      minStockMilli: i.minStockMilli, costCents: seesCost(req.user.role) ? i.costCents : null, active: i.active, usedIn: i._count.ingredients,
     }));
   });
 
   app.post('/inventory', admin, async (req, reply) => {
     const { initialStockMilli, ...body } = parse(itemSchema, req.body);
+    if (!seesCost(req.user.role)) body.costCents = 0;
     const tenantId = req.user.tenantId;
     const item = await prisma.inventoryItem.create({ data: { ...body, tenantId, stockMilli: initialStockMilli ?? 0 } });
     if (initialStockMilli) {
@@ -58,6 +62,7 @@ export async function inventoryRoutes(app: FastifyInstance, rt: Realtime) {
 
   app.patch<{ Params: { id: string } }>('/inventory/:id', admin, async (req) => {
     const { initialStockMilli: _ignored, ...body } = parse(itemSchema.partial(), req.body);
+    if (!seesCost(req.user.role)) delete body.costCents;
     const r = await prisma.inventoryItem.updateMany({ where: { id: req.params.id, tenantId: req.user.tenantId }, data: body });
     if (!r.count) throw notFound('Insumo');
     await afterStockChange(req.user.tenantId, rt);
@@ -117,7 +122,7 @@ export async function inventoryRoutes(app: FastifyInstance, rt: Realtime) {
     });
     return rows.map((m) => ({
       id: m.id, itemId: m.itemId, itemName: m.item.name, unit: m.item.unit, type: m.type, qtyMilli: m.qtyMilli,
-      costCents: m.costCents, note: m.note, createdAt: m.createdAt.toISOString(),
+      costCents: seesCost(req.user.role) ? m.costCents : null, note: m.note, createdAt: m.createdAt.toISOString(),
     }));
   });
 }

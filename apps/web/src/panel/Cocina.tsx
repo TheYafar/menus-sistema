@@ -5,11 +5,15 @@ import { usePanel } from './PanelContext';
 import { OrderTicket } from './OrderTicket';
 import { advance } from './Resumen';
 import { Sheet } from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
+import { CANCEL_ROLES } from '@mesaqr/shared';
 
 /** Pantalla de cocina (KDS): comandas por estado y estación. */
 export function Cocina() {
   useTick(1000);
   const { orders, menu, fresh, show, reloadMenu } = usePanel();
+  const { user } = useAuth();
+  const canCancel = !!user && CANCEL_ROLES.includes(user.role);
   const [station, setStation] = useState<string | null>(null);
   const [stockOpen, setStockOpen] = useState(false);
 
@@ -54,11 +58,8 @@ export function Cocina() {
               {list.map((o) => (
                 <OrderTicket key={o.id} order={o} station={station} fresh={fresh.has(o.id)}
                   actions={<>
-                    {col.key === 'RECEIVED' && (
-                      <button className="btn danger sm" onClick={async () => {
-                        if (!confirm(`¿Cancelar el pedido #${o.number}?`)) return;
-                        try { await api(`/orders/${o.id}/status`, { method: 'PATCH', body: { status: 'CANCELLED' } }); } catch (e) { show((e as Error).message, 'err'); }
-                      }}>Cancelar</button>
+                    {canCancel && col.key === 'RECEIVED' && (
+                      <button className="btn danger sm" onClick={() => cancelOrder(o.id, o.number, show)}>Cancelar</button>
                     )}
                     <button className={`btn lg ${col.cls}`} onClick={() => advance(o, show)}>{col.btn}</button>
                   </>}
@@ -86,4 +87,13 @@ export function Cocina() {
       )}
     </>
   );
+}
+
+/** Cancelar un pedido: pide el motivo (queda registrado con quién lo canceló). */
+export async function cancelOrder(id: string, number: number, show: (m: string, k?: 'ok' | 'err') => void) {
+  const reason = prompt(`¿Por qué se cancela el pedido #${number}?`, '');
+  if (reason == null) return;
+  if (reason.trim().length < 3) return show('Escribe el motivo de la cancelación', 'err');
+  try { await api(`/orders/${id}/status`, { method: 'PATCH', body: { status: 'CANCELLED', reason: reason.trim() } }); show(`Pedido #${number} cancelado`, 'ok'); }
+  catch (e) { show((e as Error).message, 'err'); }
 }
