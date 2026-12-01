@@ -2,12 +2,14 @@ import type { Prisma } from '@prisma/client';
 import type { CategoryDTO, OrderDTO, ProductDTO, ServiceCallDTO, TenantPublicDTO } from '@mesaqr/shared';
 
 export const productInclude = {
+  ingredients: { orderBy: { sortOrder: 'asc' } },
   groups: { orderBy: { sortOrder: 'asc' }, include: { modifiers: { orderBy: { sortOrder: 'asc' } } } },
 } satisfies Prisma.ProductInclude;
 
 type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 
-export function toProductDTO(p: ProductRow): ProductDTO {
+/** `internal` = incluir datos de inventario (solo para el panel). */
+export function toProductDTO(p: ProductRow, internal = false): ProductDTO {
   return {
     id: p.id,
     categoryId: p.categoryId,
@@ -17,7 +19,14 @@ export function toProductDTO(p: ProductRow): ProductDTO {
     imageUrl: p.imageUrl,
     station: p.station,
     available: p.available,
+    ...(internal ? { autoDisabled: p.autoDisabled } : {}),
     tags: p.tags,
+    ingredients: p.ingredients.map((i) => ({
+      id: i.id,
+      name: i.name,
+      removable: i.removable,
+      ...(internal ? { inventoryItemId: i.inventoryItemId, qtyMilli: i.qtyMilli } : {}),
+    })),
     groups: p.groups.map((g) => ({
       id: g.id,
       name: g.name,
@@ -29,8 +38,8 @@ export function toProductDTO(p: ProductRow): ProductDTO {
   };
 }
 
-export function toCategoryDTO(c: { id: string; name: string; products: ProductRow[] }): CategoryDTO {
-  return { id: c.id, name: c.name, products: c.products.map(toProductDTO) };
+export function toCategoryDTO(c: { id: string; name: string; products: ProductRow[] }, internal = false): CategoryDTO {
+  return { id: c.id, name: c.name, products: c.products.map((p) => toProductDTO(p, internal)) };
 }
 
 export function toTenantDTO(t: { id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null; rateBsCents: number; rateUpdatedAt: Date | null }): TenantPublicDTO {

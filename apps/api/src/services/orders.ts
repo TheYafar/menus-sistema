@@ -4,6 +4,7 @@ import { cleanNote, priceOrder, type PricingProduct } from '../domain/pricing.js
 import { HttpError } from '../http.js';
 import { orderInclude, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
+import { afterStockChange, deductForOrder } from './inventory.js';
 
 /** Máximo de pedidos que una misma mesa puede enviar por minuto desde el QR. */
 export const CUSTOMER_ORDERS_PER_MINUTE = 5;
@@ -38,13 +39,14 @@ export async function createOrder(opts: {
   const productIds = [...new Set(input.items.map((i) => i.productId))];
   const rows = await prisma.product.findMany({
     where: { tenantId, id: { in: productIds } },
-    include: { groups: { include: { modifiers: true } } },
+    include: { groups: { include: { modifiers: true } }, ingredients: true },
   });
   const products = new Map<string, PricingProduct>(rows.map((p) => [p.id, p]));
   const priced = priceOrder(input.items, products);
 
   const session = await getOrOpenSession(tenantId, tableId);
 
+  let touchedStock = false;
   const order = await prisma.$transaction(async (tx) => {
     const tenant = await tx.tenant.update({
       where: { id: tenantId },
@@ -55,7 +57,7 @@ export async function createOrder(opts: {
     if (session.status === 'BILL_REQUESTED') {
       await tx.tableSession.update({ where: { id: session.id }, data: { status: 'OPEN' } });
     }
-    return tx.order.create({
+    const created = await tx.order.create({
       data: {
         tenantId,
         number: tenant.orderSeq,
@@ -78,6 +80,7 @@ export async function createOrder(opts: {
             modifiers: {
               create: it.modifiers.map((m) => ({
                 modifierId: m.modifierId,
+                ingredientId: m.ingredientId ?? null,
                 groupName: m.groupName,
                 name: m.name,
                 kind: m.kind,
@@ -89,8 +92,18 @@ export async function createOrder(opts: {
       },
       include: orderInclude,
     });
+    const touched = await deductForOrder(
+      tx,
+      tenantId,
+      created.id,
+      priced.items.map((it) => ({ productId: it.productId, qty: it.qty, removedIngredientIds: it.modifiers.filter((m) => m.ingredientId).map((m) => m.ingredientId!) })),
+      userId,
+    );
+    touchedStock = touched.length > 0;
+    return created;
   });
 
+  if (touchedStock) await afterStockChange(tenantId, rt);
   const dto = toOrderDTO(order);
   rt.toTenant(tenantId, EVENTS.orderNew, dto);
   rt.toTable(tableId, EVENTS.orderNew, dto);

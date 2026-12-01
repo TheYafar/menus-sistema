@@ -6,6 +6,8 @@ import { HttpError, notFound, parse } from '../http.js';
 import { productInclude, toCategoryDTO, toCallDTO, toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { createOrder, getOrOpenSession, getSessionSummary } from '../services/orders.js';
+import { computeBill, createPayment } from '../services/payments.js';
+import { paymentInputSchema } from './payments.js';
 
 export const newOrderSchema = z.object({
   items: z
@@ -14,6 +16,7 @@ export const newOrderSchema = z.object({
         productId: z.string().min(1).max(40),
         qty: z.number().int().min(1).max(50),
         modifierIds: z.array(z.string().max(40)).max(40).default([]),
+        removedIngredientIds: z.array(z.string().max(40)).max(40).default([]),
         note: z.string().max(280).optional(),
       }),
     )
@@ -45,7 +48,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     return {
       tenant: toTenantDTO(table.tenant),
       table: { id: table.id, name: table.name, zone: table.zone },
-      categories: categories.filter((c) => c.products.length).map(toCategoryDTO),
+      categories: categories.filter((c) => c.products.length).map((c) => toCategoryDTO(c)),
     };
   });
 
@@ -61,6 +64,21 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   app.get<{ Params: { qrToken: string } }>('/public/t/:qrToken/session', async (req) => {
     const table = await tableByToken(req.params.qrToken);
     return (await getSessionSummary(table.tenantId, table.id)) ?? { id: null, status: null, totalCents: 0, orders: [] };
+  });
+
+  /** Cuenta para pagar: total, pagado, por verificar, lo que falta y los métodos del local. */
+  app.get<{ Params: { qrToken: string } }>('/public/t/:qrToken/bill', async (req) => {
+    const table = await tableByToken(req.params.qrToken);
+    return computeBill(table.tenantId, table.id);
+  });
+
+  /** El cliente reporta un pago (pago móvil, transferencia, Zelle, Binance) o avisa que paga en efectivo/punto. */
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/payments', async (req, reply) => {
+    const table = await tableByToken(req.params.qrToken);
+    const { receivedCents: _no, ...input } = parse(paymentInputSchema, req.body);
+    const p = await createPayment({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt });
+    reply.status(201);
+    return p;
   });
 
   /** Llamar al mesonero o pedir la cuenta. */

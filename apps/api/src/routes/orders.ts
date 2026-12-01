@@ -7,6 +7,7 @@ import { notFound, parse, requireRole } from '../http.js';
 import { orderInclude, toCallDTO, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { createOrder } from '../services/orders.js';
+import { afterStockChange, returnForOrder } from '../services/inventory.js';
 import { newOrderSchema } from './public.js';
 
 export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
@@ -55,6 +56,10 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
     const tenantId = req.user.tenantId;
     const r = await prisma.order.updateMany({ where: { id: req.params.id, tenantId }, data: { status } });
     if (!r.count) throw notFound('Pedido');
+    if (status === 'CANCELLED') {
+      const back = await prisma.$transaction((tx) => returnForOrder(tx, tenantId, req.params.id, req.user.sub));
+      if (back.length) await afterStockChange(tenantId, rt);
+    }
     const order = await prisma.order.findUniqueOrThrow({ where: { id: req.params.id }, include: orderInclude });
     const dto = toOrderDTO(order);
     rt.toTenant(tenantId, EVENTS.orderUpdated, dto);

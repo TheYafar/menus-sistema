@@ -60,6 +60,28 @@ describe('priceItem', () => {
   });
 });
 
+describe('ingredientes', () => {
+  const conIngredientes: PricingProduct = {
+    ...perro,
+    groups: [perro.groups[2]],
+    ingredients: [
+      { id: 'i-pan', name: 'Pan', removable: false },
+      { id: 'i-ceb', name: 'Cebolla', removable: true },
+      { id: 'i-rep', name: 'Repollo', removable: true },
+    ],
+  };
+  it('quitar ingredientes no cambia el precio y llega a cocina como "Sin ..."', () => {
+    const r = priceItem({ productId: 'p1', qty: 1, modifierIds: ['m-pn'], removedIngredientIds: ['i-ceb', 'i-rep'] }, conIngredientes);
+    expect(r.unitPriceCents).toBe(350);
+    expect(r.modifiers.slice(0, 2).map((m) => m.name)).toEqual(['Sin cebolla', 'Sin repollo']);
+    expect(r.modifiers[0].ingredientId).toBe('i-ceb');
+  });
+  it('no deja quitar lo que no se puede quitar ni ingredientes de otro producto', () => {
+    expect(() => priceItem({ productId: 'p1', qty: 1, modifierIds: ['m-pn'], removedIngredientIds: ['i-pan'] }, conIngredientes)).toThrow(/no se puede quitar/);
+    expect(() => priceItem({ productId: 'p1', qty: 1, modifierIds: ['m-pn'], removedIngredientIds: ['otro'] }, conIngredientes)).toThrow(/inválido/);
+  });
+});
+
 describe('priceOrder', () => {
   it('calcula el total del pedido', () => {
     const products = new Map([['p1', perro]]);

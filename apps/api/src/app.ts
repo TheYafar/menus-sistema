@@ -10,6 +10,8 @@ import { noopRealtime, type Realtime } from './realtime.js';
 import { authRoutes } from './routes/auth.js';
 import { menuRoutes } from './routes/menu.js';
 import { orderRoutes } from './routes/orders.js';
+import { inventoryRoutes } from './routes/inventory.js';
+import { paymentRoutes } from './routes/payments.js';
 import { publicRoutes } from './routes/public.js';
 import { tableRoutes } from './routes/tables.js';
 import { tenantRoutes } from './routes/tenant.js';
@@ -51,6 +53,8 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       await tableRoutes(api, rt);
       await orderRoutes(api, rt);
       await tenantRoutes(api, rt);
+      await inventoryRoutes(api, rt);
+      await paymentRoutes(api, rt);
     },
     { prefix: '/api' },
   );

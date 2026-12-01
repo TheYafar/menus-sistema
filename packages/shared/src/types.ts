@@ -7,8 +7,8 @@ export type CallKind = 'WAITER' | 'BILL';
 export const ROLES: Role[] = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN'];
 
 export const ROLE_LABEL: Record<Role, string> = {
-  OWNER: 'Dueño',
-  MANAGER: 'Gerente',
+  OWNER: 'Propietario',
+  MANAGER: 'Encargado',
   CASHIER: 'Cajero',
   WAITER: 'Mesonero',
   KITCHEN: 'Cocina',
@@ -40,9 +40,15 @@ export interface ModifierGroupDTO {
   id: string; name: string; kind: ModifierKind; required: boolean; maxSelect: number | null;
   modifiers: ModifierDTO[];
 }
+export interface IngredientDTO {
+  id: string; name: string; removable: boolean;
+  /** Solo en el panel: insumo enlazado y cantidad por unidad vendida (milésimas) */
+  inventoryItemId?: string | null; qtyMilli?: number;
+}
 export interface ProductDTO {
   id: string; categoryId: string; name: string; description: string | null; priceCents: number;
-  imageUrl: string | null; station: string | null; available: boolean; tags: string[];
+  imageUrl: string | null; station: string | null; available: boolean; autoDisabled?: boolean; tags: string[];
+  ingredients: IngredientDTO[];
   groups: ModifierGroupDTO[];
 }
 export interface CategoryDTO { id: string; name: string; products: ProductDTO[] }
@@ -81,7 +87,7 @@ export interface UserDTO { id: string; name: string; email: string; role: Role; 
 export interface AuthResponse { token: string; user: UserDTO; tenant: TenantPublicDTO }
 
 /** Lo que el cliente (o el mesonero) envía al hacer un pedido. */
-export interface NewOrderItemInput { productId: string; qty: number; modifierIds: string[]; note?: string }
+export interface NewOrderItemInput { productId: string; qty: number; modifierIds: string[]; removedIngredientIds?: string[]; note?: string }
 export interface NewOrderInput { items: NewOrderItemInput[]; note?: string }
 
 /** Eventos en tiempo real (Socket.IO). */
@@ -92,4 +98,103 @@ export const EVENTS = {
   callUpdated: 'call:updated',
   tableUpdated: 'table:updated',
   menuUpdated: 'menu:updated',
+  paymentNew: 'payment:new',
+  paymentUpdated: 'payment:updated',
+  inventoryUpdated: 'inventory:updated',
 } as const;
+
+// ---------------- Pagos ----------------
+export type PaymentMethodKind = 'PAGO_MOVIL' | 'TRANSFERENCIA' | 'ZELLE' | 'BINANCE' | 'EFECTIVO_USD' | 'EFECTIVO_BS' | 'PUNTO';
+export type Currency = 'USD' | 'VES';
+export type PaymentStatus = 'REPORTED' | 'VERIFIED' | 'REJECTED';
+
+export interface PaymentMethodInfo {
+  label: string;
+  short: string;
+  currency: Currency;
+  /** Se cobra IGTF por ser pago en divisas */
+  igtf: boolean;
+  /** El cliente paga por su cuenta y reporta una referencia */
+  remote: boolean;
+  /** Campos de datos que el negocio configura */
+  fields: { key: string; label: string; placeholder?: string }[];
+  color: string;
+}
+
+export const PAYMENT_METHODS: Record<PaymentMethodKind, PaymentMethodInfo> = {
+  PAGO_MOVIL: {
+    label: 'Pago móvil', short: 'PM', currency: 'VES', igtf: false, remote: true, color: '#FF6B2C',
+    fields: [{ key: 'bank', label: 'Banco', placeholder: '0102 Banco de Venezuela' }, { key: 'phone', label: 'Teléfono', placeholder: '0414-555-1234' }, { key: 'idDoc', label: 'Cédula o RIF', placeholder: 'J-41234567-8' }],
+  },
+  TRANSFERENCIA: {
+    label: 'Transferencia', short: 'TR', currency: 'VES', igtf: false, remote: true, color: '#2F80ED',
+    fields: [{ key: 'bank', label: 'Banco', placeholder: '0134 Banesco' }, { key: 'account', label: 'Número de cuenta', placeholder: '0134 0000 00 0000000000' }, { key: 'holder', label: 'Titular', placeholder: 'Inversiones El Chamo C.A.' }, { key: 'idDoc', label: 'Cédula o RIF', placeholder: 'J-41234567-8' }],
+  },
+  ZELLE: {
+    label: 'Zelle', short: 'Z', currency: 'USD', igtf: true, remote: true, color: '#7C5CFF',
+    fields: [{ key: 'email', label: 'Correo Zelle', placeholder: 'pagos@elchamo.com' }, { key: 'holder', label: 'Titular', placeholder: 'José Rodríguez' }],
+  },
+  BINANCE: {
+    label: 'Binance Pay', short: 'BN', currency: 'USD', igtf: true, remote: true, color: '#F0B90B',
+    fields: [{ key: 'payId', label: 'Binance Pay ID', placeholder: '123456789' }, { key: 'email', label: 'Correo o usuario', placeholder: 'elchamo@correo.com' }],
+  },
+  EFECTIVO_USD: { label: 'Efectivo en dólares', short: '$', currency: 'USD', igtf: true, remote: false, color: '#12B886', fields: [] },
+  EFECTIVO_BS: { label: 'Efectivo en bolívares', short: 'Bs', currency: 'VES', igtf: false, remote: false, color: '#8D6E63', fields: [] },
+  PUNTO: { label: 'Punto de venta', short: 'PV', currency: 'VES', igtf: false, remote: false, color: '#E64980', fields: [] },
+};
+
+export const PAYMENT_KINDS = Object.keys(PAYMENT_METHODS) as PaymentMethodKind[];
+
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  REPORTED: 'Por verificar',
+  VERIFIED: 'Verificado',
+  REJECTED: 'Rechazado',
+};
+
+export interface PaymentMethodDTO { kind: PaymentMethodKind; enabled: boolean; details: Record<string, string> }
+
+export interface PaymentDTO {
+  id: string; kind: PaymentMethodKind; currency: Currency; amountCents: number; igtfCents: number;
+  appliedUsdCents: number; rateBsCents: number; reference: string | null; payerBank: string | null;
+  payerPhone: string | null; payerIdDoc: string | null; payerName: string | null;
+  receivedCents: number | null; changeCents: number | null; status: PaymentStatus; source: OrderSource;
+  rejectReason: string | null; tableId: string; tableName: string; sessionId: string; createdAt: string; verifiedAt: string | null;
+}
+
+export interface BillDTO {
+  sessionId: string | null;
+  status: 'OPEN' | 'BILL_REQUESTED' | 'CLOSED' | null;
+  totalCents: number;
+  paidCents: number;
+  pendingCents: number;
+  remainingCents: number;
+  rateBsCents: number;
+  igtfBps: number;
+  methods: PaymentMethodDTO[];
+  payments: PaymentDTO[];
+}
+
+/** IGTF sobre un monto (en la misma moneda). */
+export const igtfOf = (amountCents: number, bps: number) => Math.round((amountCents * bps) / 10000);
+
+// ---------------- Inventario ----------------
+export type Unit = 'UNIT' | 'KG' | 'L';
+export type StockMovementType = 'PURCHASE' | 'SALE' | 'RETURN' | 'WASTE' | 'ADJUST';
+
+export const UNIT_LABEL: Record<Unit, string> = { UNIT: 'und', KG: 'kg', L: 'L' };
+/** Unidad pequeña para recetas: gramos, mililitros, unidades */
+export const SUBUNIT_LABEL: Record<Unit, string> = { UNIT: 'und', KG: 'g', L: 'ml' };
+export const UNIT_NAME: Record<Unit, string> = { UNIT: 'Unidades', KG: 'Kilos', L: 'Litros' };
+
+export const MOVEMENT_LABEL: Record<StockMovementType, string> = {
+  PURCHASE: 'Compra', SALE: 'Venta', RETURN: 'Devolución', WASTE: 'Merma', ADJUST: 'Ajuste',
+};
+
+export interface InventoryItemDTO {
+  id: string; name: string; unit: Unit; category: string | null; stockMilli: number; minStockMilli: number;
+  costCents: number; active: boolean; usedIn: number;
+}
+export interface StockMovementDTO {
+  id: string; itemId: string; itemName: string; unit: Unit; type: StockMovementType; qtyMilli: number;
+  costCents: number | null; note: string | null; createdAt: string;
+}

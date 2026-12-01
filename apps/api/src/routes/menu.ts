@@ -23,6 +23,14 @@ const groupSchema = z.object({
     .max(30),
 });
 
+const ingredientSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  removable: z.boolean().default(true),
+  inventoryItemId: z.string().max(40).nullable().optional(),
+  /** Cantidad que consume cada unidad vendida, en milésimas (g, ml o milésimas de unidad) */
+  qtyMilli: z.number().int().min(0).max(100_000_000).default(0),
+});
+
 const productSchema = z.object({
   categoryId: z.string().min(1),
   name: z.string().trim().min(1).max(80),
@@ -35,6 +43,8 @@ const productSchema = z.object({
   sortOrder: z.number().int().optional(),
   /** Si viene, reemplaza todos los grupos de opciones del producto. */
   groups: z.array(groupSchema).max(10).optional(),
+  /** Si viene, reemplaza todos los ingredientes del producto. */
+  ingredients: z.array(ingredientSchema).max(40).optional(),
 });
 
 export async function menuRoutes(app: FastifyInstance, rt: Realtime) {
@@ -49,7 +59,7 @@ export async function menuRoutes(app: FastifyInstance, rt: Realtime) {
       orderBy: { sortOrder: 'asc' },
       include: { products: { orderBy: { sortOrder: 'asc' }, include: productInclude } },
     });
-    return cats.map((c) => ({ ...toCategoryDTO(c), active: c.active, sortOrder: c.sortOrder }));
+    return cats.map((c) => ({ ...toCategoryDTO(c, true), active: c.active, sortOrder: c.sortOrder }));
   });
 
   app.post('/categories', admin, async (req, reply) => {
@@ -81,6 +91,23 @@ export async function menuRoutes(app: FastifyInstance, rt: Realtime) {
     if (!c) throw badRequest('La categoría no existe');
   }
 
+  async function ingredientsCreate(tenantId: string, ingredients: z.infer<typeof ingredientSchema>[]) {
+    const ids = [...new Set(ingredients.map((i) => i.inventoryItemId).filter(Boolean))] as string[];
+    if (ids.length) {
+      const found = await prisma.inventoryItem.count({ where: { tenantId, id: { in: ids } } });
+      if (found !== ids.length) throw badRequest('Uno de los insumos no existe en tu inventario');
+    }
+    return {
+      create: ingredients.map((i, idx) => ({
+        name: i.name,
+        removable: i.removable,
+        inventoryItemId: i.inventoryItemId || null,
+        qtyMilli: i.inventoryItemId ? i.qtyMilli : 0,
+        sortOrder: idx,
+      })),
+    };
+  }
+
   function groupsCreate(groups: z.infer<typeof groupSchema>[]) {
     return {
       create: groups.map((g, gi) => ({
@@ -97,34 +124,48 @@ export async function menuRoutes(app: FastifyInstance, rt: Realtime) {
   }
 
   app.post('/products', admin, async (req, reply) => {
-    const { groups, ...body } = parse(productSchema, req.body);
+    const { groups, ingredients, ...body } = parse(productSchema, req.body);
     await assertCategory(req.user.tenantId, body.categoryId);
     const count = await prisma.product.count({ where: { categoryId: body.categoryId } });
     const p = await prisma.product.create({
-      data: { ...body, sortOrder: body.sortOrder ?? count, tenantId: req.user.tenantId, groups: groupsCreate(groups ?? []) },
+      data: {
+        ...body,
+        sortOrder: body.sortOrder ?? count,
+        tenantId: req.user.tenantId,
+        groups: groupsCreate(groups ?? []),
+        ingredients: await ingredientsCreate(req.user.tenantId, ingredients ?? []),
+      },
       include: productInclude,
     });
     changed(req.user.tenantId);
     reply.status(201);
-    return toProductDTO(p);
+    return toProductDTO(p, true);
   });
 
   app.patch<{ Params: { id: string } }>('/products/:id', admin, async (req) => {
-    const { groups, ...body } = parse(productSchema.partial(), req.body);
+    const { groups, ingredients, ...body } = parse(productSchema.partial(), req.body);
     const tenantId = req.user.tenantId;
     const existing = await prisma.product.findFirst({ where: { id: req.params.id, tenantId } });
     if (!existing) throw notFound('Producto');
     if (body.categoryId) await assertCategory(tenantId, body.categoryId);
+    const ingCreate = ingredients ? await ingredientsCreate(tenantId, ingredients) : null;
     const p = await prisma.$transaction(async (tx) => {
       if (groups) await tx.modifierGroup.deleteMany({ where: { productId: existing.id } });
+      if (ingCreate) await tx.productIngredient.deleteMany({ where: { productId: existing.id } });
       return tx.product.update({
         where: { id: existing.id },
-        data: { ...body, ...(groups ? { groups: groupsCreate(groups) } : {}) },
+        data: {
+          ...body,
+          // si el encargado lo marca disponible a mano, deja de estar "agotado por inventario"
+          ...(body.available !== undefined ? { autoDisabled: false } : {}),
+          ...(groups ? { groups: groupsCreate(groups) } : {}),
+          ...(ingCreate ? { ingredients: ingCreate } : {}),
+        },
         include: productInclude,
       });
     });
     changed(tenantId);
-    return toProductDTO(p);
+    return toProductDTO(p, true);
   });
 
   /** Marcar agotado / disponible: lo puede hacer también cocina y caja. */
@@ -133,7 +174,7 @@ export async function menuRoutes(app: FastifyInstance, rt: Realtime) {
     { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'KITCHEN', 'CASHIER')] },
     async (req) => {
       const { available } = parse(z.object({ available: z.boolean() }), req.body);
-      const r = await prisma.product.updateMany({ where: { id: req.params.id, tenantId: req.user.tenantId }, data: { available } });
+      const r = await prisma.product.updateMany({ where: { id: req.params.id, tenantId: req.user.tenantId }, data: { available, autoDisabled: false } });
       if (!r.count) throw notFound('Producto');
       changed(req.user.tenantId);
       return { id: req.params.id, available };

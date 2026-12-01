@@ -30,3 +30,28 @@ describe('dinero', () => {
     expect(parseAmountToCents('')).toBeNull();
   });
 });
+
+import { formatQty, parseQtyBig, parseQtySmall, costOf } from './units';
+import { igtfOf } from './types';
+
+describe('unidades de inventario', () => {
+  it('formatea kg, L y unidades', () => {
+    expect(formatQty(18400, 'KG')).toBe('18,4 kg');
+    expect(formatQty(25, 'KG')).toBe('25 g');
+    expect(formatQty(850, 'L')).toBe('850 ml');
+    expect(formatQty(36000, 'UNIT')).toBe('36 und');
+    expect(formatQty(-2000, 'UNIT')).toBe('-2 und');
+  });
+  it('interpreta cantidades', () => {
+    expect(parseQtyBig('18,4')).toBe(18400);
+    expect(parseQtyBig('25')).toBe(25000);
+    expect(parseQtySmall('30', 'KG')).toBe(30);
+    expect(parseQtySmall('1', 'UNIT')).toBe(1000);
+    expect(parseQtySmall('x', 'L')).toBeNull();
+  });
+  it('calcula costo e IGTF', () => {
+    expect(costOf(25, 210)).toBe(5); // 25 g de papas a $2,10/kg = $0,05
+    expect(costOf(1000, 18)).toBe(18);
+    expect(igtfOf(1360, 300)).toBe(41);
+  });
+});

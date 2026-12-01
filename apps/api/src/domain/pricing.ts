@@ -7,6 +7,7 @@ export interface PricingProduct {
   priceCents: number;
   available: boolean;
   station: string | null;
+  ingredients?: { id: string; name: string; removable: boolean }[];
   groups: {
     id: string;
     name: string;
@@ -18,7 +19,9 @@ export interface PricingProduct {
 }
 
 export interface PricedModifier {
-  modifierId: string;
+  modifierId: string | null;
+  /** Si es un ingrediente quitado */
+  ingredientId?: string;
   groupName: string;
   name: string;
   kind: ModifierKind;
@@ -94,6 +97,21 @@ export function priceItem(input: NewOrderItemInput, product: PricingProduct | un
   for (const id of selected) {
     if (!known.has(id)) throw new OrderValidationError(`Opción inválida en "${product.name}".`);
   }
+
+  // ingredientes que el cliente pidió quitar ("Sin cebolla"): no cambian el precio
+  const removed = new Set(input.removedIngredientIds ?? []);
+  const removedList: PricedModifier[] = [];
+  for (const id of removed) {
+    const ing = product.ingredients?.find((i) => i.id === id);
+    if (!ing) throw new OrderValidationError(`Ingrediente inválido en "${product.name}".`);
+    if (!ing.removable) throw new OrderValidationError(`"${ing.name}" no se puede quitar de "${product.name}".`);
+  }
+  for (const ing of product.ingredients ?? []) {
+    if (removed.has(ing.id)) {
+      removedList.push({ modifierId: null, ingredientId: ing.id, groupName: 'Ingredientes', name: `Sin ${ing.name.toLowerCase()}`, kind: 'REMOVE', priceCents: 0 });
+    }
+  }
+  modifiers.unshift(...removedList);
 
   const unitPriceCents = product.priceCents + modifiers.reduce((s, m) => s + m.priceCents, 0);
   return {

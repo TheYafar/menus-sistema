@@ -54,6 +54,43 @@ enum CallStatus {
   ATTENDED
 }
 
+/// Unidad base de un insumo. Las cantidades se guardan en MILÉSIMAS:
+/// KG -> gramos, L -> mililitros, UNIT -> milésimas de unidad.
+enum Unit {
+  UNIT
+  KG
+  L
+}
+
+enum StockMovementType {
+  PURCHASE // compra
+  SALE // consumo por pedido
+  RETURN // devolución por pedido cancelado
+  WASTE // merma / desperdicio
+  ADJUST // ajuste por conteo
+}
+
+enum PaymentMethodKind {
+  PAGO_MOVIL
+  TRANSFERENCIA
+  ZELLE
+  BINANCE
+  EFECTIVO_USD
+  EFECTIVO_BS
+  PUNTO
+}
+
+enum Currency {
+  USD
+  VES
+}
+
+enum PaymentStatus {
+  REPORTED // el cliente dice que pagó, falta verificar
+  VERIFIED // caja confirmó
+  REJECTED // no llegó
+}
+
 model Tenant {
   id            String    @id @default(cuid())
   slug          String    @unique
@@ -65,7 +102,15 @@ model Tenant {
   rateUpdatedAt DateTime?
   /// Contador para numerar pedidos por negocio (#1, #2, ...)
   orderSeq      Int       @default(0)
+  /// IGTF en puntos básicos (300 = 3%)
+  igtfBps       Int       @default(300)
   createdAt     DateTime  @default(now())
+
+  inventory      InventoryItem[]
+  movements      StockMovement[]
+  paymentMethods PaymentMethod[]
+  payments       Payment[]
+  shifts         CashShift[]
 
   users      User[]
   tables     DiningTable[]
@@ -107,6 +152,7 @@ model DiningTable {
   sessions TableSession[]
   orders   Order[]
   calls    ServiceCall[]
+  payments Payment[]
 
   @@index([tenantId])
 }
@@ -125,27 +171,161 @@ model Category {
 }
 
 model Product {
-  id          String   @id @default(cuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  categoryId  String
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  categoryId   String
+  category     Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
   /// Precio en centavos de USD
-  priceCents  Int
-  imageUrl    String?
+  priceCents   Int
+  imageUrl     String?
   /// Estación de cocina: "Plancha", "Barra", ...
-  station     String?
-  available   Boolean  @default(true)
-  tags        String[] @default([])
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
+  station      String?
+  available    Boolean  @default(true)
+  /// true si el sistema lo marcó agotado por falta de inventario (se reactiva solo al reponer)
+  autoDisabled Boolean  @default(false)
+  tags         String[] @default([])
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
 
-  groups ModifierGroup[]
+  groups      ModifierGroup[]
+  ingredients ProductIngredient[]
 
   @@index([tenantId])
   @@index([categoryId])
+}
+
+/// Lo que lleva el producto. El cliente puede quitar los que sean "removable".
+/// Si está enlazado a un insumo, cada unidad vendida descuenta qtyMilli del inventario.
+model ProductIngredient {
+  id              String         @id @default(cuid())
+  productId       String
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name            String
+  removable       Boolean        @default(true)
+  inventoryItemId String?
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  qtyMilli        Int            @default(0)
+  sortOrder       Int            @default(0)
+
+  @@index([productId])
+  @@index([inventoryItemId])
+}
+
+/// Insumo del inventario (pan de perro, papas, aceite...)
+model InventoryItem {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name          String
+  unit          Unit
+  category      String?
+  stockMilli    Int      @default(0)
+  minStockMilli Int      @default(0)
+  /// Costo en centavos de USD por 1 unidad (1 und, 1 kg o 1 L)
+  costCents     Int      @default(0)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  ingredients ProductIngredient[]
+  movements   StockMovement[]
+
+  @@index([tenantId])
+}
+
+/// Kárdex: cada entrada o salida de inventario.
+model StockMovement {
+  id        String            @id @default(cuid())
+  tenantId  String
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type      StockMovementType
+  /// Positivo = entra, negativo = sale (en milésimas)
+  qtyMilli  Int
+  /// Costo total de la compra en centavos USD (solo compras)
+  costCents Int?
+  note      String?
+  orderId   String?
+  userId    String?
+  createdAt DateTime          @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([itemId])
+  @@index([orderId])
+}
+
+/// Métodos de pago que acepta el negocio y sus datos (banco, teléfono, correo Zelle...)
+model PaymentMethod {
+  id        String            @id @default(cuid())
+  tenantId  String
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  kind      PaymentMethodKind
+  enabled   Boolean           @default(true)
+  details   Json              @default("{}")
+  sortOrder Int               @default(0)
+
+  @@unique([tenantId, kind])
+}
+
+model Payment {
+  id              String            @id @default(cuid())
+  tenantId        String
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionId       String
+  session         TableSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tableId         String
+  table           DiningTable       @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  kind            PaymentMethodKind
+  currency        Currency
+  /// Monto en la moneda del pago (centavos), sin IGTF
+  amountCents     Int
+  /// IGTF en la moneda del pago (centavos)
+  igtfCents       Int               @default(0)
+  /// Cuánto de la cuenta (en centavos USD) cubre este pago
+  appliedUsdCents Int
+  rateBsCents     Int
+  reference       String?
+  payerBank       String?
+  payerPhone      String?
+  payerIdDoc      String?
+  payerName       String?
+  /// Efectivo: lo que entregó el cliente y el vuelto (moneda del pago)
+  receivedCents   Int?
+  changeCents     Int?
+  status          PaymentStatus     @default(REPORTED)
+  source          OrderSource
+  rejectReason    String?
+  createdById     String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  createdAt       DateTime          @default(now())
+
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@index([sessionId])
+}
+
+/// Turno de caja: apertura con fondo y cierre con lo contado.
+model CashShift {
+  id               String    @id @default(cuid())
+  tenantId         String
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  openedById       String
+  openedAt         DateTime  @default(now())
+  openingUsdCents  Int       @default(0)
+  openingBsCents   Int       @default(0)
+  closedById       String?
+  closedAt         DateTime?
+  countedUsdCents  Int?
+  countedBsCents   Int?
+  expectedUsdCents Int?
+  expectedBsCents  Int?
+  note             String?
+
+  @@index([tenantId, closedAt])
 }
 
 model ModifierGroup {
@@ -186,8 +366,9 @@ model TableSession {
   openedAt DateTime      @default(now())
   closedAt DateTime?
 
-  orders Order[]
-  calls  ServiceCall[]
+  orders   Order[]
+  calls    ServiceCall[]
+  payments Payment[]
 
   @@index([tenantId, status])
   @@index([tableId, status])
@@ -240,14 +421,16 @@ model OrderItem {
 }
 
 model OrderItemModifier {
-  id          String       @id @default(cuid())
-  orderItemId String
-  orderItem   OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
-  modifierId  String?
-  groupName   String
-  name        String
-  kind        ModifierKind
-  priceCents  Int
+  id           String       @id @default(cuid())
+  orderItemId  String
+  orderItem    OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierId   String?
+  /// Si es un ingrediente quitado ("Sin cebolla")
+  ingredientId String?
+  groupName    String
+  name         String
+  kind         ModifierKind
+  priceCents   Int
 
   @@index([orderItemId])
 }
