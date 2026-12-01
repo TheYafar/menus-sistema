@@ -28,7 +28,8 @@ const movementSchema = z.object({
 });
 
 export async function inventoryRoutes(app: FastifyInstance, rt: Realtime) {
-  const view = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'KITCHEN')] };
+  // Solo propietario y encargado: el inventario tiene costos y valor del negocio.
+  const view = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER')] };
   const admin = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER')] };
 
   app.get('/inventory', view, async (req): Promise<InventoryItemDTO[]> => {
@@ -70,11 +71,10 @@ export async function inventoryRoutes(app: FastifyInstance, rt: Realtime) {
     reply.status(204);
   });
 
-  /** Compra, merma o ajuste por conteo. Cocina solo puede registrar mermas. */
+  /** Compra, merma o ajuste por conteo. */
   app.post('/inventory/movements', view, async (req, reply) => {
     const body = parse(movementSchema, req.body);
     const tenantId = req.user.tenantId;
-    if (req.user.role === 'KITCHEN' && body.type !== 'WASTE') throw badRequest('Cocina solo puede registrar mermas');
     const item = await prisma.inventoryItem.findFirst({ where: { id: body.itemId, tenantId } });
     if (!item) throw notFound('Insumo');
 

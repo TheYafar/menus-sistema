@@ -7,13 +7,15 @@ Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas 
 - La cocina y el salón lo ven **al instante** en el panel (Resumen · Sala · Cocina).
 - El cliente puede **llamar al mesonero**, **pedir la cuenta** y **pagar desde el teléfono**:
   pago móvil, transferencia, Zelle, Binance, efectivo ($ o Bs) o punto. IGTF 3% automático en divisas.
-- La **caja** verifica cada pago (Llegó / No llegó), cobra en efectivo con vuelto, y la mesa se cierra sola al quedar pagada.
+- La **caja** trabaja por **turnos** (como KiosPOS): abre con fondo en $ y Bs, verifica pagos (Llegó / No llegó),
+  cobra mesas con varias formas de pago a la vez y vuelto en $ y Bs, anota gastos/retiros/ingresos y cierra
+  con **arqueo** forma por forma (cuadra / falta / sobra). La mesa se cierra sola al quedar pagada.
 - **Inventario** por unidad, kilo o litro: cada venta descuenta los insumos de la receta y el plato se marca
   **agotado solo** cuando falta un ingrediente obligatorio.
 - Cada persona entra con su **rol**: Propietario, Encargado, Cajero, Mesonero o Cocina, y ve solo lo suyo.
 - Precios en **$ y Bs** con la tasa del día.
 
-Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
+Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · roles: [`docs/ROLES.md`](docs/ROLES.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
 
 ## Estructura
 
@@ -74,7 +76,7 @@ pnpm dev
 | Cocina | ✓ | | | ✓ |
 | Caja (verificar y cobrar) | ✓ | ✓ | | |
 | Menú y precios (fotos, ingredientes) | ✓ | | | |
-| Inventario | ✓ | | | ✓ (ver y mermas) |
+| Inventario | ✓ | | | |
 | Mesas y QR, Ajustes (métodos de pago, personal) | ✓ | | | |
 
 ## Pruebas

@@ -34,12 +34,20 @@ try {
   await shot(owner, '00-propietario-resumen');
   log('propietario entra a Resumen');
   const cashier = await staff('caja@elchamo.test', 'caja');
-  log('cajero entra a Caja');
+  await cashier.waitForSelector('text=La caja está cerrada');
+  await shot(cashier, '17-caja-cerrada');
+  await cashier.fill('input[aria-label="Fondo en dólares"]', '20');
+  await cashier.fill('input[aria-label="Fondo en bolívares"]', '1.000');
+  await cashier.click('button:has-text("Abrir caja")');
+  await cashier.waitForSelector('text=Turno abierto');
+  log('cajero entra a Caja y abre el turno con fondo $20 + Bs 1.000');
   const waiter = await staff('mesonero@elchamo.test', 'sala');
   await shot(waiter, '00-mesonero-sala');
   log('mesonero entra a Sala');
   const kitchen = await staff('cocina@elchamo.test', 'cocina');
-  log('cocina entra a Cocina (tema oscuro)');
+  const ktabs = await kitchen.$$eval('nav.tabs a', (as) => as.map((a) => a.textContent));
+  if (ktabs.some((t) => /Inventario|Caja/.test(t))) throw new Error(`Cocina ve pestañas que no debe: ${ktabs}`);
+  log('cocina entra a Cocina (tema oscuro) y no ve Inventario ni Caja');
   const tabs = await waiter.$$eval('nav.tabs a', (as) => as.map((a) => a.textContent));
   if (tabs.some((t) => /Caja|Menú|Inventario|Ajustes/.test(t))) throw new Error(`El mesonero ve pestañas que no debe: ${tabs}`);
   log('el mesonero no ve Caja, Menú, Inventario ni Ajustes');
@@ -139,6 +147,44 @@ try {
   await cashier.waitForTimeout(500);
   await shot(cashier, '11-cajero-verificado');
   log('caja verificó: la mesa se cerró sola y el cliente ve "¡Cuenta pagada!"');
+
+  // ---------- Cobro en caja (pantalla portada de KiosPOS) ----------
+  await waiter.click('.mesa:has-text("Mesa 2")');
+  await waiter.click('button:has-text("+ Tomar pedido")');
+  await waiter.click('.sheet button.card:has-text("Perro Especial")');
+  await waiter.click('.sheet button:has-text("Agregar al pedido")');
+  await waiter.click('button:has-text("Revisar (1)")');
+  await waiter.click('button:has-text("Enviar a la cocina")');
+  await waiter.waitForSelector('text=enviado a cocina');
+  await cashier.waitForSelector('button:has-text("Mesa 2 ·")');
+  await cashier.click('button:has-text("Mesa 2 ·")');
+  await cashier.waitForSelector('text=Total a cobrar');
+  await cashier.click('.cb3-card:has-text("Efectivo en dólares") button:has-text("+$5")');
+  await cashier.waitForSelector('text=¿Cómo lo das?');
+  await shot(cashier, '18-cobro-kiospos');
+  log('pantalla de cobro: todas las formas de pago, billetes rápidos, IGTF y vuelto en $ y Bs');
+  await cashier.click('button:has-text("Cobrar y listo")');
+  await cashier.waitForSelector('text=Mesa 2 cobrada');
+  log('cobro registrado: la mesa se cierra sola');
+
+  // ---------- Movimiento de caja y cierre por arqueo ----------
+  await cashier.click('button:has-text("Gasto, retiro o ingreso")');
+  await cashier.fill('.sheet input[inputmode="decimal"]', '2');
+  await cashier.fill('.sheet input[placeholder^="Hielo"]', 'Hielo');
+  await cashier.click('.sheet button:has-text("Registrar")');
+  await cashier.waitForSelector('text=Movimiento registrado');
+  await shot(cashier, '19-caja-turno-abierto');
+  await cashier.click('button:has-text("Cerrar turno")');
+  await cashier.waitForSelector('text=Contaste');
+  const esperado = await cashier.$$eval('.arq-row', (rows) => rows.map((r) => r.textContent));
+  await cashier.fill('input[aria-label="Contado en Efectivo en dólares"]', '23');
+  await shot(cashier, '20-arqueo');
+  await cashier.click('.sheet-foot button:has-text("Cerrar turno")');
+  await cashier.click('.sheet-foot button:has-text("Cerrar igual")');
+  await cashier.waitForSelector('text=Turno cerrado');
+  await shot(cashier, '21-turno-cerrado');
+  log('cierre por arqueo forma por forma y resultado del turno');
+  void esperado;
 
   // ---------- Inventario descontado ----------
   await owner.click('nav.tabs a:has-text("Inventario")');

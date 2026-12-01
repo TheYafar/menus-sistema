@@ -303,10 +303,10 @@ model Payment {
   verifiedAt      DateTime?
   /// Turno de caja en el que entró el dinero (al verificar o cobrar)
   shiftId         String?
-  shift           CashShift?        @relation(fields: [shiftId], references: [id])
+  shift           CashShift?        @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   /// Cobro en caja del que forma parte (varias formas de pago a la vez)
   cobroId         String?
-  cobro           Cobro?            @relation(fields: [cobroId], references: [id])
+  cobro           Cobro?            @relation(fields: [cobroId], references: [id], onDelete: SetNull)
   createdAt       DateTime          @default(now())
 
   @@index([shiftId])
@@ -349,7 +349,7 @@ model Cobro {
   sessionId      String
   tableId        String
   shiftId        String
-  shift          CashShift @relation(fields: [shiftId], references: [id])
+  shift          CashShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   /// Lo cobrado de la cuenta (sin IGTF) y el IGTF, en centavos USD
   cuentaUsdCents Int
   igtfUsdCents   Int
@@ -375,7 +375,7 @@ model CashMovement {
   id          String           @id @default(cuid())
   tenantId    String
   shiftId     String
-  shift       CashShift        @relation(fields: [shiftId], references: [id])
+  shift       CashShift        @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   type        CashMovementType
   currency    Currency
   amountCents Int

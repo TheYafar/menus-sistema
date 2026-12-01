@@ -44,7 +44,7 @@ export function Inventario() {
           {cats.map((c) => <a key={c} className={cat === c ? 'active' : ''} onClick={() => setCat(c)} style={{ cursor: 'pointer' }}>{c}</a>)}
         </nav>
         <div className="spacer" />
-        <button className="btn" onClick={() => setMoving({ kind: 'WASTE' })}>Registrar merma</button>
+        {isAdmin && <button className="btn" onClick={() => setMoving({ kind: 'WASTE' })}>Registrar merma</button>}
         {isAdmin && <button className="btn" onClick={() => setMoving({ kind: 'ADJUST' })}>Conteo físico</button>}
         {isAdmin && <button className="btn" onClick={() => setMoving({ kind: 'PURCHASE' })}>+ Compra</button>}
         {isAdmin && <button className="btn primary" onClick={() => setEditing('new')}>+ Nuevo insumo</button>}

@@ -63,3 +63,77 @@ table.t td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align
   .noprint { display: none !important; }
   body { background: #fff; }
 }
+
+/* ===== Cobro (diseño portado de KiosPOS: cb3) ===== */
+.cobro-screen { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow: auto; display: flex; flex-direction: column; animation: fade .15s; }
+.co-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: color-mix(in srgb, var(--bg2) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, currentColor 14%, transparent); margin-left: 6px; }
+.cb3-body { display: grid; grid-template-columns: 1fr 360px; gap: 16px; padding: 16px 18px 24px; max-width: 1500px; width: 100%; margin: 0 auto; align-items: start; }
+@media (max-width: 1000px) { .cb3-body { grid-template-columns: 1fr; padding-bottom: 170px; } .cb3-act { position: fixed; left: 0; right: 0; bottom: 0; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(60, 20, 0, .15); } }
+.cb3-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cb3-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; padding: 12px; box-shadow: var(--shadow); }
+@media (max-width: 700px) { .cb3-sum { grid-template-columns: 1fr 1fr; } }
+.cb3-cell { border-radius: 13px; padding: 10px 12px; background: var(--s2); display: flex; flex-direction: column; gap: 1px; }
+.cb3-cell .k { font-size: 11px; font-weight: 700; color: var(--tx2); text-transform: uppercase; letter-spacing: .05em; }
+.cb3-cell b { font-size: 22px; font-weight: 900; letter-spacing: -.02em; }
+.cb3-cell .s { font-size: 12px; color: var(--tx3); }
+.cb3-cell.tot { background: var(--tx); color: var(--bg); } .cb3-cell.tot .k, .cb3-cell.tot .s { color: color-mix(in srgb, var(--bg) 75%, transparent); }
+.cb3-cell.ok { background: var(--teal-bg); } .cb3-cell.ok b { color: var(--teal); }
+.cb3-cell.warn { background: var(--red-bg); } .cb3-cell.warn b { color: var(--red); }
+.cb3-cell.info { background: var(--violet-bg); } .cb3-cell.info b { color: var(--violet); }
+.cb3-bar { grid-column: 1 / -1; height: 10px; border-radius: 6px; background: var(--s3); overflow: hidden; display: flex; }
+.cb3-bar i { display: block; height: 100%; transition: width .2s; }
+.cb3-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.cb3-card { background: var(--bg2); border: 1.5px solid var(--line); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+.cb3-card.on { border-color: var(--mc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc) 18%, transparent); }
+.cb3-ch { display: flex; align-items: center; gap: 10px; }
+.cb3-nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cb3-nm b { font-size: 14px; } .cb3-nm span { font-size: 11px; color: var(--tx3); }
+.cb3-rest { font-size: 11px; font-weight: 800; padding: 6px 8px; border-radius: 9px; background: color-mix(in srgb, var(--mc) 12%, transparent); color: color-mix(in srgb, var(--mc) 70%, var(--tx)); white-space: nowrap; }
+.cb3-rest.ok { background: var(--teal-bg); color: var(--teal); }
+.cb3-in { position: relative; display: flex; align-items: center; }
+.cb3-in i { position: absolute; left: 12px; font-style: normal; font-weight: 800; color: var(--tx3); font-size: 15px; }
+.cb3-in input { width: 100%; font-size: 24px; font-weight: 800; padding: 10px 40px 10px 42px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--s1); outline: none; }
+.cb3-in input:focus { border-color: var(--mc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc) 18%, transparent); }
+.cb3-clr { position: absolute; right: 8px; width: 26px; height: 26px; border-radius: 8px; background: var(--s3); font-size: 12px; }
+.cb3-eq { font-size: 12px; color: var(--tx2); font-weight: 600; }
+.cb3-ref { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tx2); }
+.cb3-ref input { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 8px; border: 1.5px solid var(--line2); background: var(--s1); font-weight: 700; letter-spacing: .08em; }
+.cb3-bills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb3-bills button { padding: 6px 10px; border-radius: 9px; font-weight: 800; font-size: 13px; background: var(--s2); border: 1px solid var(--line); }
+.cb3-bills button:active { transform: scale(.95); background: color-mix(in srgb, var(--mc) 18%, var(--s2)); }
+.cb3-tip { display: flex; gap: 10px; font-size: 12.5px; color: var(--tx2); background: var(--sun-bg); border-radius: 14px; padding: 12px 14px; }
+.cb3-act { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); }
+.cb3-go { padding: 16px; font-size: 16px; }
+.vz { background: var(--violet-bg); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.vz-h { display: flex; align-items: baseline; gap: 8px; } .vz-h span { font-weight: 800; flex: 1; } .vz-h b { font-size: 22px; font-weight: 900; color: var(--violet); } .vz-h small { color: var(--tx2); }
+.vz-q { font-size: 12px; font-weight: 700; color: var(--tx2); }
+.vz-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--s1); border-radius: 11px; padding: 3px; }
+.vz-seg button { padding: 8px 4px; border-radius: 8px; font-weight: 700; font-size: 12px; }
+.vz-seg button.on { background: var(--violet); color: #fff; }
+.vz-seg button:disabled { opacity: .4; }
+.vz-mix { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--tx2); }
+.vz-step { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.vz-step button { width: 32px; height: 32px; border-radius: 9px; background: var(--s1); font-weight: 900; font-size: 16px; }
+.vz-ent { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed color-mix(in srgb, var(--violet) 40%, transparent); padding-top: 8px; }
+.vz-ent b { font-size: 17px; }
+
+/* ===== Turno de caja (portado de KiosPOS: Cuadre) ===== */
+.cz-open { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .cz-open { grid-template-columns: 1fr; } }
+.cz-hero { display: flex; align-items: center; gap: 14px; }
+.cz-hero .ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; background: var(--accent-bg); }
+.cz-steps { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.cz-steps li { display: flex; gap: 10px; }
+.cz-steps li > b { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; font-size: 13px; }
+.cz-steps li strong { display: block; font-size: 13.5px; } .cz-steps li span { font-size: 12px; color: var(--tx2); }
+.arq-row { display: grid; grid-template-columns: 1.3fr 1.4fr 1.3fr 130px; gap: 12px; align-items: center; padding: 11px 6px; border-bottom: 1px solid var(--line); }
+.arq-row.arq-th { font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--tx3); padding-top: 4px; }
+.arq-row.arq-foot { border-bottom: 0; font-weight: 800; }
+@media (max-width: 800px) { .arq-row { grid-template-columns: 1fr 1fr; } .arq-row.arq-th { display: none; } }
+.arq-row.arq-falta { background: color-mix(in srgb, var(--red) 6%, transparent); }
+.arq-row.arq-sobra { background: color-mix(in srgb, var(--violet) 6%, transparent); }
+.arq-row.arq-cuadra { background: color-mix(in srgb, var(--teal) 6%, transparent); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 99px; background: var(--s3); color: var(--tx2); white-space: nowrap; }
+.pill.ok { background: var(--teal-bg); color: var(--teal); } .pill.late { background: var(--red-bg); color: var(--red); }
+.pill.info { background: var(--violet-bg); color: var(--violet); } .pill.soon { background: var(--sun-bg); color: #9a6400; }

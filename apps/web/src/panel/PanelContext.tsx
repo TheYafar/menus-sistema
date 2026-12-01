@@ -37,7 +37,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const { token, signOut, user } = useAuth();
   const can = (...roles: Role[]) => !!user && roles.includes(user.role);
   const isCash = can('OWNER', 'MANAGER', 'CASHIER');
-  const isInv = can('OWNER', 'MANAGER', 'KITCHEN');
+  const isInv = can('OWNER', 'MANAGER');
   const orders = useData(() => api<OrderDTO[]>('/orders?scope=active'), []);
   const calls = useData(() => api<ServiceCallDTO[]>('/calls'), []);
   const tables = useData(() => api<TableDTO[]>('/tables'), []);

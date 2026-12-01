@@ -1,21 +1,32 @@
 import { useEffect, useState } from 'react';
 import {
-  PAYMENT_KINDS, PAYMENT_METHODS, PAYMENT_STATUS_LABEL, fmtBs, fmtUsd, formatCents, igtfOf, parseAmountToCents, usdToBsCents,
-  type BillDTO, type PaymentDTO, type PaymentMethodKind,
+  PAYMENT_METHODS, PAYMENT_STATUS_LABEL, fmtBs, fmtUsd, formatCents, parseAmountToCents, usdToBsCents,
+  type Currency, type PaymentDTO, type PaymentMethodKind,
 } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { Sheet } from '../components/ui';
 import { usePanel } from './PanelContext';
+import { CobroScreen } from './Cobro';
+import { useAuth } from '../auth/AuthContext';
 
-interface CashSummary {
-  shift: { id: string; openedAt: string; openingUsdCents: number; openingBsCents: number } | null;
-  since: string; pending: number; count: number; totalUsdCents: number; igtfUsdCents: number;
-  cashUsdCents: number; cashBsCents: number; expectedUsdCents: number; expectedBsCents: number;
-  byKind: { kind: PaymentMethodKind; count: number; amountCents: number; igtfCents: number; appliedUsdCents: number }[];
+/**
+ * Caja y turno — flujo portado de KiosPOS Web (screens/Cuadre.tsx + MovimientosCaja.tsx):
+ *  1. Caja cerrada: se abre con el fondo en $ y Bs (con calculadora de billetes).
+ *  2. Turno abierto: verificar pagos de las mesas, cobrar mesas, gastos/retiros/ingresos.
+ *  3. Cierre por arqueo: se cuenta cada forma de pago y la app dice si cuadra, falta o sobra.
+ */
+
+interface Row { kind: PaymentMethodKind; currency: Currency; digital: boolean; expectedCents: number; receivedCents: number; count: number }
+interface Shift { id: string; openedAt: string; openingUsdCents: number; openingBsCents: number }
+interface Movement { id: string; type: 'GASTO' | 'RETIRO' | 'INGRESO'; currency: Currency; amountCents: number; concept: string; voided: boolean; createdAt: string }
+interface Current {
+  shift: Shift | null; pending: number; rows?: Row[]; totalUsdCents?: number; igtfUsdCents?: number; count?: number; cobros?: number;
+  vueltoUsdCents?: number; vueltoBsCents?: number; expectedUsdCents?: number; expectedBsCents?: number;
+  movements?: { type: string; currency: Currency; totalCents: number }[]; movementList?: Movement[];
 }
 
-export const fmtMoney = (cents: number, currency: 'USD' | 'VES') => (currency === 'USD' ? fmtUsd(cents) : fmtBs(cents));
+export const fmtMoney = (cents: number, currency: Currency) => (currency === 'USD' ? fmtUsd(cents) : fmtBs(cents));
 
 export function MethodBadge({ kind, size = 34 }: { kind: PaymentMethodKind; size?: number }) {
   const m = PAYMENT_METHODS[kind];
@@ -27,59 +38,142 @@ export function MethodBadge({ kind, size = 34 }: { kind: PaymentMethodKind; size
 }
 
 export function Caja() {
-  const { payments, tables, fresh, show, reloadPayments } = usePanel();
-  const summary = useData(() => api<CashSummary>('/cash/current'), []);
-  const history = useData(() => api<PaymentDTO[]>('/payments?status=today'), []);
-  const [charging, setCharging] = useState<string | null>(null);
-  const [closing, setClosing] = useState(false);
-  const [verifyCash, setVerifyCash] = useState<PaymentDTO | null>(null);
+  const { payments, show } = usePanel();
+  const cur = useData(() => api<Current>('/cash/current'), []);
+  useEffect(() => { cur.reload(); }, [payments]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [result, setResult] = useState<CloseResult | null>(null);
 
-  // recargar resumen e historial cuando cambian los pagos
-  useEffect(() => { summary.reload(); history.reload(); }, [payments]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (result) return <ShiftResult r={result} onDone={() => { setResult(null); cur.reload(); }} />;
+  if (cur.loading && !cur.data) return <div className="empty" style={{ border: 0 }}>Cargando caja…</div>;
+  if (!cur.data?.shift) return <OpenShift pending={cur.data?.pending ?? 0} onOpened={() => { cur.reload(); show('Caja abierta. ¡Buen turno!', 'ok'); }} />;
+  return <OpenView data={cur.data as Required<Current> & { shift: Shift }} reload={cur.reload} onClosed={setResult} />;
+}
+
+// ---------------------------------------------------------------- Caja cerrada
+const DENOM: Record<Currency, number[]> = { USD: [100, 50, 20, 10, 5, 2, 1], VES: [500, 200, 100, 50, 20, 10, 5] };
+
+function CalcBilletes({ currency, onClose, onUse }: { currency: Currency; onClose: () => void; onUse: (cents: number) => void }) {
+  const [n, setN] = useState<Record<number, string>>({});
+  const total = DENOM[currency].reduce((s, d) => s + d * 100 * (parseInt(n[d] || '0', 10) || 0), 0);
+  return (
+    <Sheet title={`Contar billetes en ${currency === 'USD' ? 'dólares' : 'bolívares'}`} onClose={onClose} center
+      footer={<button className="btn primary lg block" onClick={() => onUse(total)}>Usar {fmtMoney(total, currency)}</button>}>
+      <div className="stack" style={{ gap: 6 }}>
+        {DENOM[currency].map((d) => (
+          <div key={d} className="row" style={{ gap: 10 }}>
+            <b className="num" style={{ width: 80 }}>{currency === 'USD' ? `$${d}` : `Bs ${d}`}</b>
+            <span className="dim">×</span>
+            <input className="input num" style={{ width: 90 }} inputMode="numeric" value={n[d] ?? ''} placeholder="0" onChange={(e) => setN({ ...n, [d]: e.target.value.replace(/\D/g, '') })} />
+            <span className="num muted" style={{ marginLeft: 'auto' }}>{fmtMoney(d * 100 * (parseInt(n[d] || '0', 10) || 0), currency)}</span>
+          </div>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+function OpenShift({ pending, onOpened }: { pending: number; onOpened: () => void }) {
+  const [usd, setUsd] = useState('');
+  const [bs, setBs] = useState('');
+  const [calc, setCalc] = useState<Currency | null>(null);
+  const [err, setErr] = useState('');
+  async function abrir() {
+    const u = parseAmountToCents(usd || '0');
+    const b = parseAmountToCents(bs || '0');
+    if (u == null || b == null) return setErr('Revisa los montos (ej: 20 o 1.500,00)');
+    try { await api('/cash/open', { body: { openingUsdCents: u, openingBsCents: b } }); onOpened(); }
+    catch (e) { setErr((e as Error).message); }
+  }
+  return (
+    <div className="cz-open">
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="panelbox cz-hero"><span className="ic">🔒</span><div><b style={{ fontSize: 17 }}>La caja está cerrada</b><div className="sm muted">Cuenta el fondo de la gaveta y ábrela para empezar a cobrar.{pending > 0 && <b style={{ color: 'var(--violet)' }}> Hay {pending} pago{pending > 1 ? 's' : ''} de mesas esperando.</b>}</div></div></div>
+        <div className="panelbox">
+          <b style={{ fontSize: 16 }}>¿Con cuánto abres la gaveta?</b>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginTop: 10 }}>
+            {([['USD', usd, setUsd], ['VES', bs, setBs]] as const).map(([c, v, setV]) => (
+              <div key={c}>
+                <label className="label" style={{ marginTop: 0 }}>Fondo en {c === 'USD' ? 'dólares' : 'bolívares'}</label>
+                <div className="row" style={{ gap: 8 }}>
+                  <input className="input num" style={{ fontSize: 20, fontWeight: 800 }} inputMode="decimal" placeholder="0,00" value={v} onChange={(e) => setV(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (c === 'VES') abrir(); } }} aria-label={`Fondo en ${c === 'USD' ? 'dólares' : 'bolívares'}`} />
+                  <button className="btn" onClick={() => setCalc(c)}>💵 Contar billetes</button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="xs dim" style={{ marginTop: 8 }}>El fondo es el sencillo para dar vuelto. Se suma una sola vez al cuadre.</p>
+          {err && <div className="error" style={{ marginTop: 10 }}>{err}</div>}
+          <button className="btn primary lg block" style={{ marginTop: 14 }} onClick={abrir}>✓ Abrir caja</button>
+        </div>
+      </div>
+      <aside className="panelbox">
+        <b style={{ fontSize: 16 }}>Así funciona el turno</b>
+        <ol className="cz-steps">
+          <li><b>1</b><div><strong>Abre con el fondo</strong><span>Cuenta el sencillo que dejas en la gaveta para dar vuelto.</span></div></li>
+          <li><b>2</b><div><strong>Cobra y verifica</strong><span>Las mesas pagan desde el teléfono o en caja. Todo se suma solo al turno.</span></div></li>
+          <li><b>3</b><div><strong>Cuenta cada forma de pago y cierra</strong><span>La app te dice en cuál cuadra, en cuál falta y en cuál sobra.</span></div></li>
+        </ol>
+      </aside>
+      {calc && <CalcBilletes currency={calc} onClose={() => setCalc(null)} onUse={(t) => { (calc === 'USD' ? setUsd : setBs)(formatCents(t)); setCalc(null); }} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Turno abierto
+function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shift: Shift }; reload: () => void; onClosed: (r: CloseResult) => void }) {
+  const { payments, tables, fresh, show, reloadPayments, reloadTables } = usePanel();
+  const rate = useAuth().tenant?.rateBsCents || 1;
+  const history = useData(() => api<PaymentDTO[]>('/payments?status=today'), []);
+  const [cobrando, setCobrando] = useState<{ id: string; name: string } | null>(null);
+  const [mov, setMov] = useState(false);
+  const [arqueo, setArqueo] = useState(false);
+  const [verifyCash, setVerifyCash] = useState<PaymentDTO | null>(null);
+  useEffect(() => { history.reload(); }, [payments]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const s = data;
+  const opened = new Date(s.shift.openedAt);
+  const fromOtherDay = opened.toDateString() !== new Date().toDateString();
+  const digitalUsd = s.rows.filter((r) => r.digital).reduce((t, r) => t + (r.currency === 'USD' ? r.receivedCents : Math.round((r.receivedCents * 100) / rate)), 0);
+  const open = tables.filter((t) => t.session);
 
   async function act(p: PaymentDTO, status: 'verify' | 'reject', body: Record<string, unknown> = {}) {
     try {
       await api(`/payments/${p.id}/${status}`, { method: 'PATCH', body });
       show(status === 'verify' ? `Pago de ${p.tableName} verificado` : `Pago de ${p.tableName} rechazado`, status === 'verify' ? 'ok' : 'err');
-      reloadPayments(); summary.reload(); history.reload();
+      reloadPayments(); reload(); history.reload();
     } catch (e) { show((e as Error).message, 'err'); }
   }
 
-  async function openShift() {
-    const usd = parseAmountToCents(prompt('Fondo inicial en dólares (efectivo)', '0') ?? '') ?? 0;
-    const bs = parseAmountToCents(prompt('Fondo inicial en bolívares (efectivo)', '0') ?? '') ?? 0;
-    try { await api('/cash/open', { body: { openingUsdCents: usd, openingBsCents: bs } }); summary.reload(); show('Caja abierta', 'ok'); }
-    catch (e) { show((e as Error).message, 'err'); }
+  if (cobrando) {
+    return <CobroScreen tableId={cobrando.id} tableName={cobrando.name} onBack={() => setCobrando(null)}
+      onDone={(msg) => { setCobrando(null); show(msg, 'ok'); reload(); reloadTables(); history.reload(); }} />;
   }
-
-  const s = summary.data;
-  const open = tables.filter((t) => t.session);
-  const maxKind = Math.max(1, ...(s?.byKind.map((k) => k.appliedUsdCents) ?? [1]));
 
   return (
     <>
-      <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-        {s?.shift ? (
-          <span className="tag t-teal" style={{ fontSize: 12, padding: '6px 10px' }}>● Caja abierta desde {new Date(s.shift.openedAt).toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' })}</span>
-        ) : (
-          <span className="tag t-gray" style={{ fontSize: 12, padding: '6px 10px' }}>Caja sin abrir · mostrando lo de hoy</span>
-        )}
+      <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+        <span className="pill ok" style={{ fontSize: 12 }}>● Turno abierto · desde {opened.toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' })}</span>
         <div className="spacer" />
-        {s?.shift ? <button className="btn" onClick={() => setClosing(true)}>Cerrar caja</button> : <button className="btn primary" onClick={openShift}>Abrir caja</button>}
+        <button className="btn" onClick={() => setMov(true)}>± Gasto, retiro o ingreso</button>
+        <button className="btn primary" onClick={() => setArqueo(true)}>Cerrar turno</button>
       </div>
+      {fromOtherDay && (
+        <div className="error" style={{ marginBottom: 12 }}>Este turno está abierto desde el {opened.toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' })}. Cuenta la gaveta y ciérralo, y abre uno nuevo para hoy: así cada día cuadra por separado.</div>
+      )}
 
       <div className="kpis">
-        <div className="kpi" style={{ ['--kc' as string]: 'var(--teal)' }}><div className="l">Cobrado</div><div className="v num">{fmtUsd(s?.totalUsdCents ?? 0)}</div><div className="s">{s?.count ?? 0} pagos verificados</div></div>
-        <div className="kpi" style={{ ['--kc' as string]: 'var(--violet)' }}><div className="l">Por verificar</div><div className="v num" style={{ color: payments.length ? 'var(--violet)' : undefined }}>{payments.length}</div><div className="s">Reportados por las mesas</div></div>
-        <div className="kpi" style={{ ['--kc' as string]: '#12B886' }}><div className="l">Efectivo esperado</div><div className="v num">{fmtUsd(s?.expectedUsdCents ?? 0)}</div><div className="s num">{fmtBs(s?.expectedBsCents ?? 0)}</div></div>
-        <div className="kpi" style={{ ['--kc' as string]: 'var(--sun)' }}><div className="l">IGTF cobrado (3%)</div><div className="v num">{fmtUsd(s?.igtfUsdCents ?? 0)}</div><div className="s">En pagos en divisas</div></div>
+        <div className="kpi" style={{ ['--kc' as string]: 'var(--tx3)' }}><div className="l">Fondo inicial</div><div className="v num">{fmtUsd(s.shift.openingUsdCents)}</div><div className="s num">{fmtBs(s.shift.openingBsCents)}</div></div>
+        <div className="kpi" style={{ ['--kc' as string]: 'var(--teal)' }}><div className="l">Cobrado en el turno</div><div className="v num">{fmtUsd(s.totalUsdCents)}</div><div className="s">{s.count} pagos · IGTF {fmtUsd(s.igtfUsdCents)}</div></div>
+        <div className="kpi" style={{ ['--kc' as string]: 'var(--blue)' }}><div className="l">Pagos digitales</div><div className="v num">≈ {fmtUsd(digitalUsd)}</div><div className="s">Pago móvil, punto, transferencia, Zelle, Binance</div></div>
+        <div className="kpi" style={{ ['--kc' as string]: 'var(--accent)' }}><div className="l">Esperado en gaveta</div><div className="v num">{fmtUsd(s.expectedUsdCents)}</div><div className="s num">{fmtBs(s.expectedBsCents)}</div></div>
       </div>
 
       <div className="split" style={{ gridTemplateColumns: '1fr 420px' }}>
         <div className="stack">
           <div className="panelbox">
             <div className="row" style={{ marginBottom: 10 }}><b style={{ fontSize: 16 }}>Pagos por verificar</b><span className="tag t-violet">{payments.length}</span></div>
-            {!payments.length && <div className="empty">No hay pagos pendientes. Cuando una mesa pague, aparece aquí con sonido.</div>}
+            {!payments.length && <div className="empty">No hay pagos pendientes. Cuando una mesa pague desde su teléfono, aparece aquí con sonido.</div>}
             <div className="stack">
               {payments.map((p) => {
                 const m = PAYMENT_METHODS[p.kind];
@@ -108,11 +202,9 @@ export function Caja() {
                       <div className="sm muted" style={{ margin: '10px 0' }}>El cliente pagará con <b>{m.label.toLowerCase()}</b>. Llévale {p.kind === 'PUNTO' ? 'el punto' : 'la cuenta'} a la mesa.</div>
                     )}
                     <div className="row" style={{ gap: 8 }}>
-                      {p.kind === 'EFECTIVO_USD' || p.kind === 'EFECTIVO_BS' ? (
-                        <button className="btn ok" style={{ flex: 1 }} onClick={() => setVerifyCash(p)}>Cobrar efectivo</button>
-                      ) : (
-                        <button className="btn ok" style={{ flex: 1 }} onClick={() => act(p, 'verify')}>✓ {m.remote ? 'Llegó' : 'Cobrado'}</button>
-                      )}
+                      {p.kind === 'EFECTIVO_USD' || p.kind === 'EFECTIVO_BS'
+                        ? <button className="btn ok" style={{ flex: 1 }} onClick={() => setVerifyCash(p)}>Cobrar efectivo</button>
+                        : <button className="btn ok" style={{ flex: 1 }} onClick={() => act(p, 'verify')}>✓ {m.remote ? 'Llegó' : 'Cobrado'}</button>}
                       <button className="btn danger" onClick={() => { const r = prompt('¿Por qué se rechaza?', 'No llegó'); if (r !== null) act(p, 'reject', { reason: r }); }}>✕ No llegó</button>
                     </div>
                   </div>
@@ -122,7 +214,7 @@ export function Caja() {
           </div>
 
           <div className="panelbox">
-            <b style={{ fontSize: 16 }}>Movimientos de hoy</b>
+            <b style={{ fontSize: 16 }}>Pagos de hoy</b>
             <table className="t" style={{ marginTop: 8 }}>
               <thead><tr><th>Hora</th><th>Mesa</th><th>Método</th><th>Monto</th><th>Referencia</th><th>Estado</th></tr></thead>
               <tbody>
@@ -138,55 +230,104 @@ export function Caja() {
                 ))}
               </tbody>
             </table>
-            {!history.data?.length && <div className="empty" style={{ marginTop: 8 }}>Sin movimientos todavía</div>}
+            {!history.data?.length && <div className="empty" style={{ marginTop: 8 }}>Sin pagos todavía</div>}
           </div>
         </div>
 
         <div className="stack">
           <div className="panelbox">
             <b style={{ fontSize: 16 }}>Cobrar una mesa</b>
-            <p className="xs dim" style={{ marginTop: 2 }}>Para pagos que recibes tú en caja (efectivo, punto o cualquier otro).</p>
+            <p className="xs dim" style={{ marginTop: 2 }}>Efectivo, punto o varias formas de pago a la vez, con vuelto en $ o Bs.</p>
             <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
               {!open.length && <div className="empty" style={{ width: '100%' }}>No hay mesas con consumo</div>}
               {open.map((t) => (
-                <button key={t.id} className="btn" onClick={() => setCharging(t.id)} style={t.session?.status === 'BILL_REQUESTED' ? { borderColor: 'var(--violet)', color: 'var(--violet)' } : undefined}>
+                <button key={t.id} className="btn" onClick={() => setCobrando({ id: t.id, name: t.name })}
+                  style={t.session?.status === 'BILL_REQUESTED' ? { borderColor: 'var(--violet)', color: 'var(--violet)' } : undefined}>
                   {t.name} · <span className="num">{fmtUsd(t.session!.totalCents)}</span>
                 </button>
               ))}
             </div>
           </div>
+
           <div className="panelbox">
-            <b style={{ fontSize: 16 }}>Por método de pago</b>
-            <div className="stack" style={{ gap: 10, marginTop: 10 }}>
-              {s?.byKind.map((k) => {
-                const m = PAYMENT_METHODS[k.kind];
-                return (
-                  <div key={k.kind} className="row" style={{ gap: 10 }}>
-                    <MethodBadge kind={k.kind} size={30} />
-                    <div style={{ flex: 1 }}>
-                      <div className="row sm"><span className="sb" style={{ flex: 1 }}>{m.label}</span><span className="num b">{fmtMoney(k.amountCents + k.igtfCents, m.currency)}</span></div>
-                      <div style={{ height: 6, background: 'var(--s3)', borderRadius: 3, marginTop: 4, overflow: 'hidden' }}><div style={{ width: `${(k.appliedUsdCents / maxKind) * 100}%`, height: '100%', background: m.color, borderRadius: 3 }} /></div>
-                    </div>
-                  </div>
-                );
-              })}
+            <b style={{ fontSize: 16 }}>Debe haber por forma de pago</b>
+            <div style={{ marginTop: 8 }}>
+              {s.rows.filter((r) => r.expectedCents !== 0 || r.kind.startsWith('EFECTIVO')).map((r) => (
+                <div key={r.kind} className="ln" style={{ alignItems: 'center' }}>
+                  <span className="row" style={{ gap: 8 }}><MethodBadge kind={r.kind} size={26} />{PAYMENT_METHODS[r.kind].label}{r.count > 0 && <span className="dim xs">({r.count})</span>}</span>
+                  <b className="num">{fmtMoney(r.expectedCents, r.currency)}</b>
+                </div>
+              ))}
+            </div>
+            {(s.vueltoUsdCents > 0 || s.vueltoBsCents > 0) && <p className="xs dim" style={{ marginTop: 6 }}>Vuelto entregado: {fmtUsd(s.vueltoUsdCents)} + {fmtBs(s.vueltoBsCents)} (ya descontado).</p>}
+          </div>
+
+          <div className="panelbox">
+            <div className="row"><b style={{ fontSize: 16 }}>Movimientos de caja</b><div className="spacer" /><button className="btn sm" onClick={() => setMov(true)}>+ Agregar</button></div>
+            <div style={{ marginTop: 6 }}>
+              {!s.movementList.length && <div className="empty">Sin gastos, retiros ni ingresos</div>}
+              {s.movementList.map((m) => (
+                <div key={m.id} className="ln" style={{ alignItems: 'center', opacity: m.voided ? .45 : 1, textDecoration: m.voided ? 'line-through' : undefined }}>
+                  <span className="row" style={{ gap: 6, minWidth: 0 }}>
+                    <span className={`tag ${m.type === 'INGRESO' ? 't-teal' : m.type === 'GASTO' ? 't-sun' : 't-red'}`}>{MOV_LABEL[m.type]}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.concept}</span>
+                  </span>
+                  <span className="row" style={{ gap: 6 }}>
+                    <b className="num" style={{ color: m.type === 'INGRESO' ? 'var(--teal)' : 'var(--red)' }}>{m.type === 'INGRESO' ? '+' : '−'}{fmtMoney(m.amountCents, m.currency)}</b>
+                    {!m.voided && <button className="btn ghost sm" title="Anular" onClick={async () => { if (!confirm('¿Anular este movimiento?')) return; try { await api(`/cash/movements/${m.id}`, { method: 'DELETE' }); reload(); } catch (e) { show((e as Error).message, 'err'); } }}>✕</button>}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </div>
 
-      {charging && <ChargeSheet tableId={charging} onClose={() => setCharging(null)} onDone={() => { setCharging(null); summary.reload(); history.reload(); }} />}
+      {mov && <MovementSheet onClose={() => setMov(false)} onSaved={() => { setMov(false); reload(); show('Movimiento registrado', 'ok'); }} />}
       {verifyCash && (
         <CashVerifySheet payment={verifyCash} onClose={() => setVerifyCash(null)}
           onConfirm={(received) => { act(verifyCash, 'verify', received != null ? { receivedCents: received } : {}); setVerifyCash(null); }} />
       )}
-      {closing && s && <CloseShiftSheet summary={s} onClose={() => setClosing(false)} onDone={() => { setClosing(false); summary.reload(); }} />}
+      {arqueo && <ArqueoSheet data={s} onClose={() => setArqueo(false)} onClosed={(r) => { setArqueo(false); onClosed(r); }} />}
     </>
   );
 }
 
+const MOV_LABEL: Record<Movement['type'], string> = { GASTO: 'Gasto', RETIRO: 'Retiro', INGRESO: 'Ingreso' };
+
 function Field({ k, v, big }: { k: string; v: string | null; big?: boolean }) {
   return <div><div className="xs dim">{k}</div><div className="num b" style={{ fontSize: big ? 17 : 13, letterSpacing: big ? '.06em' : undefined }}>{v ?? '—'}</div></div>;
+}
+
+function MovementSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [type, setType] = useState<Movement['type']>('GASTO');
+  const [currency, setCurrency] = useState<Currency>('USD');
+  const [amount, setAmount] = useState('');
+  const [concept, setConcept] = useState('');
+  const [err, setErr] = useState('');
+  async function save() {
+    const c = parseAmountToCents(amount);
+    if (!c) return setErr('Escribe el monto');
+    if (concept.trim().length < 2) return setErr(type === 'INGRESO' ? 'Escribe de dónde viene el dinero' : 'Escribe en qué se usó el dinero');
+    try { await api('/cash/movements', { body: { type, currency, amountCents: c, concept: concept.trim() } }); onSaved(); }
+    catch (e) { setErr((e as Error).message); }
+  }
+  return (
+    <Sheet title="Movimiento de caja" onClose={onClose} center footer={<>{err && <div className="error" style={{ marginBottom: 10 }}>{err}</div>}<button className="btn primary lg block" onClick={save}>Registrar</button></>}>
+      <div className="row" style={{ gap: 8 }}>
+        {(['GASTO', 'RETIRO', 'INGRESO'] as const).map((t) => (
+          <button key={t} className={`check ${type === t ? 'on' : ''}`} style={{ flex: 1 }} onClick={() => setType(t)}><span className="box">{type === t ? '✓' : ''}</span>{MOV_LABEL[t]}</button>
+        ))}
+      </div>
+      <p className="xs dim" style={{ marginTop: 6 }}>{type === 'GASTO' ? 'Sale de la gaveta: hielo, gas, un pago menor…' : type === 'RETIRO' ? 'Sale de la gaveta: el dueño se lleva efectivo.' : 'Entra a la gaveta: más sencillo, un préstamo…'}</p>
+      <div className="row" style={{ gap: 8, marginTop: 6 }}>
+        <div style={{ width: 130 }}><label className="label">Moneda</label><select className="select" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}><option value="USD">Dólares</option><option value="VES">Bolívares</option></select></div>
+        <div style={{ flex: 1 }}><label className="label">Monto</label><input className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" autoFocus /></div>
+      </div>
+      <label className="label">{type === 'INGRESO' ? '¿De dónde viene?' : '¿En qué se usó?'}</label>
+      <input className="input" value={concept} onChange={(e) => setConcept(e.target.value)} placeholder={type === 'GASTO' ? 'Hielo, gas, bolsas…' : type === 'RETIRO' ? 'Retiro del dueño' : 'Sencillo para vuelto'} />
+    </Sheet>
+  );
 }
 
 function CashVerifySheet({ payment, onClose, onConfirm }: { payment: PaymentDTO; onClose: () => void; onConfirm: (received: number | null) => void }) {
@@ -212,103 +353,120 @@ function CashVerifySheet({ payment, onClose, onConfirm }: { payment: PaymentDTO;
   );
 }
 
-function ChargeSheet({ tableId, onClose, onDone }: { tableId: string; onClose: () => void; onDone: () => void }) {
-  const { show, tables } = usePanel();
-  const bill = useData(() => api<BillDTO>(`/tables/${tableId}/bill`), [tableId]);
-  const [kind, setKind] = useState<PaymentMethodKind>('EFECTIVO_USD');
-  const [amount, setAmount] = useState('');
-  const [rec, setRec] = useState('');
-  const [ref, setRef] = useState('');
-  const [busy, setBusy] = useState(false);
-  const table = tables.find((t) => t.id === tableId);
-  const b = bill.data;
-  const m = PAYMENT_METHODS[kind];
-  const due = b ? b.remainingCents : 0;
-  const defAmount = b ? (m.currency === 'USD' ? due : usdToBsCents(due, b.rateBsCents)) : 0;
-  const amt = amount.trim() ? parseAmountToCents(amount) : defAmount;
-  const igtf = amt != null && m.igtf && b ? igtfOf(amt, b.igtfBps) : 0;
-  const received = rec.trim() ? parseAmountToCents(rec) : null;
+// ---------------------------------------------------------------- Cierre por arqueo
+type Estado = 'sin-contar' | 'sin-movimiento' | 'cuadra' | 'falta' | 'sobra';
+interface CloseResult { arqueo: { kind: PaymentMethodKind; currency: Currency; expectedCents: number; countedCents: number | null; diffCents: number | null }[]; diffUsdCents: number; diffBsCents: number; shift: { note: string | null; openedAt: string; closedAt: string }; totalUsdCents: number }
 
-  async function charge() {
-    if (amt == null || amt <= 0) return show('Monto inválido', 'err');
-    setBusy(true);
+function estadoDe(expected: number, counted: number | null): Estado {
+  if (counted == null) return expected === 0 ? 'sin-movimiento' : 'sin-contar';
+  return counted === expected ? 'cuadra' : counted < expected ? 'falta' : 'sobra';
+}
+function EstadoPill({ e, diff, cur }: { e: Estado; diff: number; cur: Currency }) {
+  if (e === 'cuadra') return <span className="pill ok">✓ Cuadra</span>;
+  if (e === 'falta') return <span className="pill late">Falta {fmtMoney(-diff, cur)}</span>;
+  if (e === 'sobra') return <span className="pill info">Sobra {fmtMoney(diff, cur)}</span>;
+  if (e === 'sin-contar') return <span className="pill soon">Por contar</span>;
+  return <span className="pill">Sin movimiento</span>;
+}
+
+function ArqueoSheet({ data, onClose, onClosed }: { data: Required<Current> & { shift: Shift }; onClose: () => void; onClosed: (r: CloseResult) => void }) {
+  const rows = data.rows.filter((r) => r.expectedCents !== 0 || r.kind.startsWith('EFECTIVO'));
+  const [cont, setCont] = useState<Partial<Record<PaymentMethodKind, string>>>({});
+  const [obs, setObs] = useState('');
+  const [confirmar, setConfirmar] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [calc, setCalc] = useState<{ kind: PaymentMethodKind; currency: Currency } | null>(null);
+
+  const filas = rows.map((r) => {
+    const counted = cont[r.kind]?.trim() ? parseAmountToCents(cont[r.kind]!) : null;
+    const e = estadoDe(r.expectedCents, counted);
+    return { ...r, counted, estado: e, diff: counted == null ? 0 : counted - r.expectedCents };
+  });
+  const requeridas = filas.filter((f) => f.estado !== 'sin-movimiento' || f.counted != null).length;
+  const contadas = filas.filter((f) => f.counted != null).length;
+  const porContar = filas.filter((f) => f.estado === 'sin-contar');
+  const faltantes = filas.filter((f) => f.estado === 'falta');
+
+  const detalle = (k: PaymentMethodKind) => {
+    const movTxt = (cur: Currency) => data.movements.filter((m) => m.currency === cur && m.totalCents > 0)
+      .map((m) => ` ${m.type === 'INGRESO' ? '+' : '−'} ${MOV_LABEL[m.type as Movement['type']].toLowerCase()}s ${fmtMoney(m.totalCents, cur)}`).join('');
+    const rec = data.rows.find((r) => r.kind === k)?.receivedCents ?? 0;
+    if (k === 'EFECTIVO_USD') return `Fondo ${fmtUsd(data.shift.openingUsdCents)} + cobrado ${fmtUsd(rec)} − vuelto ${fmtUsd(data.vueltoUsdCents)}${movTxt('USD')}`;
+    if (k === 'EFECTIVO_BS') return `Fondo ${fmtBs(data.shift.openingBsCents)} + cobrado ${fmtBs(rec)} − vuelto ${fmtBs(data.vueltoBsCents)}${movTxt('VES')}`;
+    return 'Lo cobrado en el turno: compáralo con el banco o el punto';
+  };
+
+  async function cerrar() {
+    if (busy) return;
+    if (porContar.length && !confirmar) { setConfirmar(true); return; }
+    setBusy(true); setErr('');
     try {
-      await api('/payments', { body: { tableId, kind, amountCents: amt, reference: ref.trim() || undefined, receivedCents: received ?? undefined } });
-      show('Pago registrado', 'ok');
-      onDone();
-    } catch (e) { show((e as Error).message, 'err'); } finally { setBusy(false); }
+      const counted = Object.fromEntries(filas.map((f) => [f.kind, f.counted]));
+      onClosed(await api<CloseResult>('/cash/close', { body: { counted, note: obs.trim() || undefined } }));
+    } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
 
   return (
-    <Sheet title={`Cobrar ${table?.name ?? ''}`} onClose={onClose} center
-      footer={<button className="btn ok lg block" disabled={busy || !b || due <= 0} onClick={charge}>Registrar pago · {amt != null ? fmtMoney(amt + igtf, m.currency) : '—'}</button>}>
-      {b && (
-        <div className="row" style={{ background: 'var(--s2)', borderRadius: 14, padding: 12, marginBottom: 12 }}>
-          <div style={{ flex: 1 }}><div className="xs dim">Total</div><div className="num b">{fmtUsd(b.totalCents)}</div></div>
-          <div style={{ flex: 1 }}><div className="xs dim">Pagado</div><div className="num b" style={{ color: 'var(--teal)' }}>{fmtUsd(b.paidCents)}</div></div>
-          <div style={{ flex: 1 }}><div className="xs dim">Falta</div><div className="num b" style={{ fontSize: 20 }}>{fmtUsd(due)}</div><div className="xs dim num">{fmtBs(usdToBsCents(due, b.rateBsCents))}</div></div>
-        </div>
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
-        {PAYMENT_KINDS.map((k) => (
-          <button key={k} className={`check ${kind === k ? 'on' : ''}`} onClick={() => { setKind(k); setAmount(''); setRec(''); }}>
-            <MethodBadge kind={k} size={26} /><span className="sm">{PAYMENT_METHODS[k].label}</span>
-          </button>
-        ))}
+    <Sheet title="Cerrar turno · cuenta cada forma de pago" onClose={onClose} center
+      footer={<>
+        {confirmar && porContar.length > 0 && <div className="error" style={{ marginBottom: 10 }}>Te falta contar: {porContar.map((f) => PAYMENT_METHODS[f.kind].label).join(', ')}. Cuéntalas o pulsa “Cerrar igual”.</div>}
+        {err && <div className="error" style={{ marginBottom: 10 }}>{err}</div>}
+        <button className="btn primary lg block" disabled={busy} onClick={cerrar}>{busy ? 'Cerrando…' : confirmar && porContar.length ? 'Cerrar igual' : 'Cerrar turno'}</button>
+      </>}>
+      <div className="row" style={{ marginBottom: 8 }}>
+        <span className="sm muted" style={{ flex: 1 }}>Escribe lo que tienes en la mano. La app te dice si cuadra.</span>
+        <span className="xs b">{contadas} de {requeridas} contadas</span>
       </div>
-      <label className="label">Monto en {m.currency === 'USD' ? 'dólares' : 'bolívares'} (vacío = todo lo que falta)</label>
-      <input className="input num" inputMode="decimal" placeholder={formatCents(defAmount)} value={amount} onChange={(e) => setAmount(e.target.value)} />
-      {igtf > 0 && <div className="xs" style={{ marginTop: 6, color: 'var(--accent2)' }}>+ IGTF 3%: {fmtMoney(igtf, m.currency)}</div>}
-      {(kind === 'EFECTIVO_USD' || kind === 'EFECTIVO_BS') && (
-        <>
-          <label className="label">¿Cuánto te entregó? (para calcular el vuelto)</label>
-          <input className="input num" inputMode="decimal" value={rec} onChange={(e) => setRec(e.target.value)} />
-          {received != null && amt != null && <div className="sb" style={{ marginTop: 6, color: received - amt - igtf < 0 ? 'var(--red)' : 'var(--teal)' }}>Vuelto: {fmtMoney(received - amt - igtf, m.currency)}</div>}
-        </>
+      <div style={{ height: 6, background: 'var(--s3)', borderRadius: 3, overflow: 'hidden', marginBottom: 10 }}><div style={{ width: `${requeridas ? (contadas / requeridas) * 100 : 0}%`, height: '100%', background: 'var(--accent)' }} /></div>
+      <div className="arq-row arq-th"><span>Forma de pago</span><span>Debe haber</span><span>Contaste</span><span>Estado</span></div>
+      {filas.map((f) => (
+        <div key={f.kind} className={`arq-row arq-${f.estado}`}>
+          <span className="row" style={{ gap: 8 }}><MethodBadge kind={f.kind} size={28} /><b className="sm">{PAYMENT_METHODS[f.kind].label}</b></span>
+          <span><b className="num">{fmtMoney(f.expectedCents, f.currency)}</b><div className="xs dim">{detalle(f.kind)}</div></span>
+          <span className="row" style={{ gap: 6 }}>
+            <input className="input num" inputMode="decimal" placeholder="0,00" value={cont[f.kind] ?? ''} onChange={(e) => setCont({ ...cont, [f.kind]: e.target.value.replace(/[^\d.,]/g, '') })} aria-label={`Contado en ${PAYMENT_METHODS[f.kind].label}`} />
+            {!f.digital && <button className="btn sm" title="Contar billetes" onClick={() => setCalc({ kind: f.kind, currency: f.currency })}>💵</button>}
+          </span>
+          <span><EstadoPill e={f.estado} diff={f.diff} cur={f.currency} /></span>
+        </div>
+      ))}
+      {faltantes.length > 0 && (
+        <div className="error" style={{ marginTop: 10 }}>Revisa antes de cerrar: {faltantes.map((f) => `falta ${fmtMoney(-f.diff, f.currency)} en ${PAYMENT_METHODS[f.kind].label}`).join(' · ')}</div>
       )}
-      {m.remote && (<><label className="label">Referencia</label><input className="input num" value={ref} onChange={(e) => setRef(e.target.value)} /></>)}
+      <label className="label">Observaciones</label>
+      <textarea className="textarea" value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ej: se dio un vuelto de más, faltó un billete…" />
+      {calc && <CalcBilletes currency={calc.currency} onClose={() => setCalc(null)} onUse={(t) => { setCont({ ...cont, [calc.kind]: formatCents(t) }); setCalc(null); }} />}
     </Sheet>
   );
 }
 
-function CloseShiftSheet({ summary, onClose, onDone }: { summary: CashSummary; onClose: () => void; onDone: () => void }) {
-  const { show } = usePanel();
-  const [usd, setUsd] = useState('');
-  const [bs, setBs] = useState('');
-  const [result, setResult] = useState<{ diffUsdCents: number; diffBsCents: number } | null>(null);
-  async function close() {
-    const u = parseAmountToCents(usd || '0');
-    const b = parseAmountToCents(bs || '0');
-    if (u == null || b == null) return show('Montos inválidos', 'err');
-    try { setResult(await api('/cash/close', { body: { countedUsdCents: u, countedBsCents: b } })); show('Caja cerrada', 'ok'); }
-    catch (e) { show((e as Error).message, 'err'); }
-  }
+function ShiftResult({ r, onDone }: { r: CloseResult; onDone: () => void }) {
+  const ok = r.diffUsdCents === 0 && r.diffBsCents === 0;
   return (
-    <Sheet title="Cierre de caja" onClose={result ? onDone : onClose} center
-      footer={result ? <button className="btn primary lg block" onClick={onDone}>Listo</button> : <button className="btn primary lg block" onClick={close}>Cerrar caja</button>}>
-      <div className="row" style={{ gap: 10 }}>
-        <div className="card" style={{ flex: 1 }}><div className="xs dim">Efectivo $ esperado</div><div className="num b" style={{ fontSize: 20 }}>{fmtUsd(summary.expectedUsdCents)}</div></div>
-        <div className="card" style={{ flex: 1 }}><div className="xs dim">Efectivo Bs esperado</div><div className="num b" style={{ fontSize: 20 }}>{fmtBs(summary.expectedBsCents)}</div></div>
+    <div style={{ maxWidth: 760, margin: '0 auto' }} className="stack">
+      <div className="panelbox cz-hero" style={{ borderColor: ok ? 'var(--teal)' : 'var(--red)' }}>
+        <span className="ic" style={{ background: ok ? 'var(--teal-bg)' : 'var(--red-bg)' }}>{ok ? '✅' : '⚠️'}</span>
+        <div><b style={{ fontSize: 18 }}>Turno cerrado {ok ? '· todo cuadra' : '· con diferencias'}</b>
+          <div className="sm muted">{new Date(r.shift.openedAt).toLocaleString('es-VE')} → {new Date(r.shift.closedAt).toLocaleString('es-VE')} · cobrado {fmtUsd(r.totalUsdCents)}</div></div>
       </div>
-      {!result ? (
-        <>
-          <label className="label">Efectivo en dólares contado</label>
-          <input className="input num" inputMode="decimal" value={usd} onChange={(e) => setUsd(e.target.value)} />
-          <label className="label">Efectivo en bolívares contado</label>
-          <input className="input num" inputMode="decimal" value={bs} onChange={(e) => setBs(e.target.value)} />
-        </>
-      ) : (
-        <div className="stack" style={{ marginTop: 12 }}>
-          {[['Dólares', result.diffUsdCents, 'USD'], ['Bolívares', result.diffBsCents, 'VES']].map(([label, d, cur]) => (
-            <div key={label as string} className="card row" style={{ background: d === 0 ? 'var(--teal-bg)' : 'var(--red-bg)', border: 0 }}>
-              <b style={{ flex: 1 }}>{label}</b>
-              <span className="num b" style={{ color: d === 0 ? 'var(--teal)' : 'var(--red)' }}>
-                {d === 0 ? 'Cuadra ✓' : `${(d as number) > 0 ? 'Sobra' : 'Falta'} ${fmtMoney(Math.abs(d as number), cur as 'USD' | 'VES')}`}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </Sheet>
+      <div className="panelbox">
+        <b>Detalle del cierre</b>
+        <div className="arq-row arq-th" style={{ marginTop: 8 }}><span>Forma de pago</span><span>Debe haber</span><span>Contado</span><span>Estado</span></div>
+        {r.arqueo.map((a) => (
+          <div key={a.kind} className={`arq-row arq-${estadoDe(a.expectedCents, a.countedCents)}`}>
+            <span className="row" style={{ gap: 8 }}><MethodBadge kind={a.kind} size={26} /><b className="sm">{PAYMENT_METHODS[a.kind].label}</b></span>
+            <span className="num">{fmtMoney(a.expectedCents, a.currency)}</span>
+            <span className="num">{a.countedCents == null ? '—' : fmtMoney(a.countedCents, a.currency)}</span>
+            <span><EstadoPill e={estadoDe(a.expectedCents, a.countedCents)} diff={a.diffCents ?? 0} cur={a.currency} /></span>
+          </div>
+        ))}
+        {r.shift.note && <p className="sm muted" style={{ marginTop: 8 }}>Observaciones: {r.shift.note}</p>}
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn" style={{ flex: 1 }} onClick={() => window.print()}>🖨 Imprimir cierre</button>
+        <button className="btn primary" style={{ flex: 1 }} onClick={onDone}>Listo</button>
+      </div>
+    </div>
   );
 }
