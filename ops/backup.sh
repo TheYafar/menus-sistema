@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 DIR="${BACKUP_DIR:-./backups}"
 mkdir -p "$DIR"
 STAMP="$(date +%Y%m%d-%H%M)"
-COMPOSE="docker compose -f docker-compose.prod.yml"
+COMPOSE="docker compose -f ${COMPOSE_FILE:-docker-compose.prod.yml}"
 
 # 1) Base de datos
 DB="$DIR/mesaqr-db-$STAMP.sql.gz"

@@ -89,6 +89,65 @@ Las migraciones nuevas se aplican solas. La app se apaga de forma ordenada (term
 
 ---
 
+## VPS compartido (ej. Contabo con KiosPOS Web y otras apps)
+
+Si en el VPS ya corre KiosPOS (con su Caddy en los puertos 80/443), **no** uses
+`docker-compose.prod.yml`: levantaría un segundo Caddy y chocaría. Usa `docker-compose.vps.yml`:
+MesaQR se une a la red del Caddy que ya tienes y solo se le agrega un bloque con su dominio.
+
+**Memoria:** MesaQR usa ~250 MB (app + su base de datos), con topes de 768 MB y 512 MB para no
+quitarle recursos a las otras apps.
+
+### 1. Diagnóstico (solo lee, no cambia nada)
+```bash
+git clone https://github.com/TheYafar/menus-sistema && cd menus-sistema
+```
+```bash
+sh ops/diagnostico.sh
+```
+Te dice: memoria y disco libres, qué contenedores hay, **qué Caddy usa los puertos 80/443, su red
+y dónde está su Caddyfile**.
+
+### 2. Configurar
+```bash
+cp .env.production.example .env && nano .env
+```
+Completa `DOMAIN`, `POSTGRES_PASSWORD`, `JWT_SECRET` y **`CADDY_NETWORK`** (la red del Caddy que
+mostró el diagnóstico, por ejemplo `kiospos-web_default`). El DNS del dominio debe apuntar a la IP del VPS.
+
+### 3. Levantar MesaQR
+```bash
+docker compose -f docker-compose.vps.yml up -d --build
+```
+Prueba desde el mismo VPS (debe decir `{"ok":true,"db":true}`):
+```bash
+curl http://127.0.0.1:4100/health
+```
+
+### 4. Agregarle el dominio al Caddy existente
+Abre el Caddyfile que mostró el diagnóstico (el de KiosPOS) y agrega **al final** este bloque
+(cambia el dominio), sin tocar lo que ya está:
+```
+menu.tunegocio.com {
+	encode gzip zstd
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy mesaqr:4000
+}
+```
+Recarga Caddy sin cortar KiosPOS (cambia `NOMBRE-DEL-CADDY` por el del diagnóstico):
+```bash
+docker exec NOMBRE-DEL-CADDY caddy reload --config /etc/caddy/Caddyfile
+```
+Caddy saca solo el certificado HTTPS del dominio nuevo. KiosPOS y las demás apps siguen igual.
+
+### 5. Respaldos
+Igual que arriba, indicando el archivo:
+```bash
+COMPOSE_FILE=docker-compose.vps.yml sh ops/backup.sh
+```
+
+---
+
 ## Fotos en Cloudflare R2 (recomendado)
 
 Sin configurar nada, las fotos se guardan en el disco del servidor (volumen `uploads`, incluido en
