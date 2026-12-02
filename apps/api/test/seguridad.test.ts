@@ -73,3 +73,11 @@ describe('seguridad para producción', () => {
     expect(img.headers['cache-control']).toContain('immutable');
   });
 });
+
+describe('datos de la plataforma para la entrada', () => {
+  it('se leen sin sesión y solo dicen el WhatsApp de soporte', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/public/plataforma' });
+    expect(r.statusCode).toBe(200);
+    expect(Object.keys(r.json())).toEqual(['whatsapp']);
+  });
+});

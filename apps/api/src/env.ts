@@ -31,6 +31,8 @@ export const env = {
   webDist: existsSync(webDist) && process.env.SERVE_WEB !== '0' ? webDist : null,
   /** Detrás de Caddy/un balanceador: confiar en X-Forwarded-For para la IP real. */
   trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
+  /** WhatsApp de soporte de la plataforma (se muestra en la entrada). Solo dígitos, con código de país: 584121234567 */
+  soporteWhatsapp: (process.env.SUPPORT_WHATSAPP ?? '').replace(/\D/g, '') || null,
   /** Límites de intentos (se desactivan en las pruebas). */
   rateLimit: process.env.RATE_LIMIT !== '0',
   /** Almacenamiento de fotos S3 compatible (Cloudflare R2, AWS S3, MinIO). Si falta, se usa el disco. */

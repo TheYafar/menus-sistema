@@ -156,6 +156,21 @@ COMPOSE_FILE=docker-compose.vps.yml sh ops/backup.sh
 
 ---
 
+## WhatsApp de soporte en la pantalla de entrada
+
+Agrega tu número al `.env` (con código de país, sin `+` ni espacios) y reinicia la app:
+
+```
+SUPPORT_WHATSAPP=584121234567
+```
+
+```bash
+docker compose -f docker-compose.vps.yml up -d app
+```
+
+La entrada y el registro muestran un botón verde que abre WhatsApp con un mensaje ya escrito.
+Si se deja vacío, el botón no aparece.
+
 ## Fotos en Cloudflare R2 (recomendado)
 
 Sin configurar nada, las fotos se guardan en el disco del servidor (volumen `uploads`, incluido en

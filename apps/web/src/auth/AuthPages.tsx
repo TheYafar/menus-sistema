@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ApiError, authApi } from '../lib/api';
+import { ApiError, api, authApi } from '../lib/api';
+import { Arepa, Hamburguesa, Jugo, Papas, Pizza } from './Comidas';
 import { useAuth } from './AuthContext';
 
 /* ---------- íconos (trazo, sin librerías) ---------- */
@@ -17,6 +18,7 @@ const P = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   shield: 'M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  chat: 'M4 19.5l1.3-4A8 8 0 1 1 8.6 19zM9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-.9.8a4 4 0 0 1-2.2-2.2l.8-.9-1-2z',
 };
 function Ic({ d, size = 18 }: { d: keyof typeof P; size?: number }) {
   return (
@@ -31,6 +33,35 @@ const VENTAJAS: { icon: keyof typeof P; titulo: string; texto: string }[] = [
   { icon: 'flame', titulo: 'La cocina, al instante', texto: 'Cada pedido aparece en la pantalla de cocina con sus notas para el chef.' },
   { icon: 'wallet', titulo: 'Cobra en Bs y $', texto: 'Pago móvil, Zelle, Binance, punto o efectivo, con la tasa del BCV del día.' },
 ];
+
+/** WhatsApp de soporte de la plataforma (se configura en el servidor con SUPPORT_WHATSAPP). */
+function useWhatsapp() {
+  const [n, setN] = useState<string | null>(null);
+  useEffect(() => { api<{ whatsapp: string | null }>('/public/plataforma', { auth: false }).then((r) => setN(r.whatsapp)).catch(() => {}); }, []);
+  return n;
+}
+const linkWs = (n: string, texto: string) => `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
+/** 584121234567 → +58 412-123-4567 */
+const verNumero = (n: string) => (n.startsWith('58') && n.length === 12 ? `+58 ${n.slice(2, 5)}-${n.slice(5, 8)}-${n.slice(8)}` : `+${n}`);
+
+function BotonWhatsapp({ numero, texto, children }: { numero: string; texto: string; children: ReactNode }) {
+  return (
+    <a className="ak-ws" href={linkWs(numero, texto)} target="_blank" rel="noopener noreferrer">
+      <span className="ak-ws-ic"><Ic d="chat" size={20} /></span>
+      <span>{children}<small>WhatsApp · {verNumero(numero)}</small></span>
+    </a>
+  );
+}
+
+/** Platos que flotan en la franja de color. */
+function Platos({ cual }: { cual: 'top' | 'side' }) {
+  const lista = cual === 'top' ? [Hamburguesa, Pizza, Arepa, Jugo] : [Hamburguesa, Arepa, Pizza, Papas, Jugo];
+  return (
+    <div className={`ak-food ${cual}`} aria-hidden>
+      {lista.map((C, i) => <span key={i} className={`ak-plate p${i}`}><C /></span>)}
+    </div>
+  );
+}
 
 function Logo({ size = 44 }: { size?: number }) {
   return <span className="ak-logo" style={{ width: size, height: size, fontSize: size * 0.48 }}>K</span>;
@@ -49,12 +80,13 @@ function Reloj() {
 }
 
 /** Estructura común: panel de marca (computadora) o franja de color (teléfono) + formulario. */
-function AuthShell({ titulo, children }: { titulo: string; children: ReactNode }) {
+function AuthShell({ titulo, whatsapp, children }: { titulo: string; whatsapp: string | null; children: ReactNode }) {
   useEffect(() => { document.title = `${titulo} · KiosFood`; }, [titulo]);
   return (
     <div className="ak">
-      <aside className="ak-side" aria-hidden>
+      <aside className="ak-side">
         <div className="ak-blob a" /><div className="ak-blob b" />
+        <Platos cual="side" />
         <div className="ak-brand"><Logo /><div><div className="ak-name">KiosFood</div><div className="ak-tag">Menú QR · Pedidos · Caja</div></div></div>
         <div className="ak-pitch">
           <h2>Tu restaurante,<br />al ritmo de la cocina.</h2>
@@ -67,13 +99,17 @@ function AuthShell({ titulo, children }: { titulo: string; children: ReactNode }
             ))}
           </ul>
         </div>
-        <Reloj />
+        <div className="ak-bottom">
+          <Reloj />
+          {whatsapp && <a className="ak-ws-side" href={linkWs(whatsapp, 'Hola, quiero saber más de KiosFood para mi restaurante')} target="_blank" rel="noopener noreferrer"><Ic d="chat" size={18} /> {verNumero(whatsapp)}</a>}
+        </div>
       </aside>
 
       <main className="ak-main">
         <header className="ak-top">
           <Logo size={40} />
           <div><div className="ak-name">KiosFood</div><div className="ak-tag">Tu restaurante, al ritmo de la cocina</div></div>
+          <Platos cual="top" />
         </header>
         <div className="ak-sheet">
           <div className="ak-form">{children}</div>
@@ -129,6 +165,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const whatsapp = useWhatsapp();
   if (user) return <Navigate to="/panel" replace />;
 
   async function submit(e: FormEvent) {
@@ -145,7 +182,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell titulo="Entrar">
+    <AuthShell titulo="Entrar" whatsapp={whatsapp}>
       <h1 className="ak-h1">Entra a tu local</h1>
       <p className="ak-sub">Con el correo y la contraseña que te dio el dueño.</p>
 
@@ -164,6 +201,7 @@ export function LoginPage() {
       </form>
 
       <p className="ak-help">¿Olvidaste la contraseña? Pídele al dueño que te la cambie en <b>Ajustes → Personal</b>.</p>
+      {whatsapp && <BotonWhatsapp numero={whatsapp} texto="Hola, necesito ayuda para entrar a KiosFood">¿Problemas para entrar? Escríbenos</BotonWhatsapp>}
 
       <div className="ak-divider"><span>¿Tienes un restaurante?</span></div>
       <Link to="/registro" className="btn lg block ak-alt"><Ic d="store" /> Registra tu negocio gratis</Link>
@@ -184,6 +222,7 @@ export function RegisterPage() {
   const [f, setF] = useState({ businessName: '', name: '', email: '', password: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const whatsapp = useWhatsapp();
   if (user) return <Navigate to="/panel" replace />;
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const faltan = Math.max(0, 8 - f.password.length);
@@ -200,7 +239,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell titulo="Registra tu negocio">
+    <AuthShell titulo="Registra tu negocio" whatsapp={whatsapp}>
       <h1 className="ak-h1">Registra tu negocio</h1>
       <p className="ak-sub">En 1 minuto. Tú quedas como <b>propietario</b> y luego agregas a tu equipo.</p>
 
@@ -221,6 +260,8 @@ export function RegisterPage() {
         {error && <div className="ak-error" role="alert">{error}</div>}
         <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Creando tu cuenta…' : <>Crear mi cuenta <Ic d="arrow" /></>}</button>
       </form>
+
+      {whatsapp && <div style={{ marginTop: 16 }}><BotonWhatsapp numero={whatsapp} texto="Hola, quiero registrar mi restaurante en KiosFood y tengo dudas">¿Dudas antes de empezar? Escríbenos</BotonWhatsapp></div>}
 
       <div className="ak-divider"><span>¿Ya tienes cuenta?</span></div>
       <Link to="/login" className="btn lg block ak-alt">Entrar a mi local</Link>
