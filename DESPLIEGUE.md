@@ -98,6 +98,14 @@ KiosFood se une a la red del Caddy que ya tienes y solo se le agrega un bloque c
 **Memoria:** KiosFood usa ~250 MB (app + su base de datos), con topes de 768 MB y 512 MB para no
 quitarle recursos a las otras apps.
 
+### Atajo: instalación con un solo comando
+Después del diagnóstico, `ops/instalar-vps.sh` hace los pasos 2 a 5 (y el respaldo diario) por ti,
+comprobando cada uno. Pregunta antes de tocar el Caddyfile, guarda una copia y, si Caddy no lo
+acepta, lo deja como estaba. Se puede correr de nuevo sin duplicar nada:
+```bash
+sh ops/instalar-vps.sh kiosfood.duckdns.org
+```
+
 ### 1. Diagnóstico (solo lee, no cambia nada)
 ```bash
 git clone https://github.com/TheYafar/menus-sistema && cd menus-sistema
