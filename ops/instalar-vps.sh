@@ -70,8 +70,16 @@ until $COMPOSE exec -T postgres pg_isready -U mesaqr -d mesaqr >/dev/null 2>&1; 
   printf '.'; sleep 3
 done
 echo
-$COMPOSE exec -T postgres sh -c 'psql -q -U mesaqr -d mesaqr -c "ALTER USER mesaqr WITH PASSWORD '\''$POSTGRES_PASSWORD'\'';"' >/dev/null
-ok "Clave de la base de datos sincronizada con el .env"
+# la clave se toma del .env (la que usa la app), no del contenedor (podría tener una vieja)
+PW="$(grep '^POSTGRES_PASSWORD=' .env | head -1 | cut -d= -f2-)"
+[ -n "$PW" ] || falla "El .env no tiene POSTGRES_PASSWORD"
+$COMPOSE exec -T -e NUEVA="$PW" postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U mesaqr -d mesaqr -c "ALTER USER mesaqr WITH PASSWORD '\''$NUEVA'\'';"' >/dev/null
+# comprobar entrando CON la clave por la red, igual que la app
+if $COMPOSE exec -T -e PGPASSWORD="$PW" postgres psql -h 127.0.0.1 -U mesaqr -d mesaqr -tAc 'select 1' >/dev/null 2>&1; then
+  ok "Clave de la base de datos sincronizada con el .env (comprobado)"
+else
+  falla "La base de datos no acepta la clave del .env. Pega en el chat la salida de: docker compose -f docker-compose.vps.yml logs --tail 30 postgres"
+fi
 $COMPOSE restart app >/dev/null
 printf '  esperando a que responda'
 i=0
