@@ -26,6 +26,13 @@ echo "  Huellas de la clave (no son la clave): app=$(huella "$PW_APP") · .env=$
 [ "$(grep -c '^POSTGRES_PASSWORD=' .env)" -gt 1 ] && aviso "El .env tiene POSTGRES_PASSWORD repetido: deja una sola línea"
 env | grep -q '^POSTGRES_PASSWORD=' && aviso "Tu terminal tiene una variable POSTGRES_PASSWORD que pisa la del .env. Quítala con: unset POSTGRES_PASSWORD"
 
+# si ya entra con la clave de la app, no se toca nada (reiniciar la app mientras crea sus tablas
+# deja la migración a medias: error P3009)
+if $COMPOSE exec -T -e PGPASSWORD="$PW_APP" postgres psql -h kiosfood-db -U mesaqr -d mesaqr -tAc 'select 1' >/dev/null 2>&1; then
+  ok "La base de datos ya acepta la clave de la app"
+  exit 0
+fi
+
 $COMPOSE exec -T -e NUEVA="$PW_APP" postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U mesaqr -d mesaqr -c "ALTER USER mesaqr WITH PASSWORD '\''$NUEVA'\'';"' >/dev/null
 ok "Clave de la base de datos = clave de la app"
 
