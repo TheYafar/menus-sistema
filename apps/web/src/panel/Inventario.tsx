@@ -42,11 +42,11 @@ export function Inventario() {
         <div className="kpi" style={{ ['--kc' as string]: 'var(--red)' }}><div className="l">Agotados en el menú</div><div className="v num" style={{ color: soldOut.length ? 'var(--red)' : undefined }}>{soldOut.length}</div><div className="s">{soldOut.map((p) => p.name).join(', ') || 'Ninguno'}</div></div>
       </div>
 
-      <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-        <input className="input" style={{ width: 220 }} placeholder="Buscar insumo…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <nav className="tabs" style={{ background: 'var(--s2)', borderRadius: 12, padding: 3 }}>
-          <a className={!cat ? 'active' : ''} onClick={() => setCat(null)} style={{ cursor: 'pointer' }}>Todos</a>
-          {cats.map((c) => <a key={c} className={cat === c ? 'active' : ''} onClick={() => setCat(c)} style={{ cursor: 'pointer' }}>{c}</a>)}
+      <div className="row inv-bar" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+        <input className="input inv-q" type="search" style={{ width: 220 }} placeholder="Buscar insumo…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <nav className="seg" style={{ background: 'var(--s2)', borderRadius: 12, padding: 3 }}>
+          <button type="button" aria-pressed={!cat} className={!cat ? 'active' : ''} onClick={() => setCat(null)}>Todos</button>
+          {cats.map((c) => <button type="button" key={c} aria-pressed={cat === c} className={cat === c ? 'active' : ''} onClick={() => setCat(c)}>{c}</button>)}
         </nav>
         <div className="spacer" />
         {isAdmin && <button className="btn" onClick={() => setMoving({ kind: 'WASTE' })}>Registrar merma</button>}
@@ -55,9 +55,9 @@ export function Inventario() {
         {isAdmin && <button className="btn primary" onClick={() => setEditing('new')}>+ Nuevo insumo</button>}
       </div>
 
-      <div className="split" style={{ gridTemplateColumns: '1fr 380px' }}>
+      <div className="split" style={{ ['--cols' as string]: '1fr 380px' }}>
         <div className="panelbox" style={{ padding: 6, overflowX: 'auto' }}>
-          <table className="t">
+          <div className="tscroll"><table className="t inv">
             <thead><tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Nivel</th>{isOwner && <th>Costo</th>}<th>Estado</th><th /></tr></thead>
             <tbody>
               {list.map((i) => {
@@ -66,13 +66,13 @@ export function Inventario() {
                 const pct = Math.max(0, Math.min(100, (i.stockMilli / Math.max(1, i.minStockMilli * 2)) * 100));
                 return (
                   <tr key={i.id} style={{ opacity: i.active ? 1 : .5 }}>
-                    <td><div className="sb">{i.name}</div><div className="xs dim">{i.category ?? 'Sin categoría'} · usado en {i.usedIn} producto{i.usedIn === 1 ? '' : 's'}</div></td>
-                    <td className="num b" style={{ color: out ? 'var(--red)' : undefined }}>{formatQty(i.stockMilli, i.unit)}</td>
-                    <td className="num dim">{formatQty(i.minStockMilli, i.unit)}</td>
-                    <td><div style={{ width: 110, height: 7, background: 'var(--s3)', borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: out ? 'var(--red)' : isLow ? 'var(--sun)' : 'var(--teal)' }} /></div></td>
-                    {isOwner && <td className="num">{fmtUsd(i.costCents ?? 0)}<span className="dim">/{UNIT_LABEL[i.unit]}</span></td>}
-                    <td><span className={`tag ${out ? 't-red' : isLow ? 't-sun' : 't-teal'}`}>{out ? 'Agotado' : isLow ? 'Bajo mínimo' : 'OK'}</span></td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td className="iv-name"><div className="sb">{i.name}</div><div className="xs dim">{i.category ?? 'Sin categoría'} · usado en {i.usedIn} producto{i.usedIn === 1 ? '' : 's'}</div></td>
+                    <td className="num b iv-stock" data-l="Stock" style={{ color: out ? 'var(--red)' : undefined }}>{formatQty(i.stockMilli, i.unit)}</td>
+                    <td className="num dim iv-min" data-l="Mínimo">{formatQty(i.minStockMilli, i.unit)}</td>
+                    <td className="iv-lvl"><div className="iv-bar" style={{ width: 110, height: 7, background: 'var(--s3)', borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: out ? 'var(--red)' : isLow ? 'var(--sun)' : 'var(--teal)' }} /></div></td>
+                    {isOwner && <td className="num iv-cost" data-l="Costo">{fmtUsd(i.costCents ?? 0)}<span className="dim">/{UNIT_LABEL[i.unit]}</span></td>}
+                    <td className="iv-st"><span className={`tag ${out ? 't-red' : isLow ? 't-sun' : 't-teal'}`}>{out ? 'Agotado' : isLow ? 'Bajo mínimo' : 'OK'}</span></td>
+                    <td className="iv-act" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {isAdmin && <button className="btn sm" onClick={() => setMoving({ kind: 'PURCHASE', item: i })}>+ Compra</button>}{' '}
                       {isAdmin && <button className="btn sm ghost" onClick={() => setEditing(i)}>Editar</button>}
                     </td>
@@ -80,7 +80,7 @@ export function Inventario() {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
           {!list.length && <div className="empty" style={{ margin: 10 }}>{inventory.length ? 'Sin resultados' : 'Agrega tus insumos: pan, carne, papas, refrescos… por unidad, kilo o litro.'}</div>}
         </div>
 

@@ -101,9 +101,9 @@ export function Reportes() {
   return (
     <>
       <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
-        <nav className="tabs" style={{ background: 'var(--s2)', borderRadius: 12, padding: 3 }} aria-label="Período">
+        <nav className="seg" style={{ background: 'var(--s2)', borderRadius: 12, padding: 3 }} aria-label="Período">
           {([['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', 'Últimos 7 días'], ['mes', 'Este mes'], ['otro', 'Otro rango']] as [Preset, string][]).map(([k, l]) => (
-            <a key={k} className={preset === k ? 'active' : ''} onClick={() => elegir(k)} style={{ cursor: 'pointer' }}>{l}</a>
+            <button type="button" key={k} aria-pressed={preset === k} className={preset === k ? 'active' : ''} onClick={() => elegir(k)}>{l}</button>
           ))}
         </nav>
         {preset === 'otro' && (
@@ -140,14 +140,14 @@ export function Reportes() {
             </p>
           )}
 
-          <div className="split" style={{ gridTemplateColumns: '1fr 400px' }}>
+          <div className="split" style={{ ['--cols' as string]: '1fr 400px' }}>
             <div className="stack">
               <BarChart titulo={r.porDia.length ? 'Venta por día' : 'Venta por hora'} datos={serie} />
 
               <div className="panelbox">
                 <div className="row"><b style={{ fontSize: 16 }}>Más vendidos</b><span className="spacer" /><span className="xs dim">por monto vendido</span></div>
                 {!r.masVendidos.length ? <div className="empty" style={{ marginTop: 8 }}>Sin ventas en este período</div> : (
-                  <table className="t" style={{ marginTop: 6 }}>
+                  <div className="tscroll"><table className="t" style={{ marginTop: 6 }}>
                     <thead><tr><th>#</th><th>Producto</th><th style={{ textAlign: 'right' }}>Cantidad</th><th style={{ textAlign: 'right' }}>Vendido</th>{isOwner && <th style={{ textAlign: 'right' }}>Ganancia</th>}</tr></thead>
                     <tbody>
                       {r.masVendidos.map((p, i) => (
@@ -160,7 +160,7 @@ export function Reportes() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 )}
               </div>
 
@@ -266,10 +266,10 @@ function BarChart({ titulo, datos }: { titulo: string; datos: { key: string; lab
         {total > 0 && <span className="xs dim">· pico: {datos[pico].label} ({fmtUsd(datos[pico].valor)})</span>}
         <span className="spacer" /><button className="btn ghost sm" onClick={() => setTabla(!tabla)}>{tabla ? 'Ver gráfico' : 'Ver tabla'}</button></div>
       {total === 0 ? <div className="empty" style={{ marginTop: 8 }}>Sin ventas en este período</div> : tabla ? (
-        <table className="t" style={{ marginTop: 6 }}>
+        <div className="tscroll"><table className="t" style={{ marginTop: 6 }}>
           <thead><tr><th>{titulo.includes('día') ? 'Día' : 'Hora'}</th><th style={{ textAlign: 'right' }}>Pedidos</th><th style={{ textAlign: 'right' }}>Vendido</th></tr></thead>
           <tbody>{datos.map((d) => <tr key={d.key}><td>{d.label}</td><td className="num" style={{ textAlign: 'right' }}>{d.pedidos}</td><td className="num b" style={{ textAlign: 'right' }}>{fmtUsd(d.valor)}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       ) : (
         <div style={{ position: 'relative', marginTop: 8 }}>
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${titulo}: total ${fmtUsd(total)}, pico ${datos[pico].label}`} onMouseLeave={() => setHover(null)}>

@@ -55,16 +55,17 @@ export function MenuEditor() {
   };
 
   return (
-    <div className="split" style={{ gridTemplateColumns: '260px 1fr' }}>
-      <div className="panelbox stack" style={{ gap: 6 }}>
-        <div className="row"><b>Categorías</b><div className="spacer" /><button className="btn sm" onClick={addCategory}>+ Nueva</button></div>
+    <div className="split" style={{ ['--cols' as string]: '260px 1fr' }}>
+      <div className="panelbox stack me-cats" style={{ gap: 6 }}>
+        <div className="row me-cats-h"><b>Categorías</b><div className="spacer" /><button className="btn sm" onClick={addCategory}>+ Nueva</button></div>
         {!menu.length && <div className="empty">Crea tu primera categoría</div>}
         {menu.map((c) => (
-          <button key={c.id} className="btn" onClick={() => setCatId(c.id)}
+          <button key={c.id} className="btn me-cat" aria-pressed={cat?.id === c.id} onClick={() => setCatId(c.id)}
             style={{ justifyContent: 'space-between', background: cat?.id === c.id ? 'var(--accent)' : 'var(--s1)', color: cat?.id === c.id ? 'var(--accent-ink)' : undefined, opacity: c.active ? 1 : .55 }}>
             <span>{c.name}</span><span className="num">{c.products.length}</span>
           </button>
         ))}
+        <button className="btn me-cat me-cat-new" onClick={addCategory}>+ Nueva</button>
       </div>
 
       <div className="panelbox">
@@ -72,21 +73,21 @@ export function MenuEditor() {
           <div className="empty">Primero crea una categoría a la izquierda</div>
         ) : (
           <>
-            <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+            <div className="row me-head" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: 19 }}>{cat.name}</h2>
               {!cat.active && <span className="tag t-gray">Oculta</span>}
               <div className="spacer" />
               <button className="btn sm ghost" onClick={() => renameCategory(cat)}>Renombrar</button>
               <button className="btn sm ghost" onClick={() => run(() => api(`/categories/${cat.id}`, { method: 'PATCH', body: { active: !cat.active } }))}>{cat.active ? 'Ocultar' : 'Mostrar'}</button>
               <button className="btn sm danger" onClick={() => deleteCategory(cat)}>Borrar</button>
-              <button className="btn primary" onClick={() => setEditing({ product: null, categoryId: cat.id })}>+ Nuevo producto</button>
+              <button className="btn primary me-new" onClick={() => setEditing({ product: null, categoryId: cat.id })}>+ Nuevo producto</button>
             </div>
             {!cat.products.length && <div className="empty">Sin productos en esta categoría</div>}
             {cat.products.map((p) => (
-              <div key={p.id} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--line)', gap: 12 }}>
-                <ProductImage url={p.imageUrl} name={p.name} size={52} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="row" style={{ gap: 6 }}><b>{p.name}</b>{p.tags.map((t) => <span key={t} className="tag t-accent">{t}</span>)}{!p.available && <span className="tag t-red">{p.autoDisabled ? 'Agotado por inventario' : 'Agotado'}</span>}</div>
+              <div key={p.id} className="me-prod">
+                <div className="me-img"><ProductImage url={p.imageUrl} name={p.name} size={52} /></div>
+                <div className="me-info">
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><b>{p.name}</b>{p.tags.map((t) => <span key={t} className="tag t-accent">{t}</span>)}{!p.available && <span className="tag t-red">{p.autoDisabled ? 'Agotado por inventario' : 'Agotado'}</span>}</div>
                   <div className="xs dim">
                     {p.ingredients.length ? `${p.ingredients.length} ingredientes` : 'Sin ingredientes'}
                     {p.groups.length ? ` · ${p.groups.map((g) => g.name).join(', ')}` : ''}
@@ -94,9 +95,11 @@ export function MenuEditor() {
                   </div>
                   <ProductCost product={p} inventory={inventory} />
                 </div>
-                <div className="num" style={{ textAlign: 'right' }}><b>{fmtUsd(p.priceCents)}</b>{rate > 0 && <div className="xs dim">Bs {formatCents(Math.round(p.priceCents * rate / 100))}</div>}</div>
-                <button className={`switch ${p.available ? 'on' : ''}`} title="Disponible" onClick={() => run(() => api(`/products/${p.id}/availability`, { method: 'PATCH', body: { available: !p.available } }))} />
-                <button className="btn sm" onClick={() => setEditing({ product: p, categoryId: cat.id })}>Editar</button>
+                <div className="num me-price"><b>{fmtUsd(p.priceCents)}</b>{rate > 0 && <div className="xs dim">Bs {formatCents(Math.round(p.priceCents * rate / 100))}</div>}</div>
+                <div className="me-act">
+                  <button className={`switch ${p.available ? 'on' : ''}`} role="switch" aria-checked={p.available} aria-label={`${p.name}: ${p.available ? 'disponible' : 'agotado'}`} title="Disponible" onClick={() => run(() => api(`/products/${p.id}/availability`, { method: 'PATCH', body: { available: !p.available } }))} />
+                  <button className="btn sm" onClick={() => setEditing({ product: p, categoryId: cat.id })}>Editar</button>
+                </div>
               </div>
             ))}
           </>

@@ -1,32 +1,10 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, api, authApi } from '../lib/api';
+import { Ic, P } from '../components/icons';
 import { Arepa, Hamburguesa, Jugo, Papas, Pizza } from './Comidas';
 import { useAuth } from './AuthContext';
 
-/* ---------- íconos (trazo, sin librerías) ---------- */
-const P = {
-  mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
-  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
-  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
-  store: 'M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-5h4v5',
-  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  eyeOff: 'M3 3l18 18M10.6 6a9.6 9.6 0 0 1 1.4-.1C18 5.9 21.5 12 21.5 12a17 17 0 0 1-2.6 3.3M6.4 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5c1.7 0 3.2-.5 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2',
-  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z',
-  flame: 'M12 21a6 6 0 0 0 6-6c0-3.5-2.5-5.5-3.5-8.5C13 8 12.5 9.5 12 11c-1-1-1.5-2.5-1.5-4C8 9 6 11.5 6 15a6 6 0 0 0 6 6z',
-  wallet: 'M4 7h15v12H4zM4 7l11-3v3M15 13h4',
-  arrow: 'M5 12h14M13 6l6 6-6 6',
-  shield: 'M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z',
-  check: 'M5 12.5l4.5 4.5L19 7.5',
-  chat: 'M4 19.5l1.3-4A8 8 0 1 1 8.6 19zM9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-.9.8a4 4 0 0 1-2.2-2.2l.8-.9-1-2z',
-};
-function Ic({ d, size = 18 }: { d: keyof typeof P; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={P[d]} />
-    </svg>
-  );
-}
 
 const VENTAJAS: { icon: keyof typeof P; titulo: string; texto: string }[] = [
   { icon: 'qr', titulo: 'Piden desde la mesa', texto: 'Escanean el QR, quitan o agregan ingredientes y el pedido llega solo.' },

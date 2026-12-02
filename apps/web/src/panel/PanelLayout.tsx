@@ -1,5 +1,6 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Ic, type IconName } from '../components/icons';
 import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
 import { Toast } from '../components/ui';
@@ -7,17 +8,19 @@ import { PanelProvider, usePanel } from './PanelContext';
 import './panel.css';
 
 const ADMIN: Role[] = ['OWNER', 'MANAGER'];
-export const TABS: { to: string; label: string; roles: Role[] }[] = [
-  { to: 'resumen', label: 'Resumen', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
-  { to: 'sala', label: 'Sala', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
-  { to: 'cocina', label: 'Cocina', roles: [...ADMIN, 'KITCHEN'] },
-  { to: 'caja', label: 'Caja', roles: [...ADMIN, 'CASHIER'] },
-  { to: 'reportes', label: 'Reportes', roles: ADMIN },
-  { to: 'menu', label: 'Menú y precios', roles: ADMIN },
-  { to: 'inventario', label: 'Inventario', roles: ADMIN },
-  { to: 'mesas', label: 'Mesas y QR', roles: ADMIN },
-  { to: 'ajustes', label: 'Ajustes', roles: ADMIN },
+type Grupo = 'Servicio' | 'Administración';
+export const TABS: { to: string; label: string; short: string; icon: IconName; grupo: Grupo; roles: Role[] }[] = [
+  { to: 'resumen', label: 'Resumen', short: 'Inicio', icon: 'home', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
+  { to: 'sala', label: 'Sala', short: 'Sala', icon: 'table', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
+  { to: 'cocina', label: 'Cocina', short: 'Cocina', icon: 'flame', grupo: 'Servicio', roles: [...ADMIN, 'KITCHEN'] },
+  { to: 'caja', label: 'Caja', short: 'Caja', icon: 'wallet', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER'] },
+  { to: 'reportes', label: 'Reportes', short: 'Reportes', icon: 'chart', grupo: 'Administración', roles: ADMIN },
+  { to: 'menu', label: 'Menú y precios', short: 'Menú', icon: 'book', grupo: 'Administración', roles: ADMIN },
+  { to: 'inventario', label: 'Inventario', short: 'Inventario', icon: 'box', grupo: 'Administración', roles: ADMIN },
+  { to: 'mesas', label: 'Mesas y QR', short: 'Mesas', icon: 'qr', grupo: 'Administración', roles: ADMIN },
+  { to: 'ajustes', label: 'Ajustes', short: 'Ajustes', icon: 'gear', grupo: 'Administración', roles: ADMIN },
 ];
+const GRUPOS: Grupo[] = ['Servicio', 'Administración'];
 
 /** Pantalla con la que entra cada rol después del login. */
 export const HOME_TAB: Record<Role, string> = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina' };
@@ -67,10 +70,13 @@ export function PanelLayout() {
   );
 }
 
+const Badge = ({ n }: { n?: number }) => (n ? <i className="nbadge">{n > 99 ? '99+' : n}</i> : null);
+
 function Shell() {
   const { user, tenant, signOut } = useAuth();
   const { orders, calls, payments, lowStock, connected, soundOn, setSoundOn, toast } = usePanel();
   const { pathname } = useLocation();
+  const [mas, setMas] = useState(false);
   const badges: Record<string, number> = {
     resumen: orders.filter((o) => o.status === 'RECEIVED').length,
     sala: calls.length,
@@ -80,38 +86,119 @@ function Shell() {
   };
   const tabs = TABS.filter((t) => user && t.roles.includes(user.role));
   const current = pathname.split('/')[2] ?? '';
+  const actual = tabs.find((t) => t.to === current);
   const dark = current === 'cocina';
+  // barra inferior del teléfono: hasta 5 botones; si hay más, 4 + "Más"
+  const abajo = tabs.length <= 5 ? tabs : tabs.slice(0, 4);
+  const extra = tabs.length <= 5 ? [] : tabs.slice(4);
+  const enExtra = extra.some((t) => t.to === current);
+  useEffect(() => { setMas(false); }, [pathname]);
+  useEffect(() => { document.title = `${actual?.label ?? 'Panel'} · ${tenant?.name ?? 'KiosFood'}`; }, [actual, tenant?.name]);
+
+  const tasa = <span className="pt-rate num" title="Tasa con la que se cobra hoy">{tenant?.rateBsCents ? <><span className="muted">Bs</span> {formatCents(tenant.rateBsCents)}</> : 'Sin tasa'}</span>;
+  const sonido = (
+    <button className="pt-icon" onClick={() => setSoundOn(!soundOn)} aria-label={soundOn ? 'Silenciar avisos' : 'Activar sonido de avisos'} title={soundOn ? 'Sonido de avisos: activado' : 'Sonido de avisos: apagado'}>
+      <Ic d={soundOn ? 'bell' : 'bellOff'} size={20} />
+    </button>
+  );
+
   return (
-    <div className={dark ? 'theme-dark' : ''}>
-      <header className="ptop noprint">
-        <div className="local" title={connected ? 'Conectado en tiempo real' : 'Reconectando…'}>
-          <span className="conn" style={{ background: connected ? 'var(--teal)' : 'var(--red)' }} />
-          TU LOCAL
+    <div className={`pshell ${dark ? 'theme-dark' : ''}`}>
+      {/* menú lateral (computadora / tablet horizontal) */}
+      <aside className="pside noprint" aria-label="Menú principal">
+        <div className="ps-brand">
+          <span className="ps-logo">K</span>
+          <div style={{ minWidth: 0 }}>
+            <div className="ps-local">{tenant?.name}</div>
+            <div className="ps-conn"><span className="conn" style={{ background: connected ? 'var(--teal)' : 'var(--red)' }} />{connected ? 'En línea' : 'Reconectando…'}</div>
+          </div>
         </div>
-        <div className="sb" style={{ fontSize: 14, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tenant?.name}</div>
-        <nav className="tabs">
-          {tabs.map((t) => (
-            <NavLink key={t.to} to={t.to}>
-              {t.label}
-              {badges[t.to] ? <i>{badges[t.to]}</i> : null}
-            </NavLink>
-          ))}
+        <nav className="ps-nav">
+          {GRUPOS.map((g) => {
+            const items = tabs.filter((t) => t.grupo === g);
+            if (!items.length) return null;
+            return (
+              <div key={g}>
+                {tabs.length > 4 && <div className="ps-group">{g}</div>}
+                {items.map((t) => (
+                  <NavLink key={t.to} to={t.to} className="ps-item">
+                    <span className="ps-ic"><Ic d={t.icon} size={20} /></span>{t.label}<Badge n={badges[t.to]} />
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
-        <div className="spacer" />
-        <div className="chip"><span className="muted">Tasa</span><b className="num">{tenant?.rateBsCents ? `Bs ${formatCents(tenant.rateBsCents)}` : 'sin tasa'}</b></div>
-        <button className="chip" onClick={() => setSoundOn(!soundOn)} title="Sonido de avisos">{soundOn ? '🔔' : '🔕'}</button>
-        <div className="chip">
-          <b>{user?.name.split(' ')[0]}</b><span className="dim">{user && ROLE_LABEL[user.role]}</span>
-          <button className="btn ghost sm" style={{ padding: '0 4px' }} onClick={signOut}>Salir</button>
+        <div className="ps-user">
+          <span className="ps-av">{user?.name.charAt(0).toUpperCase()}</span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="b" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
+            <div className="sm muted">{user && ROLE_LABEL[user.role]}</div>
+          </div>
+          {sonido}
+          <button className="pt-icon" onClick={signOut} aria-label="Cerrar sesión" title="Cerrar sesión"><Ic d="logout" size={20} /></button>
         </div>
-      </header>
-      {!connected && <div className="noprint" style={{ background: 'var(--red-bg)', color: 'var(--red)', textAlign: 'center', padding: 6, fontSize: 12, fontWeight: 700 }}>Sin conexión en tiempo real · reconectando…</div>}
-      <main className="pbody">
-        {user && current === HOME_TAB[user.role] && <RoleBanner />}
-        <Suspense fallback={<div className="empty" style={{ border: 0 }}>Cargando…</div>}>
-          <Outlet />
-        </Suspense>
-      </main>
+      </aside>
+
+      <div className="pmain">
+        <header className="ptop noprint">
+          <span className="pt-logo">K</span>
+          <div className="pt-title">
+            <div className="pt-h">{actual?.label ?? 'Panel'}</div>
+            <div className="pt-sub"><span className="conn" style={{ background: connected ? 'var(--teal)' : 'var(--red)' }} />{tenant?.name}</div>
+          </div>
+          {tasa}
+          <span className="pt-only-m">{sonido}</span>
+        </header>
+        {!connected && <div className="noprint pt-off" role="status">Sin conexión en tiempo real · reconectando…</div>}
+        <main className="pbody">
+          {user && current === HOME_TAB[user.role] && <RoleBanner />}
+          <Suspense fallback={<div className="empty" style={{ border: 0 }}>Cargando…</div>}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+
+      {/* barra inferior (teléfono) */}
+      <nav className="pbottom noprint" aria-label="Menú principal">
+        {abajo.map((t) => (
+          <NavLink key={t.to} to={t.to} className="pb-item">
+            <span className="pb-ic"><Ic d={t.icon} size={22} /><Badge n={badges[t.to]} /></span>{t.short}
+          </NavLink>
+        ))}
+        {extra.length > 0 ? (
+          <button className={`pb-item ${enExtra ? 'active' : ''}`} onClick={() => setMas(true)} aria-haspopup="dialog">
+            <span className="pb-ic"><Ic d="more" size={22} /><Badge n={extra.reduce((a, t) => a + (badges[t.to] ?? 0), 0)} /></span>Más
+          </button>
+        ) : (
+          <button className="pb-item" onClick={() => setMas(true)} aria-haspopup="dialog">
+            <span className="pb-ic"><span className="pb-av">{user?.name.charAt(0).toUpperCase()}</span></span>Cuenta
+          </button>
+        )}
+      </nav>
+
+      {mas && (
+        <div className="pmas-bg noprint" onClick={() => setMas(false)}>
+          <div className="pmas" role="dialog" aria-label="Más opciones" onClick={(e) => e.stopPropagation()}>
+            <div className="pmas-grip" />
+            {extra.length > 0 && <div className="pmas-grid">
+              {extra.map((t) => (
+                <NavLink key={t.to} to={t.to} className="pmas-item">
+                  <span className="ps-ic"><Ic d={t.icon} size={22} /><Badge n={badges[t.to]} /></span>{t.label}
+                </NavLink>
+              ))}
+            </div>}
+            <div className="pmas-user">
+              <span className="ps-av">{user?.name.charAt(0).toUpperCase()}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="b">{user?.name}</div>
+                <div className="sm muted">{user && ROLE_LABEL[user.role]} · {tenant?.name}</div>
+              </div>
+              <button className="btn" onClick={signOut}><Ic d="logout" /> Salir</button>
+            </div>
+          </div>
+        </div>
+      )}
       <Toast toast={toast} />
     </div>
   );

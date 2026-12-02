@@ -39,10 +39,10 @@ export function Cocina() {
   return (
     <>
       <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
-        <nav className="tabs" style={{ background: 'var(--s1)', borderRadius: 12, padding: 3 }}>
-          <a className={!station ? 'active' : ''} onClick={() => setStation(null)} style={{ cursor: 'pointer' }}>Todas</a>
+        <nav className="seg" style={{ background: 'var(--s1)', borderRadius: 12, padding: 3 }}>
+          <button type="button" aria-pressed={!station} className={!station ? 'active' : ''} onClick={() => setStation(null)}>Todas</button>
           {stations.map((s) => (
-            <a key={s} className={station === s ? 'active' : ''} onClick={() => setStation(s)} style={{ cursor: 'pointer' }}>{s}</a>
+            <button type="button" key={s} aria-pressed={station === s} className={station === s ? 'active' : ''} onClick={() => setStation(s)}>{s}</button>
           ))}
         </nav>
         <div className="spacer" />

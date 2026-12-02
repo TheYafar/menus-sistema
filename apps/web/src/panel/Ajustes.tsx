@@ -42,7 +42,7 @@ export function Ajustes() {
   ];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14, alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 14, alignItems: 'start' }}>
       {(params.get('bienvenida') || steps.some((s) => !s.done)) && (
         <div className="panelbox" style={{ gridColumn: '1 / -1', borderColor: 'var(--accent)' }}>
           <b style={{ fontSize: 16 }}>Pon tu local a funcionar en 4 pasos</b>
@@ -76,13 +76,13 @@ export function Ajustes() {
       <PaymentMethodsBox />
 
       <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
-        <div className="row"><b style={{ fontSize: 16 }}>Personal</b><div className="spacer" />
-          <button className="btn sm" title="Si perdiste un teléfono o una tablet con la sesión abierta" onClick={async () => {
+        <div className="row" style={{ flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>Personal</b><div className="spacer" />
+          <button className="btn sm" style={{ whiteSpace: 'normal', textAlign: 'left' }} title="Si perdiste un teléfono o una tablet con la sesión abierta" onClick={async () => {
             if (!confirm('¿Cerrar tu sesión en TODOS los dispositivos (incluido este)?')) return;
             await authApi.logoutAll().catch(() => {}); window.location.href = '/login';
           }}>🔒 Cerrar mi sesión en todos los dispositivos</button></div>
         <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El <b>encargado</b> maneja menú, precios, inventario y caja; el <b>cajero</b> verifica pagos; el <b>mesonero</b> atiende la sala; <b>cocina</b> ve sus comandas. Si desactivas a alguien o le cambias el rol, su sesión se cierra al instante.</p>
-        <table className="t" style={{ marginTop: 10 }}>
+        <div className="tscroll"><table className="t" style={{ marginTop: 10 }}>
           <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th /></tr></thead>
           <tbody>
             {users.data?.map((u) => (
@@ -95,7 +95,7 @@ export function Ajustes() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         <div className="row" style={{ marginTop: 14, flexWrap: 'wrap', gap: 8 }}>
           <input className="input" style={{ flex: 1, minWidth: 150 }} placeholder="Nombre" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} />
           <input className="input" style={{ flex: 1, minWidth: 180 }} type="email" placeholder="Correo" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
@@ -126,7 +126,7 @@ function PaymentMethodsBox() {
     <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
       <div className="row"><b style={{ fontSize: 16 }}>Métodos de pago</b><div className="spacer" /><button className="btn primary" disabled={!draft} onClick={save}>Guardar</button></div>
       <p className="xs dim" style={{ marginTop: 4 }}>Lo que actives aparece en el teléfono del cliente al pagar, con tus datos y un botón para copiarlos. Zelle, Binance y efectivo en dólares cobran IGTF 3%.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12, marginTop: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 12, marginTop: 12 }}>
         {list.map((m) => {
           const info = PAYMENT_METHODS[m.kind];
           return (

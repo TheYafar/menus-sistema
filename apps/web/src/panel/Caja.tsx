@@ -215,7 +215,7 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
 
           <div className="panelbox">
             <b style={{ fontSize: 16 }}>Pagos de hoy</b>
-            <table className="t" style={{ marginTop: 8 }}>
+            <div className="tscroll"><table className="t" style={{ marginTop: 8 }}>
               <thead><tr><th>Hora</th><th>Mesa</th><th>Método</th><th>Monto</th><th>Referencia</th><th>Estado</th></tr></thead>
               <tbody>
                 {history.data?.slice(0, 30).map((p) => (
@@ -229,7 +229,7 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             {!history.data?.length && <div className="empty" style={{ marginTop: 8 }}>Sin pagos todavía</div>}
           </div>
         </div>

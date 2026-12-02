@@ -39,7 +39,7 @@ export function Mesas() {
         <p className="xs dim" style={{ marginTop: 8 }}>Cada QR abre el menú de <b>{tenant?.name}</b> identificando la mesa. Si un QR se daña o lo copian, usa “Nuevo QR”: el anterior deja de funcionar.</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(230px, 100%), 1fr))', gap: 14 }}>
         {tables.map((t) => (
           <div key={t.id} className="panelbox" style={{ textAlign: 'center', breakInside: 'avoid' }}>
             <div className="xs b" style={{ color: 'var(--accent)', letterSpacing: '.06em' }}>ESCANEA, PIDE Y PAGA</div>
