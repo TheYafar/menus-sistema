@@ -141,6 +141,79 @@ img { display: block; max-width: 100%; }
 .auth-card { width: 100%; max-width: 420px; background: var(--bg2); border: 1px solid var(--line); border-radius: 24px; padding: 28px; box-shadow: 0 20px 60px rgba(120, 50, 10, .14); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; }
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #FFC23D, #FF5A1F); color: #fff; display: grid; place-items: center; font-weight: 900; box-shadow: 0 4px 12px rgba(255, 90, 31, .35); }
+/* ---------- entrada (login / registro) ----------
+   Teléfono: franja de color arriba + hoja blanca a todo el ancho (sin tarjeta flotando).
+   Computadora: pantalla dividida, panel de marca a la izquierda y formulario a la derecha. */
+.ak { min-height: 100vh; min-height: 100dvh; display: grid; background: var(--bg2); }
+.ak-logo { display: grid; place-items: center; flex: none; border-radius: 30%; font-weight: 900; color: #fff;
+  background: rgba(255, 255, 255, .18); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); backdrop-filter: blur(4px); }
+.ak-name { font-weight: 900; font-size: 19px; letter-spacing: -.01em; line-height: 1.1; }
+.ak-tag { font-size: 12.5px; opacity: .85; margin-top: 2px; }
+.ak-side { display: none; }
+.ak-main { display: flex; flex-direction: column; min-height: 100%; }
+.ak-top { display: flex; align-items: center; gap: 12px; color: #fff;
+  padding: max(22px, env(safe-area-inset-top)) 20px 44px;
+  background: radial-gradient(240px 160px at 100% 0%, rgba(255, 255, 255, .22), transparent 70%), linear-gradient(135deg, #FF9A2E, #FF5A1F 55%, #D63A0C); }
+.ak-sheet { flex: 1; margin-top: -24px; background: var(--bg2); border-radius: 24px 24px 0 0; position: relative;
+  padding: 26px 20px max(28px, env(safe-area-inset-bottom)); }
+.ak-form { width: 100%; max-width: 400px; margin: 0 auto; }
+.ak-h1 { font-size: 26px; font-weight: 900; letter-spacing: -.02em; line-height: 1.15; }
+.ak-sub { color: var(--tx2); font-size: 15px; margin-top: 6px; }
+.ak-stack { display: flex; flex-direction: column; gap: 16px; margin-top: 22px; }
+.ak-field label { display: block; font-size: 14px; font-weight: 700; margin-bottom: 7px; }
+.ak-control { position: relative; display: flex; align-items: center; }
+.ak-control input { width: 100%; height: 52px; border-radius: 14px; border: 1.5px solid var(--line2); background: var(--s1);
+  /* 16px: el teléfono no hace zoom al tocar el campo */
+  font-size: 16px; padding: 0 14px 0 44px; outline: none; transition: border-color .15s, box-shadow .15s; }
+.ak-control input::placeholder { color: var(--tx3); }
+.ak-control input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
+.ak-control:has(.ak-eye) input { padding-right: 52px; }
+.ak-ic { position: absolute; left: 14px; color: var(--tx3); display: grid; pointer-events: none; }
+.ak-control:focus-within .ak-ic { color: var(--accent); }
+.ak-eye { position: absolute; right: 4px; width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; color: var(--tx2); }
+.ak-eye:hover { background: var(--s2); color: var(--tx); }
+.ak-warn { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; color: #B45309; }
+.ak-hint { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 13px; color: var(--tx2); }
+.ak-hint.ok { color: var(--teal); font-weight: 700; }
+.ak-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--tx2); cursor: pointer; min-height: 32px; }
+.ak-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.ak-error { background: var(--red-bg); color: var(--red); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 600; }
+.ak-submit { height: 54px; font-size: 16px; }
+.ak-alt { height: 52px; font-size: 15px; background: var(--s1); border: 1.5px solid var(--line2); color: var(--tx); }
+.ak-alt:hover { border-color: var(--accent); color: var(--accent2); filter: none; }
+.ak-help { margin-top: 18px; font-size: 14px; color: var(--tx2); text-align: center; }
+.ak-divider { display: flex; align-items: center; gap: 12px; margin: 26px 0 14px; color: var(--tx3); font-size: 13px; font-weight: 600; }
+.ak-divider::before, .ak-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.ak-cliente { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; padding: 14px; border-radius: 14px;
+  background: var(--sun-bg); font-size: 14px; color: var(--tx); }
+.ak-vic { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; background: rgba(255, 255, 255, .16); }
+.ak-vic.sm { width: 34px; height: 34px; border-radius: 10px; background: #fff; color: #C2410C; }
+.ak-foot { margin-top: 22px; font-size: 12.5px; color: var(--tx3); text-align: center; }
+.ak-foot svg { display: inline; vertical-align: -2px; margin-right: 4px; }
+
+@media (min-width: 960px) {
+  .ak { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .ak-side { display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; color: #fff; padding: 48px 56px;
+    background: linear-gradient(150deg, #FF9A2E 0%, #FF5A1F 42%, #B8320A 100%); }
+  .ak-blob { position: absolute; border-radius: 50%; pointer-events: none; }
+  .ak-blob.a { width: 340px; height: 340px; right: -110px; top: -110px; background: rgba(255, 255, 255, .12); }
+  .ak-blob.b { width: 420px; height: 420px; left: -140px; bottom: -170px; background: rgba(255, 194, 61, .22); }
+  .ak-brand { position: relative; display: flex; align-items: center; gap: 14px; }
+  .ak-pitch { position: relative; max-width: 460px; }
+  .ak-pitch h2 { font-size: 44px; line-height: 1.08; font-weight: 900; letter-spacing: -.03em; }
+  .ak-pitch ul { list-style: none; display: flex; flex-direction: column; gap: 20px; margin-top: 34px; }
+  .ak-pitch li { display: flex; gap: 14px; }
+  .ak-pitch li b { display: block; font-size: 16px; }
+  .ak-pitch li span span { font-size: 14px; opacity: .85; }
+  .ak-clock { position: relative; font-size: 38px; font-weight: 800; }
+  .ak-date { font-size: 14px; opacity: .8; }
+  .ak-top { display: none; }
+  .ak-main { justify-content: center; }
+  .ak-sheet { flex: none; margin: 0; padding: 48px 40px; border-radius: 0; }
+}
+/* en teléfono, los campos de todo el sistema a 16px para que no haga zoom al tocarlos */
+@media (max-width: 640px) { .input, .textarea, .select { font-size: 16px; } }
+
 /* Encabezado alegre del menú del cliente */
 .hero { margin: 0 -16px 12px; padding: 18px 16px 16px; color: #fff; border-radius: 0 0 26px 26px;
   background: radial-gradient(260px 160px at 90% 0%, rgba(255, 255, 255, .28), transparent 70%), linear-gradient(135deg, color-mix(in srgb, var(--accent) 80%, #FFC23D), var(--accent) 60%, color-mix(in srgb, var(--accent) 70%, #7C1D00)); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 30%, transparent); }
