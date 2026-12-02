@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# Respaldo de MesaQR (base de datos + fotos si están en el disco del servidor).
+# Respaldo de KiosFood (base de datos + fotos si están en el disco del servidor).
 # Uso (en el VPS, desde la carpeta del proyecto):   sh ops/backup.sh
 # Automático todos los días a las 3:30 a. m.:        crontab -e  y agrega:
 #   30 3 * * * cd /ruta/a/menus-sistema && sh ops/backup.sh >> backups/backup.log 2>&1

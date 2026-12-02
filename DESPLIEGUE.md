@@ -1,6 +1,6 @@
-# Poner MesaQR en internet
+# Poner KiosFood en internet
 
-MesaQR es **un solo contenedor** (servidor + web + tiempo real) más una base de datos PostgreSQL.
+KiosFood es **un solo contenedor** (servidor + web + tiempo real) más una base de datos PostgreSQL.
 Hay dos caminos, igual que con KiosPOS:
 
 | | VPS con Docker (recomendado) | Railway |
@@ -45,7 +45,7 @@ openssl rand -base64 48
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
 ```
-La primera vez tarda unos minutos (construye la imagen). Al arrancar, MesaQR **aplica solo las
+La primera vez tarda unos minutos (construye la imagen). Al arrancar, KiosFood **aplica solo las
 migraciones** de la base de datos. Caddy saca el certificado HTTPS en cuanto el dominio responda.
 
 Comprueba que está vivo:
@@ -93,9 +93,9 @@ Las migraciones nuevas se aplican solas. La app se apaga de forma ordenada (term
 
 Si en el VPS ya corre KiosPOS (con su Caddy en los puertos 80/443), **no** uses
 `docker-compose.prod.yml`: levantaría un segundo Caddy y chocaría. Usa `docker-compose.vps.yml`:
-MesaQR se une a la red del Caddy que ya tienes y solo se le agrega un bloque con su dominio.
+KiosFood se une a la red del Caddy que ya tienes y solo se le agrega un bloque con su dominio.
 
-**Memoria:** MesaQR usa ~250 MB (app + su base de datos), con topes de 768 MB y 512 MB para no
+**Memoria:** KiosFood usa ~250 MB (app + su base de datos), con topes de 768 MB y 512 MB para no
 quitarle recursos a las otras apps.
 
 ### 1. Diagnóstico (solo lee, no cambia nada)
@@ -115,7 +115,7 @@ cp .env.production.example .env && nano .env
 Completa `DOMAIN`, `POSTGRES_PASSWORD`, `JWT_SECRET` y **`CADDY_NETWORK`** (la red del Caddy que
 mostró el diagnóstico, por ejemplo `kiospos-web_default`). El DNS del dominio debe apuntar a la IP del VPS.
 
-### 3. Levantar MesaQR
+### 3. Levantar KiosFood
 ```bash
 docker compose -f docker-compose.vps.yml up -d --build
 ```

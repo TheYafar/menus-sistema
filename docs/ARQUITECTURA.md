@@ -1,6 +1,6 @@
 # Arquitectura — Sistema de Menús QR, Pedidos, Pagos e Inventario
 
-Nombre de trabajo: **MesaQR** (provisional).
+Nombre: **KiosFood** (familia de KiosPOS).
 
 Plataforma SaaS multi-negocio para restaurantes, cafés, food trucks y comida rápida
 del mercado venezolano. Cada negocio tiene su menú digital accesible por QR en las mesas,

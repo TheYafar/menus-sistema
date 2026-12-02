@@ -1,4 +1,4 @@
-# MesaQR — Sistema de menús QR para Venezuela
+# KiosFood — Sistema de menús QR para Venezuela
 
 Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas y sus QR):
 

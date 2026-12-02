@@ -32,7 +32,7 @@ function Landing() {
   return (
     <div className="auth-wrap">
       <div className="auth-card" style={{ maxWidth: 520 }}>
-        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-mark">Q</span>MesaQR</div>
+        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-mark">K</span>KiosFood</div>
         <h1 style={{ fontSize: 28, letterSpacing: '-.03em', lineHeight: 1.15 }}>Todo tu local, <span style={{ color: 'var(--accent)' }}>en una sola pantalla.</span></h1>
         <p className="muted" style={{ marginTop: 10 }}>Tus clientes escanean el QR de la mesa, piden desde el celular quitando o agregando lo que quieran, y la cocina lo recibe al instante. Precios en $ y Bs con la tasa del día.</p>
         <div className="row" style={{ marginTop: 20, gap: 10 }}>

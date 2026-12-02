@@ -1,8 +1,8 @@
 # =============================================================================
-# MesaQR en un VPS que YA tiene otras apps con su propio Caddy (ej. KiosPOS Web).
+# KiosFood en un VPS que YA tiene otras apps con su propio Caddy (ej. KiosPOS Web).
 #
 # A diferencia de docker-compose.prod.yml, aquí NO se levanta otro Caddy (los puertos
-# 80/443 ya los usa el de KiosPOS). MesaQR se une a la red de ese Caddy y se le agrega
+# 80/443 ya los usa el de KiosPOS). KiosFood se une a la red de ese Caddy y se le agrega
 # un bloque con su dominio. Ver DESPLIEGUE.md → "VPS compartido".
 #
 #   cp .env.production.example .env      (completa las claves y CADDY_NETWORK)

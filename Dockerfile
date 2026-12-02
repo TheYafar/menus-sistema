@@ -1,5 +1,5 @@
 # =============================================================================
-# MesaQR — imagen de producción (un solo contenedor: API + web + tiempo real)
+# KiosFood — imagen de producción (un solo contenedor: API + web + tiempo real)
 #   docker build -t mesaqr .
 # Al arrancar aplica las migraciones de la base de datos y levanta el servidor.
 # =============================================================================

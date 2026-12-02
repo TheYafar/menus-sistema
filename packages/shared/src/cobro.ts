@@ -1,6 +1,6 @@
 /**
  * Cálculo del cobro en caja — portado de KiosPOS Web (frontend/src/cobroCalc.ts y
- * backend venta/CobroCalculadora.java) y adaptado a MesaQR (IGTF y 7 formas de pago).
+ * backend venta/CobroCalculadora.java) y adaptado a KiosFood (IGTF y 7 formas de pago).
  *
  * La MISMA función la usan la pantalla y el servidor, así la pantalla nunca dice
  * "falta" cuando el servidor aceptaría, ni al revés.

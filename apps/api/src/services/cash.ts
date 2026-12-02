@@ -1,6 +1,6 @@
 /**
  * Turnos de caja — lógica portada de KiosPOS Web (cuadre/CuadreService.java y
- * MovimientoCajaService.java), adaptada a MesaQR.
+ * MovimientoCajaService.java), adaptada a KiosFood.
  *
  *  - Un solo turno ABIERTO por local. Se abre con un fondo en $ y en Bs.
  *  - Todo el dinero que entra (cobros en caja y pagos verificados) se ata al turno abierto.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Restaura un respaldo de la base de datos de MesaQR.
+# Restaura un respaldo de la base de datos de KiosFood.
 # Uso:  sh ops/restore.sh backups/mesaqr-db-AAAAMMDD-HHMM.sql.gz
 # ¡OJO! Reemplaza los datos actuales por los del respaldo.
 set -eu

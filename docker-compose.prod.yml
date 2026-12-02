@@ -1,5 +1,5 @@
 # =============================================================================
-# MesaQR en un VPS: PostgreSQL + MesaQR + Caddy (HTTPS automático con Let's Encrypt)
+# KiosFood en un VPS: PostgreSQL + KiosFood + Caddy (HTTPS automático con Let's Encrypt)
 #   cp .env.production.example .env   (y completa las claves)
 #   docker compose -f docker-compose.prod.yml up -d --build
 # Ver DESPLIEGUE.md

@@ -13,7 +13,7 @@ realtime.current = io;
 
 await app.listen({ port: env.port, host: '0.0.0.0' });
 const timer = process.env.BCV_AUTO !== '0' ? iniciarRefresco(realtime.current) : null;
-console.log(`MesaQR escuchando en http://localhost:${env.port} · web: ${env.webDist ? 'sí' : 'no'} · fotos: ${storage.kind}`);
+console.log(`KiosFood escuchando en http://localhost:${env.port} · web: ${env.webDist ? 'sí' : 'no'} · fotos: ${storage.kind}`);
 
 // Apagado ordenado (Docker manda SIGTERM al actualizar): termina lo que está en curso y cierra la BD.
 let closing = false;

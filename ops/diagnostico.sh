@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# Diagnóstico del VPS antes de instalar MesaQR. SOLO LEE: no cambia nada.
+# Diagnóstico del VPS antes de instalar KiosFood. SOLO LEE: no cambia nada.
 # No muestra contraseñas ni variables de entorno de tus apps.
 # Uso:  sh ops/diagnostico.sh
 # Copia TODO lo que imprime y pégalo en el chat.

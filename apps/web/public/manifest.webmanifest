@@ -1,6 +1,6 @@
 {
-  "name": "MesaQR · Panel del local",
-  "short_name": "MesaQR",
+  "name": "KiosFood · Panel del local",
+  "short_name": "KiosFood",
   "description": "Pedidos, cocina, caja e inventario de tu local en una sola pantalla.",
   "start_url": "/panel",
   "scope": "/",

@@ -4,7 +4,7 @@ import { authApi } from '../lib/api';
 import { useAuth } from './AuthContext';
 
 function Brand() {
-  return <div className="brand" style={{ marginBottom: 20 }}><span className="brand-mark">Q</span>MesaQR</div>;
+  return <div className="brand" style={{ marginBottom: 20 }}><span className="brand-mark">K</span>KiosFood</div>;
 }
 
 export function LoginPage() {
