@@ -37,6 +37,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   async function tableByToken(qrToken: string) {
     const table = await prisma.diningTable.findUnique({ where: { qrToken }, include: { tenant: true } });
     if (!table || !table.active) throw notFound('Mesa');
+    if (table.tenant.suspended) throw new HttpError(403, 'Este local no está recibiendo pedidos por aquí en este momento. Pídele la carta al mesonero.');
     return table;
   }
 

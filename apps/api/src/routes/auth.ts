@@ -6,7 +6,8 @@ import { prisma } from '../db.js';
 import { HttpError, parse, type AuthUser } from '../http.js';
 import { toTenantDTO } from '../mappers.js';
 import { redondearTasa, vigente } from '../services/rates.js';
-import { clearSessionCookie, setSessionCookie, signSession } from '../session.js';
+import { clearSessionCookie, esAdminPlataforma, setSessionCookie, signSession } from '../session.js';
+import { env } from '../env.js';
 
 export const BCRYPT_COST = 12;
 
@@ -58,6 +59,7 @@ export async function authRoutes(app: FastifyInstance) {
       data: {
         name: body.businessName,
         slug,
+        trialEndsAt: new Date(Date.now() + env.trialDays * 86400_000),
         ...(bcv ? { rateBsCents: redondearTasa(bcv.rateBsCents), rateUpdatedAt: new Date() } : {}),
         users: { create: { email: body.email, name: body.name, passwordHash, role: 'OWNER' } },
       },
@@ -69,7 +71,7 @@ export async function authRoutes(app: FastifyInstance) {
     reply.status(201);
     return {
       token,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active },
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: esAdminPlataforma(user.email) },
       tenant: toTenantDTO(tenant),
     };
   });
@@ -79,6 +81,9 @@ export async function authRoutes(app: FastifyInstance) {
     const user = await prisma.user.findUnique({ where: { email: body.email }, include: { tenant: true } });
     const ok = user && user.active && (await bcrypt.compare(body.password, user.passwordHash));
     if (!user || !ok) throw new HttpError(401, 'Correo o contraseña incorrectos');
+    if (user.tenant.suspended && !esAdminPlataforma(user.email)) {
+      throw new HttpError(403, 'Este negocio está suspendido. Escríbenos por WhatsApp para reactivarlo.');
+    }
     // contraseñas guardadas con un costo viejo se actualizan al entrar
     if (bcrypt.getRounds(user.passwordHash) < BCRYPT_COST) {
       await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(body.password, BCRYPT_COST) } });
@@ -87,7 +92,7 @@ export async function authRoutes(app: FastifyInstance) {
     setSessionCookie(reply, token);
     return {
       token,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active },
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: esAdminPlataforma(user.email) },
       tenant: toTenantDTO(user.tenant),
     };
   });
@@ -114,7 +119,7 @@ export async function authRoutes(app: FastifyInstance) {
     });
     if (!user) throw new HttpError(401, 'Sesión inválida');
     return {
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active },
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: esAdminPlataforma(user.email) },
       tenant: toTenantDTO(user.tenant),
     };
   });

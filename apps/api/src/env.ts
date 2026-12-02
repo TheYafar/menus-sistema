@@ -33,6 +33,13 @@ export const env = {
   trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
   /** WhatsApp de soporte de la plataforma (se muestra en la entrada). Solo dígitos, con código de país: 584121234567 */
   soporteWhatsapp: (process.env.SUPPORT_WHATSAPP ?? '').replace(/\D/g, '') || null,
+  /**
+   * Correos de los administradores de KiosFood (separados por coma): ven el módulo
+   * "Negocios y planes" con todos los negocios registrados. Ej: tucorreo@gmail.com
+   */
+  platformAdmins: list(process.env.PLATFORM_ADMIN_EMAILS).map((e) => e.toLowerCase()),
+  /** Días de prueba gratis para un negocio nuevo. */
+  trialDays: Number(process.env.TRIAL_DAYS ?? 14),
   /** Límites de intentos (se desactivan en las pruebas). */
   rateLimit: process.env.RATE_LIMIT !== '0',
   /** Almacenamiento de fotos S3 compatible (Cloudflare R2, AWS S3, MinIO). Si falta, se usa el disco. */

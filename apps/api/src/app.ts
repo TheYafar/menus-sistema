@@ -18,6 +18,7 @@ import { orderRoutes } from './routes/orders.js';
 import { inventoryRoutes } from './routes/inventory.js';
 import { paymentRoutes } from './routes/payments.js';
 import { pushRoutes } from './routes/push.js';
+import { plataformaRoutes } from './routes/plataforma.js';
 import { reportRoutes } from './routes/reports.js';
 import { publicRoutes } from './routes/public.js';
 import { tableRoutes } from './routes/tables.js';
@@ -122,6 +123,7 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       await paymentRoutes(api, rt);
       await reportRoutes(api);
       await pushRoutes(api);
+      await plataformaRoutes(api);
     },
     { prefix: '/api' },
   );

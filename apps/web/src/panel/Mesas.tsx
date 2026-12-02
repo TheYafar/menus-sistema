@@ -27,6 +27,8 @@ export function Mesas() {
   const [count, setCount] = useState('10');
   const [zone, setZone] = useState('');
   const [editando, setEditando] = useState<TableDTO | null>(null);
+  /** null: cerrado · '': área nueva · 'Terraza': renombrar esa área */
+  const [area, setArea] = useState<string | null>(null);
 
   async function run(fn: () => Promise<unknown>, ok?: string) {
     try { await fn(); await reloadTables(); if (ok) show(ok, 'ok'); } catch (e) { show((e as Error).message, 'err'); }
@@ -39,12 +41,7 @@ export function Mesas() {
     return [...m.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : 0));
   }, [tables]);
 
-  const renombrarArea = (vieja: string) => {
-    const nueva = prompt(`Nuevo nombre para el área "${vieja}" (vacío para quitarla)`, vieja);
-    if (nueva === null) return;
-    const mesas = tables.filter((t) => t.zone === vieja);
-    void run(() => Promise.all(mesas.map((t) => api(`/tables/${t.id}`, { method: 'PATCH', body: { zone: nueva.trim() || null } }))), 'Área actualizada');
-  };
+  const agregarMesas = (zona: string | null, n: number) => run(() => api('/tables/bulk', { body: { count: n, zone: zona } }), n === 1 ? 'Mesa agregada' : 'Mesas creadas');
 
   return (
     <>
@@ -56,6 +53,7 @@ export function Mesas() {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 180px' }}><span className="xs b muted">Área (opcional)</span>
             <input className="input" list="areas" placeholder="Ej: Salón, Terraza, Piso 2" value={zone} onChange={(e) => setZone(e.target.value)} /></label>
           <button className="btn primary" onClick={() => run(() => api('/tables/bulk', { body: { count: Number(count) || 1, zone: zone.trim() || null } }), 'Mesas creadas')}>Crear mesas</button>
+          <button className="btn" onClick={() => setArea('')}>+ Nueva área</button>
           <div className="spacer" />
           <button className="btn" onClick={() => window.print()} disabled={!tables.length}>🖨 Imprimir todos los QR</button>
         </div>
@@ -69,9 +67,11 @@ export function Mesas() {
       {grupos.map(([area, mesas]) => (
         <section key={area || '-'} style={{ marginBottom: 18 }}>
           {(grupos.length > 1 || area) && (
-            <div className="row noprint" style={{ margin: '0 2px 10px', gap: 8 }}>
+            <div className="row noprint" style={{ margin: '0 2px 10px', gap: 8, flexWrap: 'wrap' }}>
               <b style={{ fontSize: 16 }}>{area || 'Sin área'}</b><span className="tag t-gray">{mesas.length} mesa{mesas.length === 1 ? '' : 's'}</span>
-              {area && <button className="btn sm ghost" onClick={() => renombrarArea(area)}>Renombrar área</button>}
+              <div className="spacer" />
+              <button className="btn sm" onClick={() => agregarMesas(area || null, 1)}>+ Mesa</button>
+              {area && <button className="btn sm ghost" onClick={() => setArea(area)}>Cambiar nombre</button>}
             </div>
           )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(230px, 100%), 1fr))', gap: 14 }}>
@@ -94,8 +94,41 @@ export function Mesas() {
         </section>
       ))}
       {!tables.length && <div className="empty">Crea tus mesas arriba para generar sus QR</div>}
+      {area !== null && (
+        <EditarArea vieja={area} existentes={areas} onClose={() => setArea(null)}
+          onGuardar={async (nombre, mesas) => {
+            if (area === '') await agregarMesas(nombre, mesas);
+            else await run(() => api('/tables/area', { body: { from: area, to: nombre || null } }), nombre ? 'Área renombrada' : 'Área quitada');
+            setArea(null);
+          }} />
+      )}
       {editando && <EditarMesa mesa={editando} onClose={() => setEditando(null)} onGuardar={(body) => run(() => api(`/tables/${editando.id}`, { method: 'PATCH', body }), 'Mesa guardada').then(() => setEditando(null))} />}
     </>
+  );
+}
+
+/** Crear un área nueva (con sus mesas) o cambiarle el nombre a una que ya existe. */
+function EditarArea({ vieja, existentes, onClose, onGuardar }: { vieja: string; existentes: string[]; onClose: () => void; onGuardar: (nombre: string, mesas: number) => void }) {
+  const nueva = vieja === '';
+  const [nombre, setNombre] = useState(vieja);
+  const [mesas, setMesas] = useState('4');
+  const repetida = nueva && existentes.some((a) => a.toLowerCase() === nombre.trim().toLowerCase());
+  return (
+    <Sheet title={nueva ? 'Nueva área' : `Área “${vieja}”`} onClose={onClose} center
+      footer={<button className="btn primary lg block" disabled={(nueva && !nombre.trim()) || repetida} onClick={() => onGuardar(nombre.trim(), Math.min(100, Number(mesas) || 1))}>{nueva ? `Crear área con ${Number(mesas) || 1} mesa${mesas === '1' ? '' : 's'}` : 'Guardar'}</button>}>
+      <label className="label" htmlFor="a-n">Nombre del área</label>
+      <input id="a-n" className="input" autoFocus placeholder="Ej: Salón, Terraza, Piso 2, Barra" value={nombre} maxLength={40} onChange={(e) => setNombre(e.target.value)} />
+      {repetida && <p className="xs" style={{ color: 'var(--red)', marginTop: 4 }}>Ya existe esa área: usa “+ Mesa” en ella.</p>}
+      {nueva ? (
+        <>
+          <label className="label" htmlFor="a-m">¿Cuántas mesas tiene?</label>
+          <input id="a-m" className="input" inputMode="numeric" value={mesas} onChange={(e) => setMesas(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+          <p className="xs dim" style={{ marginTop: 6 }}>Se crean con su QR listo para imprimir. Después puedes cambiarles el nombre (Ej: “Barra 1”).</p>
+        </>
+      ) : (
+        <p className="xs dim" style={{ marginTop: 6 }}>Cambia en todas sus mesas a la vez. Los QR impresos siguen funcionando. Si lo dejas vacío, las mesas quedan “Sin área”.</p>
+      )}
+    </Sheet>
   );
 }
 

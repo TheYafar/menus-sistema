@@ -10,8 +10,10 @@ import { probarPush, renovarPush, usePush, type EstadoPush } from '../lib/push';
 import './panel.css';
 
 const ADMIN: Role[] = ['OWNER', 'MANAGER'];
-type Grupo = 'Servicio' | 'Administración';
-export const TABS: { to: string; label: string; short: string; icon: IconName; grupo: Grupo; roles: Role[] }[] = [
+type Grupo = 'Servicio' | 'Administración' | 'KiosFood';
+const TODOS: Role[] = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN'];
+/** soloPlataforma: solo la ven los administradores de KiosFood (PLATFORM_ADMIN_EMAILS). */
+export const TABS: { to: string; label: string; short: string; icon: IconName; grupo: Grupo; roles: Role[]; soloPlataforma?: boolean }[] = [
   { to: 'resumen', label: 'Resumen', short: 'Inicio', icon: 'home', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
   { to: 'sala', label: 'Sala', short: 'Sala', icon: 'table', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
   { to: 'cocina', label: 'Cocina', short: 'Cocina', icon: 'flame', grupo: 'Servicio', roles: [...ADMIN, 'KITCHEN'] },
@@ -21,8 +23,10 @@ export const TABS: { to: string; label: string; short: string; icon: IconName; g
   { to: 'inventario', label: 'Inventario', short: 'Inventario', icon: 'box', grupo: 'Administración', roles: ADMIN },
   { to: 'mesas', label: 'Mesas y QR', short: 'Mesas', icon: 'qr', grupo: 'Administración', roles: ADMIN },
   { to: 'ajustes', label: 'Ajustes', short: 'Ajustes', icon: 'gear', grupo: 'Administración', roles: ADMIN },
+  { to: 'plataforma', label: 'Negocios y planes', short: 'Negocios', icon: 'store', grupo: 'KiosFood', roles: TODOS, soloPlataforma: true },
 ];
-const GRUPOS: Grupo[] = ['Servicio', 'Administración'];
+const GRUPOS: Grupo[] = ['Servicio', 'Administración', 'KiosFood'];
+const puedeVer = (t: (typeof TABS)[number], u: { role: Role; platformAdmin?: boolean } | null) => !!u && t.roles.includes(u.role) && (!t.soloPlataforma || !!u.platformAdmin);
 
 /** Pantalla con la que entra cada rol después del login. */
 export const HOME_TAB: Record<Role, string> = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina' };
@@ -57,7 +61,7 @@ function RoleBanner() {
 export function RoleGate({ tab, children }: { tab: string; children: React.ReactNode }) {
   const { user } = useAuth();
   const def = TABS.find((t) => t.to === tab);
-  if (user && def && !def.roles.includes(user.role)) return <Navigate to={`/panel/${homeTabFor(user.role)}`} replace />;
+  if (user && def && !puedeVer(def, user)) return <Navigate to={`/panel/${homeTabFor(user.role)}`} replace />;
   return <>{children}</>;
 }
 
@@ -130,7 +134,7 @@ function Shell() {
     caja: payments.length,
     inventario: lowStock,
   };
-  const tabs = TABS.filter((t) => user && t.roles.includes(user.role));
+  const tabs = TABS.filter((t) => puedeVer(t, user));
   const current = pathname.split('/')[2] ?? '';
   const actual = tabs.find((t) => t.to === current);
   const dark = current === 'cocina';

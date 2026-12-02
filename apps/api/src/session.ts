@@ -17,6 +17,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from './db.js';
 import { env } from './env.js';
+
+/** ¿Este correo es de un administrador de KiosFood? */
+export const esAdminPlataforma = (email: string) => env.platformAdmins.includes(email.toLowerCase());
 import { HttpError, type AuthUser } from './http.js';
 
 export const SESSION_COOKIE = env.isProd ? '__Host-kf_session' : 'kf_session';
@@ -55,9 +58,11 @@ export async function userFromToken(app: FastifyInstance, token: string): Promis
   }
   const u = await prisma.user.findFirst({
     where: { id: p.sub, tenantId: p.tenantId, active: true },
-    select: { id: true, tenantId: true, role: true, name: true, tokenVersion: true },
+    select: { id: true, tenantId: true, role: true, name: true, tokenVersion: true, email: true, tenant: { select: { suspended: true } } },
   });
   if (!u || u.tokenVersion !== (p.tv ?? 0)) return null;
+  // negocio suspendido por la plataforma: nadie entra (salvo los administradores de KiosFood)
+  if (u.tenant.suspended && !esAdminPlataforma(u.email)) return null;
   return { sub: u.id, tenantId: u.tenantId, role: u.role, name: u.name, tv: u.tokenVersion };
 }
 

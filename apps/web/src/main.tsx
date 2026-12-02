@@ -18,6 +18,7 @@ const Mesas = lazy(() => import('./panel/Mesas').then((m) => ({ default: m.Mesas
 const Caja = lazy(() => import('./panel/Caja').then((m) => ({ default: m.Caja })));
 const Inventario = lazy(() => import('./panel/Inventario').then((m) => ({ default: m.Inventario })));
 const Reportes = lazy(() => import('./panel/Reportes').then((m) => ({ default: m.Reportes })));
+const Plataforma = lazy(() => import('./panel/Plataforma').then((m) => ({ default: m.Plataforma })));
 const Ajustes = lazy(() => import('./panel/Ajustes').then((m) => ({ default: m.Ajustes })));
 
 function PanelHome() {
@@ -67,6 +68,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="inventario" element={gate('inventario', <Inventario />)} />
             <Route path="mesas" element={gate('mesas', <Mesas />)} />
             <Route path="ajustes" element={gate('ajustes', <Ajustes />)} />
+            <Route path="plataforma" element={gate('plataforma', <Plataforma />)} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -85,7 +85,20 @@ export interface TableDTO {
   id: string; name: string; zone: string | null; qrToken: string; active: boolean; sortOrder: number;
   session: { id: string; status: 'OPEN' | 'BILL_REQUESTED'; openedAt: string; totalCents: number } | null;
 }
-export interface UserDTO { id: string; name: string; email: string; role: Role; active: boolean }
+export interface UserDTO { id: string; name: string; email: string; role: Role; active: boolean; /** administrador de KiosFood (ve todos los negocios) */ platformAdmin?: boolean }
+
+/** Módulo de la plataforma: planes y negocios registrados. */
+export interface PlanDTO { id: string; name: string; priceCents: number; description: string | null; maxTables: number | null; active: boolean; sortOrder: number; tenants: number }
+export type EstadoNegocio = 'PRUEBA' | 'AL_DIA' | 'VENCIDO' | 'SUSPENDIDO';
+export interface NegocioDTO {
+  id: string; name: string; slug: string; createdAt: string;
+  owner: { name: string; email: string } | null;
+  plan: { id: string; name: string; priceCents: number } | null;
+  estado: EstadoNegocio;
+  paidUntil: string | null; trialEndsAt: string; suspended: boolean; adminNote: string | null;
+  tables: number; users: number; orders30d: number; sales30dCents: number; lastOrderAt: string | null;
+}
+export interface PlanPaymentDTO { id: string; amountCents: number; months: number; paidUntil: string; note: string | null; planName: string | null; createdAt: string }
 export interface AuthResponse { token: string; user: UserDTO; tenant: TenantPublicDTO }
 
 /** Lo que el cliente (o el mesonero) envía al hacer un pedido. */

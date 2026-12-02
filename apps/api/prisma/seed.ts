@@ -257,6 +257,14 @@ async function main() {
     users: [['Luisa Martínez', 'dueno@lareina.test', 'OWNER']],
     pay: methods('Arepera La Reina C.A.', 'J-50987654-3', '0412-777-8899', 'pagos@lareina.test').filter(([k]) => k !== 'BINANCE'),
   });
+  // planes de ejemplo para el módulo "Negocios y planes"
+  const planes = [['Básico', 1500, 'Menú QR, pedidos, cocina y caja', 10], ['Pro', 3000, 'Todo, con inventario y reportes', null]] as const;
+  const [basico, pro] = await Promise.all(planes.map(async ([name, priceCents, description, maxTables], i) =>
+    (await prisma.plan.findFirst({ where: { name } })) ?? prisma.plan.create({ data: { name, priceCents, description, maxTables, sortOrder: i } })));
+  const mes = new Date(); mes.setMonth(mes.getMonth() + 1);
+  await prisma.tenant.update({ where: { id: a.id }, data: { planId: pro.id, paidUntil: mes } });
+  await prisma.planPayment.create({ data: { tenantId: a.id, planId: pro.id, amountCents: 3000, months: 1, paidUntil: mes, note: 'Pago móvil (demo)' } });
+  await prisma.tenant.update({ where: { id: b.id }, data: { planId: basico.id, trialEndsAt: new Date(Date.now() + 5 * 86400_000) } });
   const t = await prisma.diningTable.findFirst({ where: { tenantId: a.id }, orderBy: { sortOrder: 'asc' } });
   const t2 = await prisma.diningTable.findFirst({ where: { tenantId: b.id }, orderBy: { sortOrder: 'asc' } });
   console.log('Negocios de demo creados. Contraseña de todos los usuarios: demo1234');

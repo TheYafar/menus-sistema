@@ -68,15 +68,18 @@ export function CustomerPage() {
   }, [tenant]);
 
   if (menu.loading) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando menú…</div>;
-  if (menu.error || !menu.data || !tenant)
+  if (menu.error || !menu.data || !tenant) {
+    // el local existe pero no está recibiendo pedidos por QR (suspendido)
+    const pausado = !!menu.error?.includes('no está recibiendo');
     return (
       <div className="auth-wrap">
         <div className="auth-card" style={{ textAlign: 'center' }}>
-          <h2>Este código QR no es válido</h2>
-          <p className="muted" style={{ marginTop: 8 }}>Pídele al mesonero que te ayude o escanea el QR de tu mesa otra vez.</p>
+          <h2>{pausado ? 'Menú no disponible' : 'Este código QR no es válido'}</h2>
+          <p className="muted" style={{ marginTop: 8 }}>{pausado ? menu.error : 'Pídele al mesonero que te ayude o escanea el QR de tu mesa otra vez.'}</p>
         </div>
       </div>
     );
+  }
 
   const rate = tenant.rateBsCents;
   const orders = session.data?.orders ?? [];

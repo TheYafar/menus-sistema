@@ -72,11 +72,16 @@ export async function tableRoutes(app: FastifyInstance, rt: Realtime) {
       z.object({ count: z.number().int().min(1).max(100), prefix: z.string().trim().max(30).default('Mesa'), zone: z.string().trim().max(40).nullable().optional() }),
       req.body,
     );
-    const existing = await prisma.diningTable.count({ where: { tenantId: req.user.tenantId } });
+    const todas = await prisma.diningTable.findMany({ where: { tenantId: req.user.tenantId }, select: { name: true } });
+    const existing = todas.length;
+    // sigue después del número más alto ("Mesa 12" si ya hay hasta la 11), así no se repiten
+    // nombres aunque se hayan borrado mesas
+    const pre = prefix.toLowerCase() + ' ';
+    const mayor = Math.max(0, ...todas.map((t) => (t.name.toLowerCase().startsWith(pre) ? Number(t.name.slice(pre.length)) : 0)).filter(Number.isFinite));
     await prisma.diningTable.createMany({
       data: Array.from({ length: count }, (_, i) => ({
         tenantId: req.user.tenantId,
-        name: `${prefix} ${existing + i + 1}`,
+        name: `${prefix} ${mayor + i + 1}`,
         zone: zone ?? null,
         sortOrder: existing + i,
         qrToken: newQrToken(),
@@ -84,6 +89,13 @@ export async function tableRoutes(app: FastifyInstance, rt: Realtime) {
     });
     reply.status(201);
     return { created: count };
+  });
+
+  /** Renombra un área (o la quita, con to = null) en todas sus mesas a la vez. */
+  app.post('/tables/area', admin, async (req) => {
+    const { from, to } = parse(z.object({ from: z.string().trim().min(1).max(40), to: z.string().trim().max(40).nullable() }), req.body);
+    const r = await prisma.diningTable.updateMany({ where: { tenantId: req.user.tenantId, zone: from }, data: { zone: to || null } });
+    return { updated: r.count };
   });
 
   app.patch<{ Params: { id: string } }>('/tables/:id', admin, async (req) => {

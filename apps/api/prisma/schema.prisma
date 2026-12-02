@@ -105,6 +105,40 @@ enum PaymentStatus {
   REJECTED // no llegó
 }
 
+/// Planes que vende KiosFood (los crea el administrador de la plataforma).
+model Plan {
+  id          String   @id @default(cuid())
+  name        String
+  /// Precio mensual en centavos de USD
+  priceCents  Int      @default(0)
+  description String?
+  /// Máximo de mesas (vacío = sin límite). Informativo.
+  maxTables   Int?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  tenants  Tenant[]
+  payments PlanPayment[]
+}
+
+/// Pagos de suscripción registrados por el administrador de la plataforma.
+model PlanPayment {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  planId      String?
+  plan        Plan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  amountCents Int
+  months      Int
+  /// Hasta cuándo quedó pagado con este pago
+  paidUntil   DateTime
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
 model Tenant {
   id            String    @id @default(cuid())
   slug          String    @unique
@@ -122,20 +156,34 @@ model Tenant {
   igtfBps       Int       @default(300)
   createdAt     DateTime  @default(now())
 
+  /// Suscripción a KiosFood (la maneja el administrador de la plataforma)
+  planId      String?
+  plan        Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+  /// Hasta cuándo está pagado. Vacío = todavía no ha pagado (está en prueba hasta trialEndsAt)
+  paidUntil   DateTime?
+  trialEndsAt DateTime?
+  /// Suspendido: el personal no puede entrar y el QR muestra "no disponible"
+  suspended   Boolean   @default(false)
+  /// Nota interna del administrador de la plataforma (teléfono, acuerdos…)
+  adminNote   String?
+
   inventory      InventoryItem[]
   movements      StockMovement[]
   paymentMethods PaymentMethod[]
   payments       Payment[]
   shifts         CashShift[]
 
-  users      User[]
-  tables     DiningTable[]
-  categories Category[]
-  products   Product[]
-  sessions   TableSession[]
-  orders     Order[]
-  calls      ServiceCall[]
-  pushSubs   PushSubscription[]
+  users        User[]
+  tables       DiningTable[]
+  categories   Category[]
+  products     Product[]
+  sessions     TableSession[]
+  orders       Order[]
+  calls        ServiceCall[]
+  pushSubs     PushSubscription[]
+  planPayments PlanPayment[]
+
+  @@index([planId])
 }
 
 model User {
@@ -541,16 +589,16 @@ model ServiceCall {
 /// Teléfono o computadora de un empleado que aceptó recibir notificaciones push
 /// (llamados de las mesas aunque el teléfono esté bloqueado).
 model PushSubscription {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// dirección del servicio de notificaciones del navegador (única por equipo y navegador)
-  endpoint  String   @unique
+  endpoint  String    @unique
   p256dh    String
   auth      String
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   lastOkAt  DateTime?
 
   @@index([tenantId])

@@ -290,3 +290,21 @@ kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; 
 .ll-push span { flex: 1; }
 .ll-push.ok { color: var(--teal); font-weight: 700; }
 .ll-push .btn { flex: none; }
+
+/* ---------- Negocios y planes (plataforma) ---------- */
+.pf-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }
+.pf-neg, .pf-plan { text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-width: 0; transition: transform .12s, box-shadow .12s; }
+.pf-neg:hover, .pf-plan:hover { transform: translateY(-1px); box-shadow: var(--shadow, 0 6px 20px rgba(0,0,0,.08)); }
+.pf-nombre { font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-datos { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; }
+.pf-mal { color: var(--red); font-weight: 700; }
+.pf-uso { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pf-nota { background: var(--s2); border-radius: 8px; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-planes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.pf-precio { font-size: 26px; font-weight: 800; }
+.pf-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pf-ficha > div { display: flex; flex-direction: column; gap: 2px; background: var(--s2); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+.pf-h { margin: 18px 0 6px; font-size: 15px; }
+.pf-pagos { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 520px) { .pf-ficha { grid-template-columns: 1fr; } }

@@ -171,6 +171,23 @@ docker compose -f docker-compose.vps.yml up -d app
 La entrada y el registro muestran un botón verde que abre WhatsApp con un mensaje ya escrito.
 Si se deja vacío, el botón no aparece.
 
+## Tu módulo "Negocios y planes" (administrador de KiosFood)
+
+1. Regístrate en `/registro` con tu correo (crea un negocio cualquiera, p. ej. "KiosFood").
+2. En el `.env` del VPS pon tu correo (puedes poner varios separados por coma):
+   ```
+   PLATFORM_ADMIN_EMAILS=tucorreo@gmail.com
+   ```
+3. `docker compose -f docker-compose.vps.yml up -d app` y vuelve a entrar.
+
+Te aparece **Negocios y planes** en el menú (nadie más lo ve). Ahí ves todos los negocios
+registrados, su dueño, su plan, si están **en prueba / al día / vencidos / suspendidos** y cuánto
+usan el sistema. Puedes crear planes, registrar pagos (suman meses a "pagado hasta"), extender la
+prueba, dejar notas y **suspender** un negocio (su personal no puede entrar y sus QR muestran
+"menú no disponible"; al reactivarlo queda todo igual). Los negocios nuevos tienen
+`TRIAL_DAYS` días de prueba (14 por defecto). Por ahora el vencimiento es informativo: el sistema
+no bloquea solo a un negocio vencido, lo decides tú con "Suspender".
+
 ## Avisos con el teléfono bloqueado (notificaciones push)
 
 No hay que configurar nada: la primera vez el sistema crea sus claves y las guarda en la base de
