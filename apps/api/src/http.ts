@@ -22,6 +22,8 @@ export interface AuthUser {
   tenantId: string;
   role: Role;
   name: string;
+  /** versión de sesión del usuario (ver session.ts) */
+  tv?: number;
 }
 
 declare module '@fastify/jwt' {

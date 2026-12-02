@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from './db.js';
+import { SESSION_COOKIE, userFromToken } from './session.js';
 
 /**
  * Salas de Socket.IO:
@@ -22,10 +23,12 @@ export function attachRealtime(httpServer: HttpServer, app: FastifyInstance, ori
   io.on('connection', async (socket) => {
     const { token, qrToken } = (socket.handshake.auth ?? {}) as { token?: string; qrToken?: string };
     try {
-      if (token) {
-        const payload = app.jwt.verify<{ sub: string; tenantId: string }>(token);
-        const user = await prisma.user.findFirst({ where: { id: payload.sub, tenantId: payload.tenantId, active: true } });
-        if (!user) throw new Error('usuario inválido');
+      // personal: sesión de la cookie (o token explícito para clientes que no son el navegador)
+      const cookies = app.parseCookie(socket.handshake.headers.cookie ?? '');
+      const staffToken = token ?? cookies[SESSION_COOKIE];
+      if (staffToken && !qrToken) {
+        const user = await userFromToken(app, staffToken);
+        if (!user) throw new Error('sesión inválida');
         await socket.join(`tenant:${user.tenantId}`);
         socket.emit('ready', { scope: 'tenant' });
         return;

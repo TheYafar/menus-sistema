@@ -146,6 +146,9 @@ model User {
   name         String
   role         Role
   active       Boolean  @default(true)
+  /// Se incrementa al desactivar, cambiar rol o contraseña, o cerrar todas las sesiones:
+  /// invalida al instante todas las sesiones abiertas de ese usuario.
+  tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
 
   orders Order[]

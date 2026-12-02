@@ -1,4 +1,5 @@
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import jwt from '@fastify/jwt';
@@ -9,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { prisma } from './db.js';
 import { env } from './env.js';
 import { HttpError, errorHandler } from './http.js';
+import { registerAuth } from './session.js';
 import { noopRealtime, type Realtime } from './realtime.js';
 import { authRoutes } from './routes/auth.js';
 import { menuRoutes } from './routes/menu.js';
@@ -59,7 +61,8 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     crossOriginEmbedderPolicy: false,
   });
-  await app.register(cors, { origin: corsOrigin() });
+  await app.register(cors, { origin: corsOrigin(), credentials: true });
+  await app.register(cookie);
   if (opts.rateLimit ?? env.rateLimit) {
     // límite general por IP; las rutas sensibles tienen el suyo (login, registro, pedidos públicos)
     await app.register(rateLimit, {
@@ -79,11 +82,17 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
     });
   }
 
-  app.decorate('authenticate', async (req) => {
-    try {
-      await req.jwtVerify();
-    } catch {
-      throw new HttpError(401, 'Debes iniciar sesión');
+  registerAuth(app);
+
+  // Parámetros de la URL: solo el formato esperado. Lo demás se rechaza antes de tocar la base de datos.
+  //  - qrToken: el código del QR (base64url de 12 caracteres)
+  //  - id: identificadores (cuid de 25 caracteres)
+  app.addHook('preValidation', async (req) => {
+    const params = (req.params ?? {}) as Record<string, string>;
+    for (const [k, v] of Object.entries(params)) {
+      if (k === '*') continue;
+      const ok = k === 'qrToken' ? /^[A-Za-z0-9_-]{8,32}$/.test(v) : /^[a-z0-9]{8,40}$/.test(v);
+      if (!ok) throw new HttpError(404, 'No encontrado');
     }
   });
 

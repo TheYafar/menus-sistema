@@ -61,6 +61,18 @@ grep -q "^DOMAIN=$DOMINIO$" .env || aviso "El .env tiene otro DOMAIN: $(grep '^D
 
 paso "3. Construir y levantar KiosFood (la primera vez tarda unos minutos)"
 $COMPOSE up -d --build
+# PostgreSQL guarda la clave solo la PRIMERA vez que crea sus datos. Si el .env se regeneró
+# después, la clave no coincide (error P1000). Se sincroniza con la del .env (sin borrar datos).
+printf '  esperando a la base de datos'
+i=0
+until $COMPOSE exec -T postgres pg_isready -U mesaqr -d mesaqr >/dev/null 2>&1; do
+  i=$((i + 1)); [ $i -gt 40 ] && { echo; falla "La base de datos de KiosFood no arrancó"; }
+  printf '.'; sleep 3
+done
+echo
+$COMPOSE exec -T postgres sh -c 'psql -q -U mesaqr -d mesaqr -c "ALTER USER mesaqr WITH PASSWORD '\''$POSTGRES_PASSWORD'\'';"' >/dev/null
+ok "Clave de la base de datos sincronizada con el .env"
+$COMPOSE restart app >/dev/null
 printf '  esperando a que responda'
 i=0
 until curl -fs http://127.0.0.1:4100/health >/dev/null 2>&1; do

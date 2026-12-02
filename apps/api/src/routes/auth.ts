@@ -6,6 +6,9 @@ import { prisma } from '../db.js';
 import { HttpError, parse, type AuthUser } from '../http.js';
 import { toTenantDTO } from '../mappers.js';
 import { redondearTasa, vigente } from '../services/rates.js';
+import { clearSessionCookie, setSessionCookie, signSession } from '../session.js';
+
+export const BCRYPT_COST = 12;
 
 export function slugify(s: string): string {
   return s
@@ -37,8 +40,7 @@ const loginSchema = z.object({
 });
 
 export async function authRoutes(app: FastifyInstance) {
-  const sign = (u: { id: string; tenantId: string; role: AuthUser['role']; name: string }) =>
-    app.jwt.sign({ sub: u.id, tenantId: u.tenantId, role: u.role, name: u.name }, { expiresIn: '7d' });
+  const sign = (u: Parameters<typeof signSession>[1]) => signSession(app, u);
 
   /** Registra un negocio nuevo con su usuario dueño. */
   // límites por IP: evitan adivinar contraseñas y registros masivos (activos si hay rate limit)
@@ -50,7 +52,7 @@ export async function authRoutes(app: FastifyInstance) {
       throw new HttpError(409, 'Ya existe una cuenta con ese correo');
     }
     const slug = await uniqueSlug(slugify(body.businessName));
-    const passwordHash = await bcrypt.hash(body.password, 10);
+    const passwordHash = await bcrypt.hash(body.password, BCRYPT_COST);
     const bcv = await vigente();
     const tenant = await prisma.tenant.create({
       data: {
@@ -62,24 +64,45 @@ export async function authRoutes(app: FastifyInstance) {
       include: { users: true },
     });
     const user = tenant.users[0];
+    const token = sign(user);
+    setSessionCookie(reply, token);
     reply.status(201);
     return {
-      token: sign(user),
+      token,
       user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active },
       tenant: toTenantDTO(tenant),
     };
   });
 
-  app.post('/auth/login', limit(10, '5 minutes'), async (req): Promise<AuthResponse> => {
+  app.post('/auth/login', limit(10, '5 minutes'), async (req, reply): Promise<AuthResponse> => {
     const body = parse(loginSchema, req.body);
     const user = await prisma.user.findUnique({ where: { email: body.email }, include: { tenant: true } });
     const ok = user && user.active && (await bcrypt.compare(body.password, user.passwordHash));
     if (!user || !ok) throw new HttpError(401, 'Correo o contraseña incorrectos');
+    // contraseñas guardadas con un costo viejo se actualizan al entrar
+    if (bcrypt.getRounds(user.passwordHash) < BCRYPT_COST) {
+      await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(body.password, BCRYPT_COST) } });
+    }
+    const token = sign(user);
+    setSessionCookie(reply, token);
     return {
-      token: sign(user),
+      token,
       user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active },
       tenant: toTenantDTO(user.tenant),
     };
+  });
+
+  /** Cerrar sesión en este navegador. */
+  app.post('/auth/logout', async (_req, reply) => {
+    clearSessionCookie(reply);
+    return { ok: true };
+  });
+
+  /** Cerrar sesión en TODOS los dispositivos (si perdiste el teléfono o la tablet). */
+  app.post('/auth/logout-all', { onRequest: [app.authenticate] }, async (req, reply) => {
+    await prisma.user.update({ where: { id: req.user.sub }, data: { tokenVersion: { increment: 1 } } });
+    clearSessionCookie(reply);
+    return { ok: true };
   });
 
   app.get('/auth/me', { onRequest: [app.authenticate] }, async (req) => {

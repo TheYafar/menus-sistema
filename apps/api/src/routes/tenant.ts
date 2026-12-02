@@ -9,6 +9,7 @@ import { toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { aplicarATenants, estadoTasa } from '../services/rates.js';
 import { sniffImage, storage } from '../services/storage.js';
+import { BCRYPT_COST } from './auth.js';
 
 const tenantSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -77,7 +78,7 @@ export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
     const body = parse(userSchema, req.body);
     if (await prisma.user.findUnique({ where: { email: body.email } })) throw new HttpError(409, 'Ya existe una cuenta con ese correo');
     const u = await prisma.user.create({
-      data: { tenantId: req.user.tenantId, name: body.name, email: body.email, role: body.role, passwordHash: await bcrypt.hash(body.password, 10) },
+      data: { tenantId: req.user.tenantId, name: body.name, email: body.email, role: body.role, passwordHash: await bcrypt.hash(body.password, BCRYPT_COST) },
     });
     reply.status(201);
     return { id: u.id, name: u.name, email: u.email, role: u.role, active: u.active };
@@ -88,7 +89,9 @@ export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
     const u = await prisma.user.findFirst({ where: { id: req.params.id, tenantId: req.user.tenantId } });
     if (!u) throw notFound('Usuario');
     if (u.role === 'OWNER') throw forbidden('No se puede modificar al dueño desde aquí');
-    const upd = await prisma.user.update({ where: { id: u.id }, data: body });
+    // desactivar o cambiar el rol corta sus sesiones abiertas al instante
+    const cortar = body.active === false || (body.role !== undefined && body.role !== u.role);
+    const upd = await prisma.user.update({ where: { id: u.id }, data: { ...body, ...(cortar ? { tokenVersion: { increment: 1 } } : {}) } });
     return { id: upd.id, name: upd.name, email: upd.email, role: upd.role, active: upd.active };
   });
 
