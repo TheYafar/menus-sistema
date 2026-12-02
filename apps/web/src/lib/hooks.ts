@@ -31,18 +31,19 @@ export function useData<T>(loader: () => Promise<T>, deps: unknown[] = []) {
 }
 
 /**
- * Conexión en tiempo real. `auth` puede ser { token } (personal) o { qrToken } (cliente en una mesa).
+ * Conexión en tiempo real. `auth` puede ser { staff: true } (personal: usa la cookie de sesión)
+ * o { qrToken } (cliente en una mesa).
  * Llama a `onEvent(nombre, datos)` por cada evento y devuelve si está conectado.
  */
-export function useRealtime(auth: { token?: string | null; qrToken?: string } | null, onEvent: (event: string, payload: any) => void) {
+export function useRealtime(auth: { staff?: boolean; qrToken?: string } | null, onEvent: (event: string, payload: any) => void) {
   const [connected, setConnected] = useState(false);
   const handler = useRef(onEvent);
   handler.current = onEvent;
-  const key = auth ? `${auth.token ?? ''}|${auth.qrToken ?? ''}` : '';
+  const key = auth ? `${auth.staff ? 'staff' : ''}|${auth.qrToken ?? ''}` : '';
 
   useEffect(() => {
-    if (!auth || (!auth.token && !auth.qrToken)) return;
-    const socket: Socket = io({ path: '/socket.io', auth, transports: ['websocket', 'polling'] });
+    if (!auth || (!auth.staff && !auth.qrToken)) return;
+    const socket: Socket = io({ path: '/socket.io', auth: auth.qrToken ? { qrToken: auth.qrToken } : {}, withCredentials: true, transports: ['websocket', 'polling'] });
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
     // al reconectar después de un corte, recargar todo

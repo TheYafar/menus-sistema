@@ -34,7 +34,7 @@ const Ctx = createContext<PanelData | null>(null);
 
 /** Datos en vivo del local, compartidos por todas las pestañas del panel. */
 export function PanelProvider({ children }: { children: ReactNode }) {
-  const { token, signOut, user } = useAuth();
+  const { signOut, user } = useAuth();
   const can = (...roles: Role[]) => !!user && roles.includes(user.role);
   const isCash = can('OWNER', 'MANAGER', 'CASHIER');
   const isInv = can('OWNER', 'MANAGER');
@@ -53,7 +53,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setFresh((s) => { const n = new Set(s); n.delete(id); return n; }), 15000);
   };
 
-  const connected = useRealtime({ token }, (event, payload) => {
+  const connected = useRealtime({ staff: !!user }, (event, payload) => {
     switch (event) {
       case EVENTS.orderNew: {
         const o = payload as OrderDTO;

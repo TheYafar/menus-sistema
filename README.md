@@ -18,7 +18,7 @@ Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas 
 - Cada persona entra con su **rol**: Propietario, Encargado, Cajero, Mesonero o Cocina, y ve solo lo suyo.
 - Precios en **$ y Bs** con la **tasa del BCV automática** (solo el propietario la corrige a mano).
 
-Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · roles: [`docs/ROLES.md`](docs/ROLES.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
+Documentos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · seguridad: [`SEGURIDAD.md`](SEGURIDAD.md) · roles: [`docs/ROLES.md`](docs/ROLES.md) · mockups en [`docs/mockups/`](docs/mockups/) · capturas reales en [`docs/screenshots/`](docs/screenshots/)
 
 ## Estructura
 

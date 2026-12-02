@@ -203,7 +203,8 @@ También funciona con AWS S3 o MinIO (mismas variables).
 
 - **Un solo contenedor**: la web, la API y el tiempo real salen del mismo dominio (sin problemas de CORS).
 - **Migraciones automáticas** al arrancar y **apagado ordenado** (al actualizar no se corta un cobro a la mitad).
-- **Seguridad**: límite de intentos de inicio de sesión (10 cada 5 minutos por IP) y de registro;
+- **Seguridad** (detalle en `SEGURIDAD.md`): sesión en cookie httpOnly + Secure + SameSite=Strict con
+  protección anti-CSRF y corte inmediato al desactivar a alguien; límite de intentos de inicio de sesión (10 cada 5 minutos por IP) y de registro;
   límites en pedidos, pagos y llamados públicos; cabeceras de seguridad (CSP, HSTS, anti-iframe);
   CORS cerrado; secreto de sesión obligatorio de 32+ caracteres; las fotos se validan por su
   contenido real (no por la extensión).

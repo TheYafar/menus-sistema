@@ -1,54 +1,49 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AuthResponse, TenantPublicDTO, UserDTO } from '@mesaqr/shared';
-import { authApi, getToken, setToken } from '../lib/api';
+import { authApi } from '../lib/api';
 
 interface AuthState {
   user: UserDTO | null;
   tenant: TenantPublicDTO | null;
-  token: string | null;
   ready: boolean;
-  signIn: (r: AuthResponse) => void;
+  signIn: (r: Omit<AuthResponse, 'token'>) => void;
   signOut: () => void;
   setTenant: (t: TenantPublicDTO) => void;
 }
 
 const Ctx = createContext<AuthState | null>(null);
 
+/** Sesión del personal. La sesión vive en una cookie httpOnly: aquí solo se guarda quién es. */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setTok] = useState<string | null>(getToken());
   const [user, setUser] = useState<UserDTO | null>(null);
   const [tenant, setTenant] = useState<TenantPublicDTO | null>(null);
-  const [ready, setReady] = useState(!getToken());
+  const [ready, setReady] = useState(false);
+  // el menú del cliente no necesita sesión: no se consulta ahí
+  const esCliente = typeof window !== 'undefined' && window.location.pathname.startsWith('/m/');
 
+  const forget = useCallback(() => { setUser(null); setTenant(null); }, []);
   const signOut = useCallback(() => {
-    setToken(null);
-    setTok(null);
-    setUser(null);
-    setTenant(null);
-  }, []);
+    forget();
+    authApi.logout().catch(() => {});
+  }, [forget]);
 
   useEffect(() => {
-    if (!token) { setReady(true); return; }
+    if (esCliente) { setReady(true); return; }
     authApi.me()
       .then((r) => { setUser(r.user); setTenant(r.tenant); })
-      .catch(() => signOut())
+      .catch(() => forget())
       .finally(() => setReady(true));
-  }, [token, signOut]);
+  }, [esCliente, forget]);
 
   useEffect(() => {
-    const h = () => signOut();
+    const h = () => forget();
     window.addEventListener('mesaqr:logout', h);
     return () => window.removeEventListener('mesaqr:logout', h);
-  }, [signOut]);
+  }, [forget]);
 
-  const signIn = (r: AuthResponse) => {
-    setToken(r.token);
-    setTok(r.token);
-    setUser(r.user);
-    setTenant(r.tenant);
-  };
+  const signIn = (r: Omit<AuthResponse, 'token'>) => { setUser(r.user); setTenant(r.tenant); };
 
-  return <Ctx.Provider value={{ user, tenant, token, ready, signIn, signOut, setTenant }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, tenant, ready, signIn, signOut, setTenant }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

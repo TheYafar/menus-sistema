@@ -8,10 +8,12 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // changeOrigin: false conserva el Host del navegador (localhost:5173): el servidor lo usa
+    // para comprobar que los cambios vienen de esta misma página (protección anti-CSRF)
     proxy: {
-      '/api': API,
-      '/uploads': API,
-      '/socket.io': { target: API, ws: true },
+      '/api': { target: API, changeOrigin: false },
+      '/uploads': { target: API, changeOrigin: false },
+      '/socket.io': { target: API, ws: true, changeOrigin: false },
     },
   },
 });

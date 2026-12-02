@@ -1,19 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { TableDTO } from '@mesaqr/shared';
-import { api, fetchBlobUrl } from '../lib/api';
+import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { usePanel } from './PanelContext';
 
 function QrImage({ table, size = 150 }: { table: TableDTO; size?: number }) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let u: string | null = null;
-    fetchBlobUrl(`/tables/${table.id}/qr.svg`).then((x) => { u = x; setUrl(x); }).catch(() => setUrl(null));
-    return () => { if (u) URL.revokeObjectURL(u); };
-  }, [table.id, table.qrToken]);
+  // la cookie de sesión va sola con la imagen; el ?v= fuerza a recargar si se regenera el QR
   return (
     <div style={{ width: size, height: size, background: '#fff', borderRadius: 10, padding: 6 }}>
-      {url && <img src={url} alt={`QR ${table.name}`} style={{ width: '100%', height: '100%' }} />}
+      <img src={`/api/tables/${table.id}/qr.svg?v=${table.qrToken}`} alt={`QR ${table.name}`} style={{ width: '100%', height: '100%' }} />
     </div>
   );
 }

@@ -36,6 +36,17 @@ function rango(p: Preset): [string, string] {
 
 const MOV_LABEL: Record<string, string> = { GASTO: 'Gastos', RETIRO: 'Retiros', INGRESO: 'Ingresos' };
 
+/**
+ * Evita la "inyección de fórmulas" al abrir el CSV en Excel: un texto que empiece con
+ * = + - @ (o tabulador/retorno) se ejecutaría como fórmula. Se le antepone un apóstrofo.
+ * Los números (montos con coma) no se tocan.
+ */
+export function celdaSegura(c: string | number): string {
+  const s = String(c);
+  if (typeof c === 'number' || /^-?[\d.]+(,\d+)?$/.test(s)) return s;
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
 export function Reportes() {
   const { user } = useAuth();
   const isOwner = user?.role === 'OWNER';
@@ -66,7 +77,7 @@ export function Reportes() {
       ...r.cobrado.pagos.map((p) => [PAYMENT_METHODS[p.kind].label, p.count, formatCents(p.amountCents), p.currency === 'USD' ? '$' : 'Bs', formatCents(p.appliedUsdCents)]),
       ...(r.porDia.length ? [[], ['Fecha', 'Pedidos', 'Vendido $', ...(isOwner ? ['Ganancia $'] : [])], ...r.porDia.map((d) => [d.fecha, d.pedidos, formatCents(d.totalUsdCents), ...(isOwner ? [formatCents(d.gananciaUsdCents ?? 0)] : [])])] : []),
     ];
-    const csv = '﻿' + filas.map((f) => f.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const csv = '﻿' + filas.map((f) => f.map((c) => `"${celdaSegura(c).replace(/"/g, '""')}"`).join(';')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `ventas-${r.desde}-a-${r.hasta}.csv`;

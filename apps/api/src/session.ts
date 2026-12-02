@@ -69,7 +69,8 @@ function sameOrigin(req: FastifyRequest): boolean {
   if (!src) return false;
   try {
     const host = new URL(src).host;
-    if (host === req.headers.host) return true;
+    // req.host: el dominio pedido (detrás de Caddy, con TRUST_PROXY, respeta X-Forwarded-Host)
+    if (host === req.host || host === req.headers.host) return true;
     // orígenes configurados (ej. la web servida desde otro dominio)
     return env.corsOrigins.some((o) => new URL(o).host === host);
   } catch {
