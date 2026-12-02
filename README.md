@@ -106,10 +106,20 @@ pnpm test
 
 Las pruebas del servidor usan una base de datos aparte (`mesaqr_test`, o la que indiques en `TEST_DATABASE_URL`).
 Cubren el cálculo de precios con opciones, el flujo completo del pedido, los llamados, los roles y
-el **aislamiento entre negocios**.
+el **aislamiento entre negocios**. `apps/api/test/qr-locales.test.ts` levanta el servidor con
+conexiones en vivo y comprueba, con dos locales que tienen una "Mesa 1", que el QR de cada mesa
+abre SU local y que pedidos, llamados y avisos llegan solo a ese local.
 
 Recorrido en navegador real (con API y web corriendo y los datos de demo cargados):
 
 ```bash
 node apps/web/e2e/demo.mjs <qr-mesa-el-chamo> <qr-mesa-la-reina>
+```
+
+QR y llamados al mesonero con teléfonos simulados (cada QR abre su local; el aviso a pantalla
+completa y el sonido llegan solo al mesonero de ese local; "Voy para allá"; pedir la cuenta;
+teléfono con el audio bloqueado):
+
+```bash
+pnpm e2e:llamados
 ```

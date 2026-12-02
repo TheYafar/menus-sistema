@@ -92,7 +92,7 @@ export function toOrderDTO(o: OrderRow): OrderDTO {
   };
 }
 
-export function toCallDTO(c: { id: string; kind: 'WAITER' | 'BILL'; message: string | null; status: 'PENDING' | 'ATTENDED'; tableId: string; createdAt: Date; table: { name: string } }): ServiceCallDTO {
+export function toCallDTO(c: { id: string; kind: 'WAITER' | 'BILL'; message: string | null; status: 'PENDING' | 'ATTENDED'; tableId: string; createdAt: Date; table: { name: string; zone?: string | null } }): ServiceCallDTO {
   return {
     id: c.id,
     kind: c.kind,
@@ -100,6 +100,7 @@ export function toCallDTO(c: { id: string; kind: 'WAITER' | 'BILL'; message: str
     status: c.status,
     tableId: c.tableId,
     tableName: c.table.name,
+    tableZone: c.table.zone ?? null,
     createdAt: c.createdAt.toISOString(),
   };
 }

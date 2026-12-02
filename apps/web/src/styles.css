@@ -263,3 +263,5 @@ img { display: block; max-width: 100%; }
 .ing.off .ing-ic { background: var(--red); }
 .ing.locked { background: var(--s2); color: var(--tx2); border-color: var(--line); cursor: default; opacity: 1; }
 .ing.locked .ing-ic { background: transparent; font-size: 12px; }
+.pimg-ill { width: 82%; height: 82%; display: grid; place-items: center; filter: drop-shadow(0 3px 4px rgba(80, 20, 0, .25)); }
+.pimg-ill svg { width: 100%; height: 100%; }

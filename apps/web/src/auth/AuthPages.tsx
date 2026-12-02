@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, api, authApi } from '../lib/api';
 import { Ic, P } from '../components/icons';
-import { Arepa, Hamburguesa, Jugo, Papas, Pizza } from './Comidas';
+import { Arepa, Hamburguesa, Jugo, Papas, Pizza } from '../components/comidas';
 import { useAuth } from './AuthContext';
 
 

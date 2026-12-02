@@ -88,7 +88,7 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
   app.get('/calls', staff, async (req) => {
     const calls = await prisma.serviceCall.findMany({
       where: { tenantId: req.user.tenantId, status: 'PENDING' },
-      include: { table: { select: { name: true } } },
+      include: { table: { select: { name: true, zone: true } } },
       orderBy: { createdAt: 'asc' },
     });
     return calls.map(toCallDTO);
@@ -101,7 +101,7 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
       data: { status: 'ATTENDED', attendedAt: new Date() },
     });
     if (!r.count) throw notFound('Llamado');
-    const call = await prisma.serviceCall.findUniqueOrThrow({ where: { id: req.params.id }, include: { table: { select: { name: true } } } });
+    const call = await prisma.serviceCall.findUniqueOrThrow({ where: { id: req.params.id }, include: { table: { select: { name: true, zone: true } } } });
     const dto = toCallDTO(call);
     rt.toTenant(tenantId, EVENTS.callUpdated, dto);
     rt.toTable(call.tableId, EVENTS.callUpdated, dto);

@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { EVENTS, PAYMENT_METHODS, fmtUsd, type CategoryDTO, type InventoryItemDTO, type OrderDTO, type PaymentDTO, type Role, type ServiceCallDTO, type TableDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
-import { beep, useData, useRealtime, useToast } from '../lib/hooks';
+import { useData, useRealtime, useToast } from '../lib/hooks';
+import { desbloquearConPrimerToque, sonar } from '../lib/alarma';
 import { useAuth } from '../auth/AuthContext';
 
 export type MenuCategory = CategoryDTO & { active: boolean; sortOrder: number };
@@ -53,12 +54,15 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setFresh((s) => { const n = new Set(s); n.delete(id); return n; }), 15000);
   };
 
+  // el audio del teléfono se activa con el primer toque en la pantalla
+  useEffect(() => desbloquearConPrimerToque(), []);
+
   const connected = useRealtime({ staff: !!user }, (event, payload) => {
     switch (event) {
       case EVENTS.orderNew: {
         const o = payload as OrderDTO;
         markFresh(o.id);
-        if (soundOn) beep(2);
+        if (soundOn) sonar('pedido');
         show(`Nuevo pedido #${o.number} · ${o.tableName ?? ''}`, 'info');
         orders.reload();
         break;
@@ -69,7 +73,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       case EVENTS.callNew: {
         const c = payload as ServiceCallDTO;
         markFresh(c.id);
-        if (soundOn) beep(3);
+        // el sonido de los llamados lo maneja <Llamados> según el rol y el equipo
         show(c.kind === 'BILL' ? `${c.tableName} pidió la cuenta` : `${c.tableName} llamó al mesonero`, 'info');
         calls.reload();
         break;
@@ -87,7 +91,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
         const p = payload as PaymentDTO;
         markFresh(p.id);
         if (isCash) {
-          if (soundOn) beep(3);
+          if (soundOn) sonar('pago');
           show(`${p.tableName} reportó ${PAYMENT_METHODS[p.kind].label} · ${fmtUsd(p.appliedUsdCents)}`, 'info');
         }
         payments.reload();

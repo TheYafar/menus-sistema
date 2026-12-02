@@ -76,4 +76,28 @@ export function Jugo() {
   );
 }
 
-export const COMIDAS = [Hamburguesa, Pizza, Arepa, Papas, Jugo];
+export function Perro() {
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden>
+      <path d="M14 66c0-10 8-16 18-16h56c10 0 18 6 18 16 0 12-10 20-22 20H36c-12 0-22-8-22-20z" fill="#F2B45A" />
+      <rect x="10" y="50" width="100" height="18" rx="9" fill="#C8553D" />
+      <path d="M18 56c8-6 14 6 22 0s14 6 22 0 14 6 22 0 14 6 20 0" stroke="#FFD23F" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M22 66h76" stroke="#4FBF68" strokeWidth="5" strokeLinecap="round" />
+      <path d="M20 70c4 10 14 14 24 14h32c10 0 20-4 24-14" fill="#E79B40" />
+    </svg>
+  );
+}
+
+export const COMIDAS = [Hamburguesa, Pizza, Arepa, Papas, Jugo, Perro];
+
+/** Elige una ilustración según el nombre del producto (o null si no hay una que encaje). */
+export function comidaPara(nombre: string) {
+  const n = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/hamburg|burger/.test(n)) return Hamburguesa;
+  if (/pizza/.test(n)) return Pizza;
+  if (/perro|hot ?dog|polaco/.test(n)) return Perro;
+  if (/arepa|pepiada|domino|pelua|catira|cachapa/.test(n)) return Arepa;
+  if (/papa|frita/.test(n)) return Papas;
+  if (/jugo|refresco|malta|batido|limonada|bebida|merengada|soda|agua|te |cafe/.test(n)) return Jugo;
+  return null;
+}

@@ -95,7 +95,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     // evita spam: un solo llamado pendiente de cada tipo por mesa
     const pending = await prisma.serviceCall.findFirst({
       where: { tenantId: table.tenantId, tableId: table.id, kind: body.kind, status: 'PENDING' },
-      include: { table: { select: { name: true } } },
+      include: { table: { select: { name: true, zone: true } } },
     });
     if (pending) return toCallDTO(pending);
 
@@ -107,7 +107,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     }
     const call = await prisma.serviceCall.create({
       data: { tenantId: table.tenantId, tableId: table.id, sessionId: session.id, kind: body.kind, message: body.message || null },
-      include: { table: { select: { name: true } } },
+      include: { table: { select: { name: true, zone: true } } },
     });
     const dto = toCallDTO(call);
     rt.toTenant(table.tenantId, EVENTS.callNew, dto);

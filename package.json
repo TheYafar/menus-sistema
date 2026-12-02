@@ -10,6 +10,7 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "db:migrate": "pnpm --filter @mesaqr/api db:migrate",
-    "db:seed": "pnpm --filter @mesaqr/api db:seed"
+    "db:seed": "pnpm --filter @mesaqr/api db:seed",
+    "e2e:llamados": "node apps/web/e2e/qr-y-llamados.cjs"
   }
 }

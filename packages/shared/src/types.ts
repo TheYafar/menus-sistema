@@ -79,7 +79,7 @@ export interface OrderDTO {
 }
 export interface ServiceCallDTO {
   id: string; kind: CallKind; message: string | null; status: 'PENDING' | 'ATTENDED';
-  tableId: string; tableName: string; createdAt: string;
+  tableId: string; tableName: string; tableZone: string | null; createdAt: string;
 }
 export interface TableDTO {
   id: string; name: string; zone: string | null; qrToken: string; active: boolean; sortOrder: number;

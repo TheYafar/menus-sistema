@@ -5,6 +5,7 @@ import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
 import { Toast } from '../components/ui';
 import { PanelProvider, usePanel } from './PanelContext';
+import { Llamados, useRecibeLlamados } from './Llamados';
 import './panel.css';
 
 const ADMIN: Role[] = ['OWNER', 'MANAGER'];
@@ -70,6 +71,15 @@ export function PanelLayout() {
   );
 }
 
+function InterruptorLlamados({ recibe, setRecibe }: { recibe: boolean; setRecibe: (v: boolean) => void }) {
+  return (
+    <label className="ll-toggle">
+      <span><b>Avisos de las mesas en este equipo</b><span className="xs muted">{recibe ? 'Pantalla completa y sonido hasta atenderlos' : 'Solo una campana; se ven en Sala'}</span></span>
+      <button type="button" role="switch" aria-checked={recibe} className={`switch ${recibe ? 'on' : ''}`} onClick={() => setRecibe(!recibe)} />
+    </label>
+  );
+}
+
 const Badge = ({ n }: { n?: number }) => (n ? <i className="nbadge">{n > 99 ? '99+' : n}</i> : null);
 
 function Shell() {
@@ -77,6 +87,8 @@ function Shell() {
   const { orders, calls, payments, lowStock, connected, soundOn, setSoundOn, toast } = usePanel();
   const { pathname } = useLocation();
   const [mas, setMas] = useState(false);
+  const [recibe, setRecibe] = useRecibeLlamados(user?.role);
+  const modoLlamados = user?.role === 'KITCHEN' ? 'nada' : recibe ? 'completo' : 'suave';
   const badges: Record<string, number> = {
     resumen: orders.filter((o) => o.status === 'RECEIVED').length,
     sala: calls.length,
@@ -129,6 +141,7 @@ function Shell() {
             );
           })}
         </nav>
+        {user?.role !== 'KITCHEN' && <InterruptorLlamados recibe={recibe} setRecibe={setRecibe} />}
         <div className="ps-user">
           <span className="ps-av">{user?.name.charAt(0).toUpperCase()}</span>
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -188,6 +201,7 @@ function Shell() {
                 </NavLink>
               ))}
             </div>}
+            {user?.role !== 'KITCHEN' && <div style={{ marginTop: extra.length ? 12 : 0 }}><InterruptorLlamados recibe={recibe} setRecibe={setRecibe} /></div>}
             <div className="pmas-user">
               <span className="ps-av">{user?.name.charAt(0).toUpperCase()}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -199,6 +213,7 @@ function Shell() {
           </div>
         </div>
       )}
+      <Llamados modo={modoLlamados} />
       <Toast toast={toast} />
     </div>
   );
