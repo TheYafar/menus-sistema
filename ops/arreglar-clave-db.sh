@@ -29,11 +29,11 @@ env | grep -q '^POSTGRES_PASSWORD=' && aviso "Tu terminal tiene una variable POS
 $COMPOSE exec -T -e NUEVA="$PW_APP" postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U mesaqr -d mesaqr -c "ALTER USER mesaqr WITH PASSWORD '\''$NUEVA'\'';"' >/dev/null
 ok "Clave de la base de datos = clave de la app"
 
-# comprobar por la red de Docker (host "postgres"), que exige la clave como la app
-if $COMPOSE exec -T -e PGPASSWORD="$PW_APP" postgres psql -h postgres -U mesaqr -d mesaqr -tAc 'select 1' >/dev/null 2>&1; then
+# comprobar por la red de Docker con el mismo nombre que usa la app (kiosfood-db), que exige la clave
+if $COMPOSE exec -T -e PGPASSWORD="$PW_APP" postgres psql -h kiosfood-db -U mesaqr -d mesaqr -tAc 'select 1' >/dev/null 2>&1; then
   ok "Comprobado: la base de datos acepta la clave de la app"
 else
-  $COMPOSE exec -T -e PGPASSWORD="$PW_APP" postgres psql -h postgres -U mesaqr -d mesaqr -tAc 'select 1' || true
+  $COMPOSE exec -T -e PGPASSWORD="$PW_APP" postgres psql -h kiosfood-db -U mesaqr -d mesaqr -tAc 'select 1' || true
   falla "La base de datos sigue sin aceptar la clave. Pega lo de arriba en el chat."
 fi
 $COMPOSE restart app >/dev/null

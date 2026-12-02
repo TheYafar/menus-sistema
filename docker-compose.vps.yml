@@ -26,7 +26,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    networks: [interna]
+    # nombre único: en la red del Caddy, KiosPOS también tiene un servicio llamado "postgres",
+    # y la app (que está en las dos redes) podía terminar hablando con la base de datos de KiosPOS
+    networks:
+      interna:
+        aliases: [kiosfood-db]
 
   app:
     build: .
@@ -36,7 +40,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     environment:
-      DATABASE_URL: postgresql://mesaqr:${POSTGRES_PASSWORD}@postgres:5432/mesaqr
+      DATABASE_URL: postgresql://mesaqr:${POSTGRES_PASSWORD}@kiosfood-db:5432/mesaqr
       JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
       PUBLIC_WEB_URL: https://${DOMAIN:?Falta DOMAIN en .env}
       TRUST_PROXY: "1"
