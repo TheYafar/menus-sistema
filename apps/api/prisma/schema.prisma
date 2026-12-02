@@ -135,6 +135,7 @@ model Tenant {
   sessions   TableSession[]
   orders     Order[]
   calls      ServiceCall[]
+  pushSubs   PushSubscription[]
 }
 
 model User {
@@ -151,7 +152,8 @@ model User {
   tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
 
-  orders Order[]
+  orders   Order[]
+  pushSubs PushSubscription[]
 
   @@index([tenantId])
 }
@@ -534,4 +536,30 @@ model ServiceCall {
   attendedAt DateTime?
 
   @@index([tenantId, status])
+}
+
+/// Teléfono o computadora de un empleado que aceptó recibir notificaciones push
+/// (llamados de las mesas aunque el teléfono esté bloqueado).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// dirección del servicio de notificaciones del navegador (única por equipo y navegador)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  lastOkAt  DateTime?
+
+  @@index([tenantId])
+  @@index([userId])
+}
+
+/// Ajustes de la plataforma que se crean solos (ej. las claves VAPID de las notificaciones).
+model AppSetting {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now())
 }

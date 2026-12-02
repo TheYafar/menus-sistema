@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Toast } from '../components/ui';
 import { PanelProvider, usePanel } from './PanelContext';
 import { Llamados, useRecibeLlamados } from './Llamados';
+import { probarPush, renovarPush, usePush, type EstadoPush } from '../lib/push';
 import './panel.css';
 
 const ADMIN: Role[] = ['OWNER', 'MANAGER'];
@@ -71,12 +72,45 @@ export function PanelLayout() {
   );
 }
 
+const TEXTO_PUSH: Record<EstadoPush, string> = {
+  activo: 'También con el teléfono bloqueado',
+  inactivo: 'Con el teléfono bloqueado no llegan todavía',
+  bloqueado: 'Las notificaciones están bloqueadas: permítelas en los ajustes del navegador para este sitio',
+  'ios-instalar': 'En iPhone: toca Compartir → "Agregar a inicio" y abre KiosFood desde ese ícono para recibirlos con el teléfono bloqueado',
+  'no-soportado': 'Este navegador no permite avisos con el teléfono bloqueado (usa Chrome en Android)',
+};
+
 function InterruptorLlamados({ recibe, setRecibe }: { recibe: boolean; setRecibe: (v: boolean) => void }) {
+  const push = usePush();
+  const { show } = usePanel();
+  const [ocupado, setOcupado] = useState(false);
+  const activar = async () => {
+    try {
+      const e = await push.activar();
+      if (e === 'activo') show('Listo: los llamados llegan aunque el teléfono esté bloqueado');
+    } catch (e) { show(`No se pudieron activar los avisos del teléfono bloqueado (${(e as Error).message})`, 'err'); }
+  };
+  const cambiar = async () => {
+    const n = !recibe;
+    setRecibe(n);
+    setOcupado(true);
+    try { if (n) await activar(); else await push.desactivar(); } finally { setOcupado(false); }
+  };
   return (
-    <label className="ll-toggle">
-      <span><b>Avisos de las mesas en este equipo</b><span className="xs muted">{recibe ? 'Pantalla completa y sonido hasta atenderlos' : 'Solo una campana; se ven en Sala'}</span></span>
-      <button type="button" role="switch" aria-checked={recibe} className={`switch ${recibe ? 'on' : ''}`} onClick={() => setRecibe(!recibe)} />
-    </label>
+    <div className="ll-toggle">
+      <div className="ll-toggle-row" onClick={cambiar} role="presentation">
+        <span><b>Avisos de las mesas en este equipo</b><span className="xs muted">{recibe ? 'Pantalla completa y sonido hasta atenderlos' : 'Solo una campana; se ven en Sala'}</span></span>
+        <button type="button" role="switch" aria-checked={recibe} aria-label="Avisos de las mesas en este equipo" disabled={ocupado} className={`switch ${recibe ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); void cambiar(); }} />
+      </div>
+      {recibe && push.estado && (
+        <div className={`ll-push ${push.estado === 'activo' ? 'ok' : ''}`}>
+          <Ic d={push.estado === 'activo' ? 'check' : 'bell'} size={14} />
+          <span>{TEXTO_PUSH[push.estado]}</span>
+          {push.estado === 'inactivo' && <button className="btn sm" disabled={ocupado} onClick={async () => { setOcupado(true); try { await activar(); } finally { setOcupado(false); } }}>Activar</button>}
+          {push.estado === 'activo' && <button className="btn sm ghost" onClick={() => probarPush().then(() => show('Enviado: debe llegar una notificación de prueba'), (e) => show((e as Error).message, 'err'))}>Probar</button>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -105,6 +139,8 @@ function Shell() {
   const extra = tabs.length <= 5 ? [] : tabs.slice(4);
   const enExtra = extra.some((t) => t.to === current);
   useEffect(() => { setMas(false); }, [pathname]);
+  // si este equipo ya tenía avisos, quedan a nombre de quien entró
+  useEffect(() => { void renovarPush(); }, [user?.id]);
   useEffect(() => { document.title = `${actual?.label ?? 'Panel'} · ${tenant?.name ?? 'KiosFood'}`; }, [actual, tenant?.name]);
 
   const tasa = <span className="pt-rate num" title="Tasa con la que se cobra hoy">{tenant?.rateBsCents ? <><span className="muted">Bs</span> {formatCents(tenant.rateBsCents)}</> : 'Sin tasa'}</span>;

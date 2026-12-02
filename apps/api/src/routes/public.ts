@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { EVENTS, type PublicMenuDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { env } from '../env.js';
+import { avisarLlamado } from '../services/push.js';
 import { HttpError, notFound, parse } from '../http.js';
 import { productInclude, toCategoryDTO, toCallDTO, toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
@@ -111,6 +112,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     });
     const dto = toCallDTO(call);
     rt.toTenant(table.tenantId, EVENTS.callNew, dto);
+    void avisarLlamado(table.tenantId, dto);
     rt.toTenant(table.tenantId, EVENTS.tableUpdated, { tableId: table.id });
     reply.status(201);
     return dto;

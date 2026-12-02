@@ -7,6 +7,7 @@ import { badRequest, forbidden, notFound, parse, requireRole } from '../http.js'
 import { orderInclude, toCallDTO, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { createOrder } from '../services/orders.js';
+import { cerrarLlamado } from '../services/push.js';
 import { afterStockChange, returnForOrder } from '../services/inventory.js';
 import { newOrderSchema } from './public.js';
 
@@ -105,6 +106,7 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
     const dto = toCallDTO(call);
     rt.toTenant(tenantId, EVENTS.callUpdated, dto);
     rt.toTable(call.tableId, EVENTS.callUpdated, dto);
+    void cerrarLlamado(tenantId, dto);
     return dto;
   });
 }

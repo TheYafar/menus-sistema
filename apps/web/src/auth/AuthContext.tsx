@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { desactivarPush } from '../lib/push';
 import type { AuthResponse, TenantPublicDTO, UserDTO } from '@mesaqr/shared';
 import { authApi } from '../lib/api';
 
@@ -23,8 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const forget = useCallback(() => { setUser(null); setTenant(null); }, []);
   const signOut = useCallback(() => {
-    forget();
-    authApi.logout().catch(() => {});
+    // este equipo deja de recibir avisos de este usuario (antes de cerrar la sesión)
+    void desactivarPush().catch(() => {}).finally(() => { forget(); authApi.logout().catch(() => {}); });
   }, [forget]);
 
   useEffect(() => {

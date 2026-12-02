@@ -283,5 +283,10 @@ kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; 
 .ll-audio { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 45; display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: 13px 16px; border-radius: 14px; background: #FFC23D; color: #3b2400; font-size: 14px; box-shadow: 0 10px 26px rgba(120, 70, 0, .3); }
 @media (min-width: 900px) { .ll-audio { left: auto; right: 22px; bottom: 22px; max-width: 420px; } }
-.ll-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--s2); cursor: pointer; }
-.ll-toggle > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ll-toggle { padding: 10px 12px; border-radius: 12px; background: var(--s2); }
+.ll-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.ll-toggle-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ll-push { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--tx2); }
+.ll-push span { flex: 1; }
+.ll-push.ok { color: var(--teal); font-weight: 700; }
+.ll-push .btn { flex: none; }

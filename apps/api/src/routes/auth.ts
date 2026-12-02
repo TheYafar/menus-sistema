@@ -101,6 +101,8 @@ export async function authRoutes(app: FastifyInstance) {
   /** Cerrar sesión en TODOS los dispositivos (si perdiste el teléfono o la tablet). */
   app.post('/auth/logout-all', { onRequest: [app.authenticate] }, async (req, reply) => {
     await prisma.user.update({ where: { id: req.user.sub }, data: { tokenVersion: { increment: 1 } } });
+    // un teléfono perdido tampoco debe seguir recibiendo los avisos
+    await prisma.pushSubscription.deleteMany({ where: { userId: req.user.sub } });
     clearSessionCookie(reply);
     return { ok: true };
   });

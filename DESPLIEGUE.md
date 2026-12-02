@@ -171,6 +171,22 @@ docker compose -f docker-compose.vps.yml up -d app
 La entrada y el registro muestran un botón verde que abre WhatsApp con un mensaje ya escrito.
 Si se deja vacío, el botón no aparece.
 
+## Avisos con el teléfono bloqueado (notificaciones push)
+
+No hay que configurar nada: la primera vez el sistema crea sus claves y las guarda en la base de
+datos (si borras la base con `down -v`, cada mesonero tiene que volver a tocar **Activar**).
+Si prefieres fijarlas tú, pon `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en el `.env`
+(se generan con `npx web-push generate-vapid-keys`).
+
+Cada mesonero, en su teléfono: **Más → Avisos de las mesas en este equipo → Activar**, aceptar
+el permiso y tocar **Probar**.
+
+- **Android (Chrome):** funciona desde el navegador, también con la pantalla apagada.
+- **iPhone (iOS 16.4 o más nuevo):** solo si el panel se instala: en Safari, **Compartir →
+  Agregar a inicio**, y abrir KiosFood desde ese ícono. Si el iPhone está en modo silencio, la
+  notificación llega pero no suena.
+- Requiere HTTPS (el dominio de duckdns con Caddy ya lo tiene).
+
 ## Fotos en Cloudflare R2 (recomendado)
 
 Sin configurar nada, las fotos se guardan en el disco del servidor (volumen `uploads`, incluido en

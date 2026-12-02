@@ -1,0 +1,108 @@
+/**
+ * Notificaciones push (Web Push): avisan al personal aunque el teléfono esté bloqueado o la
+ * página cerrada.
+ *
+ * - Las claves VAPID (con las que el servidor firma las notificaciones) se toman de las
+ *   variables VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY; si no están, se crean solas la primera vez
+ *   y se guardan en la base de datos, así no cambian al reiniciar.
+ * - Cada equipo que activa los avisos guarda su "suscripción" (dirección del servicio de
+ *   notificaciones del navegador). Se envía solo a los equipos del MISMO negocio, de usuarios
+ *   activos y que no son de cocina.
+ * - Si el servicio responde que la suscripción ya no existe (404/410), se borra.
+ * - Nunca hace fallar la petición que la dispara: si algo sale mal, solo se registra.
+ */
+import webpush from 'web-push';
+import type { ServiceCallDTO } from '@mesaqr/shared';
+import { prisma } from '../db.js';
+
+interface Claves { publicKey: string; privateKey: string }
+let claves: Promise<Claves> | null = null;
+
+/** Claves VAPID (de las variables de entorno o creadas y guardadas la primera vez). */
+export function clavesVapid(): Promise<Claves> {
+  if (!claves) {
+    claves = (async () => {
+      const pub = process.env.VAPID_PUBLIC_KEY; const priv = process.env.VAPID_PRIVATE_KEY;
+      if (pub && priv) return { publicKey: pub, privateKey: priv };
+      const guardada = await prisma.appSetting.findUnique({ where: { key: 'vapid' } });
+      if (guardada) return JSON.parse(guardada.value) as Claves;
+      const nuevas = webpush.generateVAPIDKeys();
+      // si dos procesos arrancan a la vez, gana el primero que guarda
+      await prisma.appSetting.upsert({ where: { key: 'vapid' }, create: { key: 'vapid', value: JSON.stringify(nuevas) }, update: {} });
+      const final = await prisma.appSetting.findUniqueOrThrow({ where: { key: 'vapid' } });
+      return JSON.parse(final.value) as Claves;
+    })().catch((e) => { claves = null; throw e; });
+  }
+  return claves;
+}
+
+export interface Aviso {
+  title: string;
+  body: string;
+  /** misma etiqueta = reemplaza a la notificación anterior (y permite cerrarla) */
+  tag: string;
+  url: string;
+  kind?: 'WAITER' | 'BILL';
+  /** si es true, el teléfono cierra la notificación con esa etiqueta en vez de mostrar una */
+  cerrar?: boolean;
+}
+
+type Enviar = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, datos: string, opciones: webpush.RequestOptions) => Promise<unknown>;
+let enviar: Enviar = (sub, datos, opciones) => webpush.sendNotification(sub, datos, opciones);
+/** Para las pruebas: reemplaza el envío real. */
+export function usarEnviador(f: Enviar) { enviar = f; }
+
+const SUJETO = process.env.VAPID_SUBJECT || `mailto:soporte@${(process.env.PUBLIC_WEB_URL ?? 'http://localhost').replace(/^https?:\/\//, '').replace(/[:/].*$/, '') || 'localhost'}`;
+
+/** Envía un aviso a los equipos del personal de un negocio (menos cocina). */
+export async function avisarAlPersonal(tenantId: string, aviso: Aviso, soloUsuario?: string) {
+  try {
+    const subs = await prisma.pushSubscription.findMany({
+      where: { tenantId, ...(soloUsuario ? { userId: soloUsuario } : {}), user: { active: true, role: { not: 'KITCHEN' } } },
+      select: { id: true, endpoint: true, p256dh: true, auth: true },
+    });
+    if (!subs.length) return { enviados: 0 };
+    const { publicKey, privateKey } = await clavesVapid();
+    const opciones: webpush.RequestOptions = {
+      vapidDetails: { subject: SUJETO, publicKey, privateKey },
+      TTL: aviso.cerrar ? 60 : 300, // un llamado de hace más de 5 minutos ya no sirve
+      urgency: 'high',
+      topic: aviso.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32),
+    };
+    const datos = JSON.stringify(aviso);
+    let enviados = 0;
+    await Promise.all(subs.map(async (s) => {
+      try {
+        await enviar({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, datos, opciones);
+        enviados++;
+        await prisma.pushSubscription.update({ where: { id: s.id }, data: { lastOkAt: new Date() } }).catch(() => {});
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await prisma.pushSubscription.delete({ where: { id: s.id } }).catch(() => {});
+        else console.warn(`[push] no se pudo enviar (${code ?? (e as Error).message})`);
+      }
+    }));
+    return { enviados };
+  } catch (e) {
+    console.warn('[push] error:', (e as Error).message);
+    return { enviados: 0 };
+  }
+}
+
+const que = (c: ServiceCallDTO) => (c.kind === 'BILL' ? 'Pide la cuenta' : 'Llama al mesonero');
+
+/** Una mesa llamó o pidió la cuenta. */
+export function avisarLlamado(tenantId: string, c: ServiceCallDTO) {
+  return avisarAlPersonal(tenantId, {
+    title: `${c.tableName}${c.tableZone ? ` · ${c.tableZone}` : ''}`,
+    body: c.message ? `${que(c)}: “${c.message}”` : que(c),
+    tag: `llamado-${c.id}`,
+    url: `/panel/sala?mesa=${c.tableId}`,
+    kind: c.kind,
+  });
+}
+
+/** Ya lo atendieron: se quita la notificación de los demás teléfonos. */
+export function cerrarLlamado(tenantId: string, c: ServiceCallDTO) {
+  return avisarAlPersonal(tenantId, { title: `${c.tableName} ✓`, body: 'Ya la están atendiendo', tag: `llamado-${c.id}`, url: '/panel/sala', cerrar: true });
+}
