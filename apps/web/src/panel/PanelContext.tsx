@@ -69,11 +69,14 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       }
       case EVENTS.orderUpdated: {
         const o = payload as OrderDTO;
-        // la cocina terminó: suena para que el mesonero lo lleve
-        if (o.status === 'READY' && user?.role !== 'KITCHEN') {
+        // la cocina terminó: SOLO al mesonero le suena y le sale el aviso (es quien lo lleva).
+        // Al dueño, encargado o caja no les suena: lo ven en Sala, en "Listos para llevar".
+        if (o.status === 'READY') {
           markFresh(o.id);
-          if (soundOn) sonar('pedido');
-          show(`Listo para llevar: ${o.tableName ?? 'Para llevar'} · #${o.number}`, 'info');
+          if (user?.role === 'WAITER') {
+            if (soundOn) sonar('listo');
+            show(`Listo para llevar: ${o.tableName ?? 'Para llevar'} · #${o.number}`, 'info');
+          }
         }
         orders.reload();
         break;

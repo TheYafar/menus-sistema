@@ -112,6 +112,8 @@ describe('push', () => {
     const o = (await app.inject({ method: 'POST', url: `/api/public/t/${A.mesa.qrToken}/orders`, payload: { items: [{ productId: prod.id, qty: 2 }] } })).json();
     const estado = (token: string, status: string) => app.inject({ method: 'PATCH', url: `/api/orders/${o.id}/status`, headers: auth(token), payload: { status } });
     expect((await estado(A.cocina, 'PREPARING')).statusCode).toBe(200);
+    // el dueño también tiene avisos activados: el "listo" NO le llega (solo al mesonero)
+    await suscribir(A.token, sub('a-dueno'));
     enviados.length = 0;
     expect((await estado(A.cocina, 'READY')).statusCode).toBe(200);
     await hasta(() => enviados.length > 0); await esperar(100);

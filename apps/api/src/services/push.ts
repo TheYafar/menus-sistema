@@ -12,7 +12,7 @@
  * - Nunca hace fallar la petición que la dispara: si algo sale mal, solo se registra.
  */
 import webpush from 'web-push';
-import type { OrderDTO, ServiceCallDTO } from '@mesaqr/shared';
+import type { OrderDTO, Role, ServiceCallDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 
 interface Claves { publicKey: string; privateKey: string }
@@ -55,10 +55,10 @@ export function usarEnviador(f: Enviar) { enviar = f; }
 const SUJETO = process.env.VAPID_SUBJECT || `mailto:soporte@${(process.env.PUBLIC_WEB_URL ?? 'http://localhost').replace(/^https?:\/\//, '').replace(/[:/].*$/, '') || 'localhost'}`;
 
 /** Envía un aviso a los equipos del personal de un negocio (menos cocina). */
-export async function avisarAlPersonal(tenantId: string, aviso: Aviso, soloUsuario?: string) {
+export async function avisarAlPersonal(tenantId: string, aviso: Aviso, soloUsuario?: string, soloRoles?: Role[]) {
   try {
     const subs = await prisma.pushSubscription.findMany({
-      where: { tenantId, ...(soloUsuario ? { userId: soloUsuario } : {}), user: { active: true, role: { not: 'KITCHEN' } } },
+      where: { tenantId, ...(soloUsuario ? { userId: soloUsuario } : {}), user: { active: true, role: soloRoles ? { in: soloRoles } : { not: 'KITCHEN' } } },
       select: { id: true, endpoint: true, p256dh: true, auth: true },
     });
     if (!subs.length) return { enviados: 0 };
@@ -116,10 +116,10 @@ export function avisarPedidoListo(tenantId: string, o: OrderDTO) {
     tag: `listo-${o.id}`,
     url: '/panel/sala',
     kind: 'READY',
-  });
+  }, undefined, ['WAITER']); // solo a los mesoneros: son quienes lo llevan a la mesa
 }
 
 /** Ya lo entregaron: se quita el aviso de los teléfonos. */
 export function cerrarPedidoListo(tenantId: string, o: OrderDTO) {
-  return avisarAlPersonal(tenantId, { title: `Pedido #${o.number} ✓`, body: 'Entregado', tag: `listo-${o.id}`, url: '/panel/sala', cerrar: true });
+  return avisarAlPersonal(tenantId, { title: `Pedido #${o.number} ✓`, body: 'Entregado', tag: `listo-${o.id}`, url: '/panel/sala', cerrar: true }, undefined, ['WAITER']);
 }

@@ -64,7 +64,7 @@ function nota(c: Ctx, salida: AudioNode, frec: number, t: number, dur: number, v
   }
 }
 
-export type Sonido = 'mesonero' | 'cuenta' | 'pedido' | 'pago';
+export type Sonido = 'mesonero' | 'cuenta' | 'pedido' | 'pago' | 'listo';
 
 const MELODIAS: Record<Sonido, { notas: number[]; paso: number; dur: number; repetir: number }> = {
   // ding-dong (como un timbre), dos veces
@@ -73,6 +73,8 @@ const MELODIAS: Record<Sonido, { notas: number[]; paso: number; dur: number; rep
   cuenta: { notas: [1046.5, 1318.5, 1568], paso: 0.22, dur: 0.8, repetir: 2 },
   pedido: { notas: [987.8, 1318.5], paso: 0.18, dur: 0.5, repetir: 1 },
   pago: { notas: [1174.7, 1568], paso: 0.16, dur: 0.5, repetir: 1 },
+  // pedido listo para llevar: tres notas que bajan (como "¡ya-es-tá!")
+  listo: { notas: [1568, 1318.5, 1046.5], paso: 0.16, dur: 0.6, repetir: 2 },
 };
 
 /** Suena un aviso. Devuelve false si el teléfono todavía no dejó activar el audio. */
