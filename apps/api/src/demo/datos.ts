@@ -113,7 +113,7 @@ export const methods = (holder: string, rif: string, phone: string, email: strin
 
 export async function createTenant(opts: {
   slug: string; name: string; rate: number; color: string; menu: Record<string, P[]>; inv: Inv; tables: number;
-  users: [string, string, 'OWNER' | 'MANAGER' | 'WAITER' | 'KITCHEN' | 'CASHIER'][];
+  users: [string, string, 'OWNER' | 'MANAGER' | 'WAITER' | 'KITCHEN' | 'CASHIER' | 'DRIVER'][];
   pay: [PaymentMethodKind, Record<string, string>][];
   /** demo del botón "Probar la demo": se borra sola en esta fecha */
   demoExpiresAt?: Date;
@@ -231,3 +231,40 @@ export async function historial(tenantId: string, dias = 21) {
   await prisma.tenant.update({ where: { id: tenantId }, data: { orderSeq: seq } });
 }
 
+
+/**
+ * Pedidos para llevar: link de pedidos activo (retiro + delivery por zonas), WhatsApp del local
+ * y tres pedidos en curso (un delivery listo con su repartidor, otro en cocina sin repartidor y un
+ * retiro que llegó por WhatsApp).
+ */
+export async function paraLlevarDemo(tenantId: string) {
+  await prisma.tenant.update({ where: { id: tenantId }, data: { onlineEnabled: true, pickupEnabled: true, deliveryEnabled: true, whatsapp: '584145551234' } });
+  const zonas = [['Centro', 150], ['Las Acacias', 200], ['El Paraíso', 250], ['La Candelaria', 200], ['Chacao', 400]] as const;
+  await prisma.deliveryZone.createMany({ data: zonas.map(([name, feeCents], i) => ({ tenantId, name, feeCents, sortOrder: i })) });
+  const zs = await prisma.deliveryZone.findMany({ where: { tenantId }, orderBy: { sortOrder: 'asc' } });
+  const ps = await prisma.product.findMany({ where: { tenantId, available: true, groups: { none: { required: true } } }, orderBy: { sortOrder: 'asc' } });
+  if (ps.length < 4) return;
+  const { crearPedidoExterno } = await import('../services/externos.js');
+  const rt = { toTenant() {}, toTable() {}, close: async () => {} } as unknown as Parameters<typeof crearPedidoExterno>[0]['rt'];
+  const item = (i: number, qty: number) => ({ productId: ps[i % ps.length].id, qty, modifierIds: [] });
+  const driver = await prisma.user.findFirst({ where: { tenantId, role: 'DRIVER' } });
+
+  const a = await crearPedidoExterno({
+    tenantId, rt, source: 'CUSTOMER',
+    datos: { type: 'DELIVERY', channel: 'ONLINE', customerName: 'Gabriela Torres', customerPhone: '0424-555-8812', address: 'Av. Páez, Res. Los Jardines, torre B, apto 4-2', addressRef: 'Frente a la panadería La Esquina', zoneId: zs[2].id, payNote: 'Pago en efectivo, llevar cambio de $20' },
+    input: { items: [item(0, 2), item(4, 2)] },
+  });
+  await prisma.order.update({ where: { id: a.order.id }, data: { status: 'READY', driverId: driver?.id ?? null, createdAt: new Date(Date.now() - 18 * 60_000) } });
+
+  await crearPedidoExterno({
+    tenantId, rt, source: 'CUSTOMER',
+    datos: { type: 'DELIVERY', channel: 'ONLINE', customerName: 'Pedro Márquez', customerPhone: '0412-555-3021', address: 'Calle 4, casa 17, Las Acacias', addressRef: 'Portón negro', zoneId: zs[1].id, payNote: 'Pago móvil' },
+    input: { items: [item(1, 1), item(5, 1)] },
+  }).then((r) => prisma.order.update({ where: { id: r.order.id }, data: { status: 'PREPARING', createdAt: new Date(Date.now() - 7 * 60_000) } }));
+
+  await crearPedidoExterno({
+    tenantId, rt, source: 'WAITER',
+    datos: { type: 'RETIRO', channel: 'WHATSAPP', customerName: 'Andreína Rojas', customerPhone: '0414-555-7765', payNote: 'Paga al retirar' },
+    input: { items: [item(3, 3)], note: 'Pasa a buscarlo en 20 minutos' },
+  });
+}

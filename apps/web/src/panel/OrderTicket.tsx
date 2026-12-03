@@ -17,7 +17,8 @@ export function OrderTicket({ order, fresh, station, actions }: {
       <div className={`th ${tone}`}>
         <span style={{ fontSize: 15 }}>{order.tableName ?? 'Sin mesa'}</span>
         <span className="dim sm" style={{ color: 'inherit', opacity: .75 }}>#{order.number}</span>
-        {order.source === 'WAITER' && <span className="tag t-gray">Mesonero{order.createdByName ? ` · ${order.createdByName.split(' ')[0]}` : ''}</span>}
+        {order.type !== 'MESA' && <span className="tag t-violet">{order.type === 'DELIVERY' ? '🛵 Delivery' : '🛍️ Llevar'}</span>}
+        {order.type === 'MESA' && order.source === 'WAITER' && <span className="tag t-gray">Mesonero{order.createdByName ? ` · ${order.createdByName.split(' ')[0]}` : ''}</span>}
         <div className="spacer" />
         <span className="num">{order.status === 'READY' ? 'Listo' : clock(order.createdAt)}</span>
       </div>

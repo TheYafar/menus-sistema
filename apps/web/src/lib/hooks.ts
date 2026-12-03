@@ -9,15 +9,21 @@ export function useData<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
 
+  // si llegan varias recargas seguidas, solo cuenta la respuesta de la última
+  // (una respuesta vieja que llegue tarde no pisa datos más nuevos)
+  const turno = useRef(0);
   const reload = useCallback(async () => {
+    const mio = ++turno.current;
     try {
       const d = await loaderRef.current();
+      if (mio !== turno.current) return;
       setData(d);
       setError(null);
     } catch (e) {
+      if (mio !== turno.current) return;
       setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (mio === turno.current) setLoading(false);
     }
   }, []);
 

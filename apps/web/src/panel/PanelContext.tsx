@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { EVENTS, PAYMENT_METHODS, fmtUsd, type CategoryDTO, type InventoryItemDTO, type OrderDTO, type PaymentDTO, type Role, type ServiceCallDTO, type TableDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData, useRealtime, useToast } from '../lib/hooks';
@@ -48,6 +48,11 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [soundOn, setSoundOn] = useState(true);
   const { toast, show } = useToast();
+  // entregas que el repartidor ya sabe que son suyas (para avisarle solo de las nuevas)
+  const asignadas = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const o of orders.data ?? []) if (o.externo?.driverId && o.externo.driverId === user?.id) asignadas.current.add(o.id);
+  }, [orders.data, user?.id]);
 
   const markFresh = (id: string) => {
     setFresh((s) => new Set(s).add(id));
@@ -62,20 +67,40 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       case EVENTS.orderNew: {
         const o = payload as OrderDTO;
         markFresh(o.id);
-        if (soundOn) sonar('pedido');
-        show(`Nuevo pedido #${o.number} · ${o.tableName ?? ''}`, 'info');
+        // al repartidor solo le interesan los delivery (y se entera cuando estén listos)
+        if (user?.role !== 'DRIVER') {
+          if (soundOn) sonar('pedido');
+          show(o.type === 'MESA' ? `Nuevo pedido #${o.number} · ${o.tableName ?? ''}` : `Nuevo pedido ${o.type === 'DELIVERY' ? 'delivery' : 'para retirar'} #${o.number} · ${o.externo?.customerName ?? ''}`, 'info');
+        }
         orders.reload();
         break;
       }
       case EVENTS.orderUpdated: {
         const o = payload as OrderDTO;
-        // la cocina terminó: SOLO al mesonero le suena y le sale el aviso (es quien lo lleva).
-        // Al dueño, encargado o caja no les suena: lo ven en Sala, en "Listos para llevar".
+        // la cocina terminó: le suena SOLO a quien lo lleva — el mesonero (mesa), el repartidor
+        // (delivery: el asignado, o todos si no tiene) o caja (retiro en el local).
+        // Al dueño y al encargado no les suena: lo ven en Sala o en Delivery.
+        const mio = o.externo?.driverId === user?.id;
         if (o.status === 'READY') {
           markFresh(o.id);
-          if (user?.role === 'WAITER') {
+          const lleva =
+            (o.type === 'MESA' && user?.role === 'WAITER') ||
+            (o.type === 'DELIVERY' && user?.role === 'DRIVER' && (!o.externo?.driverId || mio)) ||
+            (o.type === 'RETIRO' && user?.role === 'CASHIER');
+          if (lleva) {
             if (soundOn) sonar('listo');
-            show(`Listo para llevar: ${o.tableName ?? 'Para llevar'} · #${o.number}`, 'info');
+            show(o.type === 'MESA' ? `Listo para llevar: ${o.tableName ?? 'Para llevar'} · #${o.number}`
+              : o.type === 'DELIVERY' ? `Listo para salir: #${o.number} · ${o.externo?.customerName ?? ''}`
+              : `Listo para entregar en el mostrador: #${o.number} · ${o.externo?.customerName ?? ''}`, 'info');
+          }
+        }
+        // al repartidor: le asignaron una entrega nueva
+        if (user?.role === 'DRIVER' && mio && !asignadas.current.has(o.id) && o.status !== 'DELIVERED' && o.status !== 'CANCELLED') {
+          asignadas.current.add(o.id);
+          markFresh(o.id);
+          if (o.status !== 'READY') {
+            if (soundOn) sonar('listo');
+            show(`Te asignaron la entrega #${o.number} · ${o.externo?.customerName ?? ''}`, 'info');
           }
         }
         orders.reload();

@@ -71,6 +71,7 @@ pnpm dev
 
 - Panel: http://localhost:5173/login
 - El comando `pnpm db:seed` imprime el link del menú de la Mesa 1 de cada negocio de demo.
+- Link de pedidos para llevar / delivery de El Chamo: http://localhost:5173/p/el-chamo
 
 ### Usuarios de demo (contraseña `demo1234`)
 
@@ -81,6 +82,7 @@ pnpm dev
 | | caja@elchamo.test | Cajero → Caja |
 | | mesonero@elchamo.test | Mesonero → Sala |
 | | cocina@elchamo.test | Cocina → Cocina (tema oscuro) |
+| | repartidor@elchamo.test | Repartidor → Mis entregas |
 | Arepera La Reina | dueno@lareina.test | Propietario |
 
 ### Qué ve cada rol

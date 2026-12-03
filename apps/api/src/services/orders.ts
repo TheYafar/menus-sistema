@@ -7,6 +7,18 @@ import { orderInclude, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { afterStockChange, deductForOrder } from './inventory.js';
 
+export interface ExtraExterno {
+  type: 'RETIRO' | 'DELIVERY';
+  channel: string;
+  customerName: string;
+  customerPhone: string | null;
+  address: string | null;
+  addressRef: string | null;
+  zoneName: string | null;
+  deliveryFeeCents: number;
+  payNote: string | null;
+}
+
 /** Máximo de pedidos que una misma mesa puede enviar por minuto desde el QR. */
 export const CUSTOMER_ORDERS_PER_MINUTE = 5;
 
@@ -26,10 +38,12 @@ export async function createOrder(opts: {
   source: OrderSource;
   userId?: string;
   rt: Realtime;
+  /** Pedido para llevar (retiro o delivery): datos del cliente; el costo del delivery se suma al total. */
+  externo?: ExtraExterno;
 }) {
-  const { tenantId, tableId, input, source, userId, rt } = opts;
+  const { tenantId, tableId, input, source, userId, rt, externo } = opts;
 
-  if (source === 'CUSTOMER') {
+  if (source === 'CUSTOMER' && !externo) {
     const since = new Date(Date.now() - 60_000);
     const recent = await prisma.order.count({ where: { tenantId, tableId, source: 'CUSTOMER', createdAt: { gte: since } } });
     if (recent >= CUSTOMER_ORDERS_PER_MINUTE) {
@@ -75,7 +89,8 @@ export async function createOrder(opts: {
         tableId,
         source,
         note: cleanNote(input.note),
-        totalCents: priced.totalCents,
+        totalCents: priced.totalCents + (externo?.deliveryFeeCents ?? 0),
+        ...(externo ?? {}),
         rateBsCents: tenant.rateBsCents,
         createdByUserId: userId ?? null,
         items: {

@@ -180,6 +180,16 @@ sale una barra para **ver como** Dueño, Encargado, Mesonero, Cocina o Caja, y *
 abre el menú de una mesa. Cada demo se borra sola a las 24 horas y no aparece en "Negocios y
 planes". Máximo 6 demos por hora desde la misma conexión.
 
+## Pedidos para llevar, delivery y WhatsApp
+
+Cada local tiene un **link de pedidos** (`https://tu-dominio/p/<slug-del-local>`) que se comparte por WhatsApp, Instagram o con un QR en el mostrador:
+
+- El cliente ve el menú, elige **Retiro en el local** o **Delivery** (con su zona: el precio de la zona se suma al total), deja nombre, teléfono, dirección y cómo va a pagar.
+- Al terminar ve su **seguimiento en vivo** (`/pedido/<código>`): recibido → preparando → listo → en camino → entregado, con un botón para mandar el resumen al **WhatsApp del local** y otro para pagar desde ahí (pago móvil, Zelle…).
+- Los pedidos que llegan por WhatsApp, llamada o al mostrador los anota caja en **Delivery → + Nuevo pedido**.
+- **Repartidor** (rol nuevo): ve sus entregas con la dirección, botón de mapa, llamar y WhatsApp; marca **Salí** y **Entregado**, y anota lo que cobró (queda "por verificar" hasta que entrega el dinero en caja).
+- Se configura en **Ajustes → Pedidos para llevar y delivery** (encender el link, retiro/delivery, número de WhatsApp y zonas con su precio). Viene apagado.
+
 ## Tu módulo "Negocios y planes" (administrador de KiosFood)
 
 1. Regístrate en `/registro` con tu correo (crea un negocio cualquiera, p. ej. "KiosFood").

@@ -34,9 +34,10 @@ const callSchema = z.object({
 
 /** Rutas públicas: las usa el teléfono del cliente tras escanear el QR (sin login). */
 export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
-  async function tableByToken(qrToken: string) {
+  /** soloMesa: menú, pedidos y llamados son solo de mesas reales (no de la cuenta de un delivery). */
+  async function tableByToken(qrToken: string, soloMesa = false) {
     const table = await prisma.diningTable.findUnique({ where: { qrToken }, include: { tenant: true } });
-    if (!table || !table.active) throw notFound('Mesa');
+    if (!table || !table.active || (soloMesa && table.kind !== 'MESA')) throw notFound('Mesa');
     if (table.tenant.suspended) throw new HttpError(403, 'Este local no está recibiendo pedidos por aquí en este momento. Pídele la carta al mesonero.');
     return table;
   }
@@ -45,7 +46,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   app.get('/public/plataforma', async () => ({ whatsapp: env.soporteWhatsapp }));
 
   app.get<{ Params: { qrToken: string } }>('/public/t/:qrToken', async (req): Promise<PublicMenuDTO> => {
-    const table = await tableByToken(req.params.qrToken);
+    const table = await tableByToken(req.params.qrToken, true);
     const categories = await prisma.category.findMany({
       where: { tenantId: table.tenantId, active: true },
       orderBy: { sortOrder: 'asc' },
@@ -61,7 +62,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
 
   app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/orders', limit(30), async (req, reply) => {
-    const table = await tableByToken(req.params.qrToken);
+    const table = await tableByToken(req.params.qrToken, true);
     const input = parse(newOrderSchema, req.body);
     const order = await createOrder({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt });
     reply.status(201);
@@ -91,7 +92,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
 
   /** Llamar al mesonero o pedir la cuenta. */
   app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/calls', limit(20), async (req, reply) => {
-    const table = await tableByToken(req.params.qrToken);
+    const table = await tableByToken(req.params.qrToken, true);
     const body = parse(callSchema, req.body);
 
     // evita spam: un solo llamado pendiente de cada tipo por mesa

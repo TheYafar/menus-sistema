@@ -21,7 +21,7 @@ const userSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8).max(200),
-  role: z.enum(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN']),
+  role: z.enum(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'DRIVER']),
 });
 
 

@@ -29,7 +29,8 @@ export async function tableRoutes(app: FastifyInstance, rt: Realtime) {
   app.get('/tables', staff, async (req): Promise<TableDTO[]> => {
     const tenantId = req.user.tenantId;
     const tables = await prisma.diningTable.findMany({
-      where: { tenantId },
+      // las cuentas de delivery/retiro son mesas ocultas: aquí solo las mesas del local
+      where: { tenantId, kind: 'MESA' },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       include: {
         sessions: {
@@ -58,7 +59,7 @@ export async function tableRoutes(app: FastifyInstance, rt: Realtime) {
 
   app.post('/tables', admin, async (req, reply) => {
     const body = parse(tableSchema, req.body);
-    const count = await prisma.diningTable.count({ where: { tenantId: req.user.tenantId } });
+    const count = await prisma.diningTable.count({ where: { tenantId: req.user.tenantId, kind: 'MESA' } });
     const t = await prisma.diningTable.create({
       data: { ...body, sortOrder: body.sortOrder ?? count, tenantId: req.user.tenantId, qrToken: newQrToken() },
     });
@@ -72,7 +73,7 @@ export async function tableRoutes(app: FastifyInstance, rt: Realtime) {
       z.object({ count: z.number().int().min(1).max(100), prefix: z.string().trim().max(30).default('Mesa'), zone: z.string().trim().max(40).nullable().optional() }),
       req.body,
     );
-    const todas = await prisma.diningTable.findMany({ where: { tenantId: req.user.tenantId }, select: { name: true } });
+    const todas = await prisma.diningTable.findMany({ where: { tenantId: req.user.tenantId, kind: 'MESA' }, select: { name: true } });
     const existing = todas.length;
     // sigue después del número más alto ("Mesa 12" si ya hay hasta la 11), así no se repiten
     // nombres aunque se hayan borrado mesas

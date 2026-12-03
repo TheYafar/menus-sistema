@@ -128,7 +128,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   /** En la demo: ver el sistema como otro rol (mesonero, cocina, caja…). */
   app.post('/auth/demo/rol', { onRequest: [app.authenticate] }, async (req, reply): Promise<AuthResponse> => {
-    const { role } = parse(z.object({ role: z.enum(['OWNER', 'MANAGER', 'WAITER', 'KITCHEN', 'CASHIER']) }), req.body);
+    const { role } = parse(z.object({ role: z.enum(['OWNER', 'MANAGER', 'WAITER', 'KITCHEN', 'CASHIER', 'DRIVER']) }), req.body);
     const t = await prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId } });
     if (!t.demoExpiresAt) throw new HttpError(403, 'Solo disponible en la demo');
     const user = await prisma.user.findFirst({ where: { tenantId: t.id, role, active: true }, orderBy: { createdAt: 'asc' } });

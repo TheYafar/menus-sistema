@@ -24,8 +24,11 @@ describe('demo', () => {
     expect(r.headers['set-cookie']).toBeTruthy();
 
     const h = auth(demo.token);
-    const pedidos = (await app.inject({ method: 'GET', url: '/api/orders', headers: h })).json() as { status: string }[];
-    expect(pedidos.map((o) => o.status).sort()).toEqual(['PREPARING', 'READY', 'RECEIVED', 'RECEIVED']);
+    const pedidos = (await app.inject({ method: 'GET', url: '/api/orders', headers: h })).json() as { status: string; type: string }[];
+    expect(pedidos.filter((o) => o.type === 'MESA').map((o) => o.status).sort()).toEqual(['PREPARING', 'READY', 'RECEIVED', 'RECEIVED']);
+    // y pedidos para llevar: un delivery listo con repartidor, otro en cocina y un retiro de WhatsApp
+    const externos = (await app.inject({ method: 'GET', url: '/api/externos', headers: h })).json() as { order: { type: string; status: string } }[];
+    expect(externos.map((x) => `${x.order.type}:${x.order.status}`).sort()).toEqual(['DELIVERY:PREPARING', 'DELIVERY:READY', 'RETIRO:RECEIVED']);
     expect((await app.inject({ method: 'GET', url: '/api/calls', headers: h })).json()).toHaveLength(1);
     expect((await app.inject({ method: 'GET', url: '/api/tables', headers: h })).json()).toHaveLength(10);
     // tiene ventas pasadas para los reportes
@@ -33,7 +36,7 @@ describe('demo', () => {
   });
 
   it('se puede ver como cada rol', async () => {
-    for (const role of ['WAITER', 'KITCHEN', 'CASHIER', 'MANAGER', 'OWNER']) {
+    for (const role of ['WAITER', 'KITCHEN', 'CASHIER', 'DRIVER', 'MANAGER', 'OWNER']) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/demo/rol', headers: auth(demo.token), payload: { role } });
       expect(r.statusCode).toBe(200);
       expect(r.json().user.role).toBe(role);

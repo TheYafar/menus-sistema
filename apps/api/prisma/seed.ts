@@ -4,7 +4,7 @@
  * Uso: pnpm db:seed  (borra y vuelve a crear SOLO estos dos negocios de demo)
  */
 import { prisma } from '../src/db.js';
-import { chamo, chamoInv, createTenant, historial, methods, reina, reinaInv } from '../src/demo/datos.js';
+import { chamo, chamoInv, createTenant, historial, methods, paraLlevarDemo, reina, reinaInv } from '../src/demo/datos.js';
 
 async function main() {
   const a = await createTenant({
@@ -21,10 +21,12 @@ async function main() {
       ['Carlos Pérez', 'mesonero@elchamo.test', 'WAITER'],
       ['Ana Gómez', 'cocina@elchamo.test', 'KITCHEN'],
       ['María González', 'caja@elchamo.test', 'CASHIER'],
+      ['Luis Fernández', 'repartidor@elchamo.test', 'DRIVER'],
     ],
     pay: methods('Inversiones El Chamo C.A.', 'J-41234567-8', '0414-555-1234', 'pagos@elchamo.test'),
   });
   await historial(a.id);
+  await paraLlevarDemo(a.id);
   const b = await createTenant({
     slug: 'arepera-la-reina',
     name: 'Arepera La Reina',
@@ -47,7 +49,7 @@ async function main() {
   const t = await prisma.diningTable.findFirst({ where: { tenantId: a.id }, orderBy: { sortOrder: 'asc' } });
   const t2 = await prisma.diningTable.findFirst({ where: { tenantId: b.id }, orderBy: { sortOrder: 'asc' } });
   console.log('Negocios de demo creados. Contraseña de todos los usuarios: demo1234');
-  console.log(`  El Chamo   -> dueno@elchamo.test  | menú Mesa 1: /m/${t?.qrToken}`);
+  console.log(`  El Chamo   -> dueno@elchamo.test  | menú Mesa 1: /m/${t?.qrToken} | pedidos para llevar: /p/el-chamo`);
   console.log(`  La Reina   -> dueno@lareina.test  | menú Mesa 1: /m/${t2?.qrToken}`);
 }
 

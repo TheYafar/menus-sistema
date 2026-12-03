@@ -18,7 +18,7 @@ const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'READY', label: 'Listo, va a tu mesa' },
   { status: 'DELIVERED', label: 'Entregado' },
 ];
-const ORDER_IDX: Record<OrderStatus, number> = { RECEIVED: 0, PREPARING: 1, READY: 2, DELIVERED: 3, CANCELLED: -1 };
+const ORDER_IDX: Record<OrderStatus, number> = { RECEIVED: 0, PREPARING: 1, READY: 2, ON_THE_WAY: 2, DELIVERED: 3, CANCELLED: -1 };
 
 const WAITER_REASONS = ['Servilletas', 'Cubiertos', 'Más hielo', 'Ayuda con el menú'];
 

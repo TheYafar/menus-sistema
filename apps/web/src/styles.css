@@ -275,6 +275,7 @@ img { display: block; max-width: 100%; }
 .dlg-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { border: 1px solid var(--line2); background: var(--s2); color: var(--tx); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .dlg-acc { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .dlg-acc .btn { min-width: 110px; justify-content: center; }
 .btn.danger-solid { background: var(--red); color: #fff; border-color: var(--red); }

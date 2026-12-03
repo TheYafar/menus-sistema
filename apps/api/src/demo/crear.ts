@@ -7,13 +7,13 @@
 import { randomBytes } from 'node:crypto';
 import type { Role } from '@prisma/client';
 import { prisma } from '../db.js';
-import { chamo, chamoInv, createTenant, historial, methods } from './datos.js';
+import { chamo, chamoInv, createTenant, historial, methods, paraLlevarDemo } from './datos.js';
 
 export const DEMO_HORAS = 24;
 /** Máximo de demos vivas a la vez (si se pasa, se borran las más viejas). */
 const MAX_DEMOS = 300;
 
-export const DEMO_ROLES: Role[] = ['OWNER', 'MANAGER', 'WAITER', 'KITCHEN', 'CASHIER'];
+export const DEMO_ROLES: Role[] = ['OWNER', 'MANAGER', 'WAITER', 'KITCHEN', 'CASHIER', 'DRIVER'];
 
 export async function crearDemo() {
   await limpiarDemos();
@@ -33,6 +33,7 @@ export async function crearDemo() {
       ['Carlos Pérez', correo('mesonero'), 'WAITER'],
       ['Ana Gómez', correo('cocina'), 'KITCHEN'],
       ['María González', correo('caja'), 'CASHIER'],
+      ['Luis Fernández', correo('repartidor'), 'DRIVER'],
     ],
     pay: methods('Inversiones El Chamo C.A.', 'J-41234567-8', '0414-555-1234', 'pagos@elchamo.test'),
     // nadie entra con contraseña: se entra con el botón de la demo
@@ -41,6 +42,7 @@ export async function crearDemo() {
   });
   await historial(tenant.id, 10);
   await movimientoEnVivo(tenant.id);
+  await pedidosParaLlevar(tenant.id);
   return tenant;
 }
 
@@ -113,4 +115,9 @@ export async function limpiarDemos() {
     await prisma.tenant.deleteMany({ where: { id: { in: viejas.map((v) => v.id) } } });
   }
   return vencidas.count;
+}
+
+/** Link de pedidos con retiro y delivery por zonas, y algunos pedidos para llevar en curso. */
+async function pedidosParaLlevar(tenantId: string) {
+  await paraLlevarDemo(tenantId);
 }

@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { confirmar, preguntar } from '../components/dialogo';
 import { useSearchParams, Link } from 'react-router-dom';
-import { PAYMENT_METHODS, ROLE_LABEL, formatCents, parseAmountToCents, type PaymentMethodDTO, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
+import { PAYMENT_METHODS, ROLE_LABEL, fmtUsd, formatCents, parseAmountToCents, type DeliveryZoneDTO, type PedidosOnlineDTO, type PaymentMethodDTO, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
 import { MethodBadge } from './Caja';
 import { api, authApi } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { usePanel } from './PanelContext';
+import { linkPedidos, waLink } from '../lib/externo';
 
 export function Ajustes() {
   const { tenant, setTenant } = useAuth();
@@ -76,13 +77,15 @@ export function Ajustes() {
 
       <PaymentMethodsBox />
 
+      <PedidosOnlineBox />
+
       <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
         <div className="row" style={{ flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>Personal</b><div className="spacer" />
           <button className="btn sm" style={{ whiteSpace: 'normal', textAlign: 'left' }} title="Si perdiste un teléfono o una tablet con la sesión abierta" onClick={async () => {
             if (!(await confirmar({ titulo: '¿Cerrar sesión en todos los equipos?', texto: 'Incluido este. Tendrás que volver a entrar en cada uno.', aceptar: 'Cerrar sesiones', peligro: true }))) return;
             await authApi.logoutAll().catch(() => {}); window.location.href = '/login';
           }}>🔒 Cerrar mi sesión en todos los dispositivos</button></div>
-        <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El <b>encargado</b> maneja menú, precios, inventario y caja; el <b>cajero</b> verifica pagos; el <b>mesonero</b> atiende la sala; <b>cocina</b> ve sus comandas. Si desactivas a alguien o le cambias el rol, su sesión se cierra al instante.</p>
+        <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El <b>encargado</b> maneja menú, precios, inventario y caja; el <b>cajero</b> verifica pagos; el <b>mesonero</b> atiende la sala; <b>cocina</b> ve sus comandas; el <b>repartidor</b> ve sus entregas de delivery. Si desactivas a alguien o le cambias el rol, su sesión se cierra al instante.</p>
         <div className="tscroll"><table className="t" style={{ marginTop: 10 }}>
           <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th /></tr></thead>
           <tbody>
@@ -102,7 +105,7 @@ export function Ajustes() {
           <input className="input" style={{ flex: 1, minWidth: 180 }} type="email" placeholder="Correo" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
           <input className="input" style={{ flex: 1, minWidth: 150 }} type="password" placeholder="Contraseña (mín. 8)" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
           <select className="select" style={{ width: 150 }} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as Role })}>
-            {(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            {(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'DRIVER'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </select>
           <button className="btn primary" onClick={addUser}>Agregar</button>
         </div>
@@ -203,6 +206,100 @@ function RateBox() {
       ) : (
         <p className="xs dim" style={{ marginTop: 8 }}>Solo el propietario puede corregir la tasa.</p>
       )}
+    </div>
+  );
+}
+
+/** Link de pedidos para llevar: retiro, delivery por zonas y el WhatsApp del local. */
+function PedidosOnlineBox() {
+  const { show } = usePanel();
+  const { tenant } = useAuth();
+  const data = useData(() => api<PedidosOnlineDTO>('/pedidos-online'), []);
+  const [draft, setDraft] = useState<Omit<PedidosOnlineDTO, 'zones'> | null>(null);
+  const [zona, setZona] = useState({ name: '', fee: '' });
+  const listo = !!data.data;
+  // viene de "Configurar" en Delivery: bajar hasta aquí
+  useEffect(() => { if (listo && location.hash === '#pedidos') document.getElementById('pedidos')?.scrollIntoView({ behavior: 'smooth' }); }, [listo]);
+  const d = draft ?? data.data;
+  if (!d || !tenant) return <div className="panelbox" id="pedidos"><b style={{ fontSize: 16 }}>Pedidos para llevar</b><div className="empty" style={{ marginTop: 10 }}>{data.error ?? 'Cargando…'}</div></div>;
+  const zonas = data.data?.zones ?? [];
+  const url = linkPedidos(tenant.slug);
+  const set = (patch: Partial<typeof d>) => setDraft({ onlineEnabled: d.onlineEnabled, pickupEnabled: d.pickupEnabled, deliveryEnabled: d.deliveryEnabled, whatsapp: d.whatsapp, ...patch });
+
+  async function guardar() {
+    try { await api('/pedidos-online', { method: 'PUT', body: d }); setDraft(null); data.reload(); show('Pedidos para llevar guardados', 'ok'); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function agregarZona() {
+    const feeCents = parseAmountToCents(zona.fee || '0');
+    if (feeCents == null) return show('Monto inválido', 'err');
+    try { await api('/zonas', { body: { name: zona.name, feeCents } }); setZona({ name: '', fee: '' }); data.reload(); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function editarZona(z: DeliveryZoneDTO, patch: Partial<DeliveryZoneDTO>) {
+    try { await api(`/zonas/${z.id}`, { method: 'PATCH', body: patch }); data.reload(); }
+    catch (e) { show((e as Error).message, 'err'); }
+  }
+  async function cambiarPrecio(z: DeliveryZoneDTO) {
+    const v = await preguntar({ titulo: `Delivery a ${z.name}`, etiqueta: 'Precio en $', valor: formatCents(z.feeCents), aceptar: 'Guardar', max: 12 });
+    if (v == null) return;
+    const feeCents = parseAmountToCents(v);
+    if (feeCents == null) return show('Monto inválido', 'err');
+    editarZona(z, { feeCents });
+  }
+  async function borrarZona(z: DeliveryZoneDTO) {
+    if (!(await confirmar({ titulo: `¿Borrar la zona ${z.name}?`, aceptar: 'Borrar', peligro: true }))) return;
+    try { await api(`/zonas/${z.id}`, { method: 'DELETE' }); data.reload(); } catch (e) { show((e as Error).message, 'err'); }
+  }
+
+  return (
+    <div className="panelbox" id="pedidos" style={{ gridColumn: '1 / -1' }}>
+      <div className="row"><b style={{ fontSize: 16 }}>Pedidos para llevar y delivery</b><div className="spacer" /><button className="btn primary" disabled={!draft} onClick={guardar}>Guardar</button></div>
+      <p className="xs dim" style={{ marginTop: 4 }}>Tus clientes piden desde un link (sin descargar nada): eligen retiro en el local o delivery, y al terminar te mandan el resumen por WhatsApp. Los pedidos llegan a cocina y a la pestaña Delivery.</p>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 14, marginTop: 12 }}>
+        <div className="stack">
+          <label className="row"><input type="checkbox" checked={d.onlineEnabled} onChange={(e) => set({ onlineEnabled: e.target.checked })} /> <b>Recibir pedidos por el link</b></label>
+          <label className="row"><input type="checkbox" checked={d.pickupEnabled} onChange={(e) => set({ pickupEnabled: e.target.checked })} /> Retiro en el local</label>
+          <label className="row"><input type="checkbox" checked={d.deliveryEnabled} onChange={(e) => set({ deliveryEnabled: e.target.checked })} /> Delivery</label>
+          <div>
+            <label className="label" htmlFor="po-wa">WhatsApp del local</label>
+            <input id="po-wa" className="input" type="tel" placeholder="0414-555-1234" value={d.whatsapp ?? ''} onChange={(e) => set({ whatsapp: e.target.value })} />
+            <p className="xs dim" style={{ marginTop: 4 }}>A este número llega el resumen de cada pedido.</p>
+          </div>
+          {data.data?.onlineEnabled && (
+            <div className="card" style={{ padding: 10 }}>
+              <div className="xs dim">Tu link de pedidos</div>
+              <div className="num b" style={{ wordBreak: 'break-all' }}>{url}</div>
+              <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                <button className="btn sm" onClick={() => navigator.clipboard?.writeText(url).then(() => show('Link copiado', 'ok')).catch(() => {})}>Copiar</button>
+                <a className="btn sm ok" href={waLink(null, `¡Haz tu pedido aquí! 👉 ${url}`)} target="_blank" rel="noreferrer">Compartir</a>
+                <a className="btn sm" href="/api/externos/qr.svg" target="_blank" rel="noreferrer">QR para imprimir</a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="label">Zonas de delivery y su precio</div>
+          {!zonas.length && <p className="xs dim">Sin zonas, el delivery no tiene costo fijo (lo acuerdas por WhatsApp). Con zonas, el cliente elige la suya y se suma al total.</p>}
+          <div className="stack" style={{ gap: 6 }}>
+            {zonas.map((z) => (
+              <div key={z.id} className="row" style={{ gap: 8, opacity: z.active ? 1 : .55 }}>
+                <span style={{ flex: 1 }}>{z.name}</span>
+                <button className="btn sm num" onClick={() => cambiarPrecio(z)}>{fmtUsd(z.feeCents)}</button>
+                <button className="btn sm ghost" onClick={() => editarZona(z, { active: !z.active })}>{z.active ? 'Pausar' : 'Activar'}</button>
+                <button className="btn sm ghost" aria-label={`Borrar ${z.name}`} onClick={() => borrarZona(z)}>✕</button>
+              </div>
+            ))}
+          </div>
+          <div className="row" style={{ gap: 6, marginTop: 10 }}>
+            <input className="input" style={{ flex: 2, minWidth: 0 }} placeholder="Zona (ej. Centro)" maxLength={50} value={zona.name} onChange={(e) => setZona({ ...zona, name: e.target.value })} />
+            <input className="input num" style={{ flex: 1, minWidth: 0 }} inputMode="decimal" placeholder="$ 2,00" value={zona.fee} onChange={(e) => setZona({ ...zona, fee: e.target.value })} />
+            <button className="btn primary" disabled={zona.name.trim().length < 2} onClick={agregarZona}>+</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

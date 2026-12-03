@@ -20,7 +20,7 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
     const scope = req.query.scope ?? 'active';
     const where: Prisma.OrderWhereInput =
       scope === 'active'
-        ? { tenantId, status: { in: ['RECEIVED', 'PREPARING', 'READY'] } }
+        ? { tenantId, status: { in: ['RECEIVED', 'PREPARING', 'READY', 'ON_THE_WAY'] } }
         : { tenantId, createdAt: { gte: new Date(Date.now() - 18 * 3600_000) } };
     const orders = await prisma.order.findMany({
       where,
@@ -37,7 +37,7 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
     { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'CASHIER', 'WAITER')] },
     async (req, reply) => {
       const body = parse(newOrderSchema.extend({ tableId: z.string().min(1) }), req.body);
-      const table = await prisma.diningTable.findFirst({ where: { id: body.tableId, tenantId: req.user.tenantId } });
+      const table = await prisma.diningTable.findFirst({ where: { id: body.tableId, tenantId: req.user.tenantId, kind: 'MESA' } });
       if (!table) throw notFound('Mesa');
       const order = await createOrder({
         tenantId: req.user.tenantId,
@@ -54,35 +54,48 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
 
   app.patch<{ Params: { id: string } }>('/orders/:id/status', staff, async (req) => {
     const { status, reason } = parse(
-      z.object({ status: z.enum(['RECEIVED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']), reason: z.string().trim().max(200).optional() }),
+      z.object({ status: z.enum(['RECEIVED', 'PREPARING', 'READY', 'ON_THE_WAY', 'DELIVERED', 'CANCELLED']), reason: z.string().trim().max(200).optional() }),
       req.body,
     );
-    const tenantId = req.user.tenantId;
-    // la cocina marca "Listo"; entregar en la mesa lo marca el mesonero (o caja, encargado, dueño)
-    if (status === 'DELIVERED' && req.user.role === 'KITCHEN') throw forbidden('Lo marca el mesonero al llevarlo a la mesa');
+    const { tenantId, role, sub } = req.user;
+    const prev = await prisma.order.findFirst({ where: { id: req.params.id, tenantId } });
+    if (!prev) throw notFound('Pedido');
+    // la cocina marca "Listo"; entregar lo marca el mesonero (mesa), el repartidor (delivery) o caja (retiro)
+    if ((status === 'DELIVERED' || status === 'ON_THE_WAY') && role === 'KITCHEN') throw forbidden('Lo marca quien lo entrega');
+    if (status === 'ON_THE_WAY' && prev.type !== 'DELIVERY') throw badRequest('Solo los pedidos de delivery salen "en camino"');
+    if (role === 'DRIVER') {
+      // el repartidor solo marca "Salí" y "Entregado" en sus deliverys (si nadie lo tenía, se lo queda)
+      if (prev.type !== 'DELIVERY' || (status !== 'ON_THE_WAY' && status !== 'DELIVERED')) throw forbidden('Solo puedes marcar tus entregas');
+      if (prev.driverId && prev.driverId !== sub) throw forbidden('Este pedido lo lleva otro repartidor');
+      if (prev.status === 'CANCELLED') throw badRequest('Este pedido fue cancelado');
+    }
     if (status === 'CANCELLED') {
       // Cancelar: solo propietario, encargado y cajero, y siempre con motivo (queda registrado).
-      if (!CANCEL_ROLES.includes(req.user.role)) throw forbidden('Solo el propietario, el encargado o el cajero pueden cancelar pedidos');
+      if (!CANCEL_ROLES.includes(role)) throw forbidden('Solo el propietario, el encargado o el cajero pueden cancelar pedidos');
       if (!reason || reason.length < 3) throw badRequest('Escribe el motivo de la cancelación');
-      const prev = await prisma.order.findFirst({ where: { id: req.params.id, tenantId } });
-      if (!prev) throw notFound('Pedido');
       if (prev.status === 'CANCELLED') throw badRequest('Este pedido ya estaba cancelado');
     }
-    const r = await prisma.order.updateMany({
-      where: { id: req.params.id, tenantId },
-      data: { status, ...(status === 'CANCELLED' ? { cancelReason: reason, cancelledById: req.user.sub } : {}) },
+    const ahora = new Date();
+    await prisma.order.update({
+      where: { id: prev.id },
+      data: {
+        status,
+        ...(status === 'CANCELLED' ? { cancelReason: reason, cancelledById: sub } : {}),
+        ...(status === 'ON_THE_WAY' ? { outAt: ahora } : {}),
+        ...(status === 'DELIVERED' && prev.type !== 'MESA' ? { deliveredAt: ahora, ...(prev.type === 'DELIVERY' && !prev.outAt ? { outAt: ahora } : {}) } : {}),
+        ...(role === 'DRIVER' && !prev.driverId ? { driverId: sub } : {}),
+      },
     });
-    if (!r.count) throw notFound('Pedido');
     if (status === 'CANCELLED') {
-      const back = await prisma.$transaction((tx) => returnForOrder(tx, tenantId, req.params.id, req.user.sub));
+      const back = await prisma.$transaction((tx) => returnForOrder(tx, tenantId, req.params.id, sub));
       if (back.length) await afterStockChange(tenantId, rt);
     }
     const order = await prisma.order.findUniqueOrThrow({ where: { id: req.params.id }, include: orderInclude });
     const dto = toOrderDTO(order);
     rt.toTenant(tenantId, EVENTS.orderUpdated, dto);
-    // aviso al teléfono del mesonero: pedido listo para llevar (y se quita al entregarlo)
+    // aviso al teléfono de quien lo lleva: pedido listo (y se quita al entregarlo o al salir)
     if (status === 'READY') void avisarPedidoListo(tenantId, dto);
-    else if (status === 'DELIVERED' || status === 'CANCELLED') void cerrarPedidoListo(tenantId, dto);
+    else if (status === 'ON_THE_WAY' || status === 'DELIVERED' || status === 'CANCELLED') void cerrarPedidoListo(tenantId, dto);
     if (order.tableId) {
       rt.toTable(order.tableId, EVENTS.orderUpdated, dto);
       rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId: order.tableId });

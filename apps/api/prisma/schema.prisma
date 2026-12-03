@@ -17,6 +17,8 @@ enum Role {
   CASHIER
   WAITER
   KITCHEN
+  /// Repartidor (delivery)
+  DRIVER
 }
 
 enum ModifierKind {
@@ -29,8 +31,17 @@ enum OrderStatus {
   RECEIVED
   PREPARING
   READY
+  /// delivery: el repartidor salió con el pedido
+  ON_THE_WAY
   DELIVERED
   CANCELLED
+}
+
+/// MESA: pedido en el local · RETIRO: el cliente lo busca · DELIVERY: se lo llevan
+enum OrderType {
+  MESA
+  RETIRO
+  DELIVERY
 }
 
 enum OrderSource {
@@ -157,17 +168,23 @@ model Tenant {
   createdAt     DateTime  @default(now())
 
   /// Suscripción a KiosFood (la maneja el administrador de la plataforma)
-  planId        String?
-  plan          Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+  planId          String?
+  plan            Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
   /// Hasta cuándo está pagado. Vacío = todavía no ha pagado (está en prueba hasta trialEndsAt)
-  paidUntil     DateTime?
-  trialEndsAt   DateTime?
+  paidUntil       DateTime?
+  trialEndsAt     DateTime?
   /// Suspendido: el personal no puede entrar y el QR muestra "no disponible"
-  suspended     Boolean   @default(false)
+  suspended       Boolean   @default(false)
   /// Nota interna del administrador de la plataforma (teléfono, acuerdos…)
-  adminNote     String?
+  adminNote       String?
+  /// Pedidos por link (delivery y para llevar)
+  onlineEnabled   Boolean   @default(false)
+  pickupEnabled   Boolean   @default(true)
+  deliveryEnabled Boolean   @default(false)
+  /// WhatsApp del local (solo dígitos, con código de país: 584121234567)
+  whatsapp        String?
   /// Demo del botón "Probar la demo": se borra sola en esta fecha (vacío = negocio real)
-  demoExpiresAt DateTime?
+  demoExpiresAt   DateTime?
 
   inventory      InventoryItem[]
   movements      StockMovement[]
@@ -184,6 +201,7 @@ model Tenant {
   calls        ServiceCall[]
   pushSubs     PushSubscription[]
   planPayments PlanPayment[]
+  zones        DeliveryZone[]
 
   @@index([planId])
   @@index([demoExpiresAt])
@@ -205,21 +223,30 @@ model User {
 
   orders   Order[]
   pushSubs PushSubscription[]
+  entregas Order[]            @relation("Entregas")
 
   @@index([tenantId])
 }
 
+enum TableKind {
+  MESA
+  RETIRO
+  DELIVERY
+}
+
 model DiningTable {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name      String
   zone      String?
   /// Token aleatorio que va dentro del QR. Se puede regenerar.
-  qrToken   String   @unique
-  active    Boolean  @default(true)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
+  qrToken   String    @unique
+  /// MESA: mesa del local. RETIRO/DELIVERY: "mesa" interna de un pedido para llevar (no se muestra)
+  kind      TableKind @default(MESA)
+  active    Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
 
   sessions TableSession[]
   orders   Order[]
@@ -529,11 +556,30 @@ model Order {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  /// Delivery y para llevar
+  type             OrderType @default(MESA)
+  /// por dónde llegó: LINK (el cliente desde el link del menú), WHATSAPP, LLAMADA, MOSTRADOR
+  channel          String?
+  customerName     String?
+  customerPhone    String?
+  address          String?
+  addressRef       String?
+  zoneName         String?
+  /// costo del envío (ya incluido en totalCents)
+  deliveryFeeCents Int       @default(0)
+  /// cómo va a pagar: "Efectivo $ (paga con 20)", "Pago móvil"…
+  payNote          String?
+  driverId         String?
+  driver           User?     @relation("Entregas", fields: [driverId], references: [id], onDelete: SetNull)
+  outAt            DateTime?
+  deliveredAt      DateTime?
+
   items OrderItem[]
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
   @@index([sessionId])
+  @@index([tenantId, type, status])
 }
 
 model OrderItem {
@@ -613,4 +659,17 @@ model AppSetting {
   key       String   @id
   value     String
   createdAt DateTime @default(now())
+}
+
+/// Zonas de delivery con su precio (Ej: Centro $1, Los Olivos $2).
+model DeliveryZone {
+  id        String  @id @default(cuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  feeCents  Int
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  @@index([tenantId])
 }

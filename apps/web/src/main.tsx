@@ -6,6 +6,8 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { CustomerPage } from './customer/CustomerPage';
 
 // El panel y el login se cargan aparte: el teléfono del cliente solo descarga el menú.
+const PedidoOnline = lazy(() => import('./customer/PedidoOnline').then((m) => ({ default: m.PedidoOnline })));
+const Seguimiento = lazy(() => import('./customer/Seguimiento').then((m) => ({ default: m.Seguimiento })));
 const LoginPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.RegisterPage })));
 const PanelLayout = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.PanelLayout })));
@@ -19,13 +21,15 @@ const Caja = lazy(() => import('./panel/Caja').then((m) => ({ default: m.Caja })
 const Inventario = lazy(() => import('./panel/Inventario').then((m) => ({ default: m.Inventario })));
 const Reportes = lazy(() => import('./panel/Reportes').then((m) => ({ default: m.Reportes })));
 const Plataforma = lazy(() => import('./panel/Plataforma').then((m) => ({ default: m.Plataforma })));
+const Delivery = lazy(() => import('./panel/Delivery').then((m) => ({ default: m.Delivery })));
+const Entregas = lazy(() => import('./panel/Entregas').then((m) => ({ default: m.Entregas })));
 const Ajustes = lazy(() => import('./panel/Ajustes').then((m) => ({ default: m.Ajustes })));
 
 function PanelHome() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   // misma regla que HOME_TAB en PanelLayout (aquí para no cargar el panel antes de tiempo)
-  const home = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina' }[user.role];
+  const home = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina', DRIVER: 'entregas' }[user.role];
   return <Navigate to={home} replace />;
 }
 
@@ -55,6 +59,8 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/m/:qrToken" element={<CustomerPage />} />
+          <Route path="/p/:slug" element={<PedidoOnline />} />
+          <Route path="/pedido/:token" element={<Seguimiento />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/registro" element={<RegisterPage />} />
           <Route path="/panel" element={<PanelLayout />}>
@@ -67,6 +73,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="menu" element={gate('menu', <MenuEditor />)} />
             <Route path="inventario" element={gate('inventario', <Inventario />)} />
             <Route path="mesas" element={gate('mesas', <Mesas />)} />
+            <Route path="delivery" element={gate('delivery', <Delivery />)} />
+            <Route path="entregas" element={gate('entregas', <Entregas />)} />
             <Route path="ajustes" element={gate('ajustes', <Ajustes />)} />
             <Route path="plataforma" element={gate('plataforma', <Plataforma />)} />
           </Route>

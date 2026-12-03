@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { CategoryDTO, OrderDTO, ProductDTO, ServiceCallDTO, TenantPublicDTO } from '@mesaqr/shared';
+import type { CategoryDTO, OrderChannel, OrderDTO, ProductDTO, ServiceCallDTO, TenantPublicDTO } from '@mesaqr/shared';
 
 export const productInclude = {
   ingredients: { orderBy: { sortOrder: 'asc' } },
@@ -59,6 +59,7 @@ export const orderInclude = {
   items: { include: { modifiers: true } },
   table: { select: { name: true } },
   createdBy: { select: { name: true } },
+  driver: { select: { name: true } },
 } satisfies Prisma.OrderInclude;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -79,6 +80,25 @@ export function toOrderDTO(o: OrderRow): OrderDTO {
     updatedAt: o.updatedAt.toISOString(),
     createdByName: o.createdBy?.name ?? null,
     cancelReason: o.cancelReason,
+    type: o.type,
+    ...(o.type !== 'MESA'
+      ? {
+          externo: {
+            channel: (o.channel as OrderChannel | null) ?? null,
+            customerName: o.customerName,
+            customerPhone: o.customerPhone,
+            address: o.address,
+            addressRef: o.addressRef,
+            zoneName: o.zoneName,
+            deliveryFeeCents: o.deliveryFeeCents,
+            payNote: o.payNote,
+            driverId: o.driverId,
+            driverName: o.driver?.name ?? null,
+            outAt: o.outAt?.toISOString() ?? null,
+            deliveredAt: o.deliveredAt?.toISOString() ?? null,
+          },
+        }
+      : {}),
     items: o.items.map((i) => ({
       id: i.id,
       productId: i.productId,

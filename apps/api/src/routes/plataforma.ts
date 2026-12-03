@@ -102,7 +102,7 @@ export async function plataformaRoutes(app: FastifyInstance) {
         include: {
           plan: { select: { id: true, name: true, priceCents: true } },
           users: { where: { role: 'OWNER' }, orderBy: { createdAt: 'asc' }, take: 1, select: { name: true, email: true } },
-          _count: { select: { tables: true, users: { where: { active: true } } } },
+          _count: { select: { tables: { where: { kind: 'MESA' } }, users: { where: { active: true } } } },
         },
       }),
       prisma.order.groupBy({ by: ['tenantId'], where: { createdAt: { gte: desde }, status: { not: 'CANCELLED' } }, _count: { _all: true }, _sum: { totalCents: true } }),

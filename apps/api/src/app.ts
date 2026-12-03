@@ -15,6 +15,7 @@ import { noopRealtime, type Realtime } from './realtime.js';
 import { authRoutes } from './routes/auth.js';
 import { menuRoutes } from './routes/menu.js';
 import { orderRoutes } from './routes/orders.js';
+import { externoRoutes } from './routes/externos.js';
 import { inventoryRoutes } from './routes/inventory.js';
 import { paymentRoutes } from './routes/payments.js';
 import { pushRoutes } from './routes/push.js';
@@ -88,12 +89,16 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
 
   // Parámetros de la URL: solo el formato esperado. Lo demás se rechaza antes de tocar la base de datos.
   //  - qrToken: el código del QR (base64url de 12 caracteres)
+  //  - token: enlace de seguimiento de un pedido para llevar (mismo formato que el QR)
+  //  - slug: el nombre del local en el link de pedidos (/p/el-chamo)
   //  - id: identificadores (cuid de 25 caracteres)
   app.addHook('preValidation', async (req) => {
     const params = (req.params ?? {}) as Record<string, string>;
     for (const [k, v] of Object.entries(params)) {
       if (k === '*') continue;
-      const ok = k === 'qrToken' ? /^[A-Za-z0-9_-]{8,32}$/.test(v) : /^[a-z0-9]{8,40}$/.test(v);
+      const ok = k === 'qrToken' || k === 'token' ? /^[A-Za-z0-9_-]{8,32}$/.test(v)
+        : k === 'slug' ? /^[a-z0-9-]{2,60}$/.test(v)
+        : /^[a-z0-9]{8,40}$/.test(v);
       if (!ok) throw new HttpError(404, 'No encontrado');
     }
   });
@@ -118,6 +123,7 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       await menuRoutes(api, rt);
       await tableRoutes(api, rt);
       await orderRoutes(api, rt);
+      await externoRoutes(api, rt);
       await tenantRoutes(api, rt);
       await inventoryRoutes(api, rt);
       await paymentRoutes(api, rt);

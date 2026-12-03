@@ -13,12 +13,14 @@ import './panel.css';
 
 const ADMIN: Role[] = ['OWNER', 'MANAGER'];
 type Grupo = 'Servicio' | 'Administración' | 'KiosFood';
-const TODOS: Role[] = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN'];
+const TODOS: Role[] = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'DRIVER'];
 /** soloPlataforma: solo la ven los administradores de KiosFood (PLATFORM_ADMIN_EMAILS). */
 export const TABS: { to: string; label: string; short: string; icon: IconName; grupo: Grupo; roles: Role[]; soloPlataforma?: boolean }[] = [
   { to: 'resumen', label: 'Resumen', short: 'Inicio', icon: 'home', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
   { to: 'sala', label: 'Sala', short: 'Sala', icon: 'table', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER', 'WAITER'] },
   { to: 'cocina', label: 'Cocina', short: 'Cocina', icon: 'flame', grupo: 'Servicio', roles: [...ADMIN, 'KITCHEN'] },
+  { to: 'delivery', label: 'Delivery y para llevar', short: 'Delivery', icon: 'bag', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER'] },
+  { to: 'entregas', label: 'Mis entregas', short: 'Entregas', icon: 'moto', grupo: 'Servicio', roles: ['DRIVER'] },
   { to: 'caja', label: 'Caja', short: 'Caja', icon: 'wallet', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER'] },
   { to: 'reportes', label: 'Reportes', short: 'Reportes', icon: 'chart', grupo: 'Administración', roles: ADMIN },
   { to: 'menu', label: 'Menú y precios', short: 'Menú', icon: 'book', grupo: 'Administración', roles: ADMIN },
@@ -31,7 +33,7 @@ const GRUPOS: Grupo[] = ['Servicio', 'Administración', 'KiosFood'];
 const puedeVer = (t: (typeof TABS)[number], u: { role: Role; platformAdmin?: boolean } | null) => !!u && t.roles.includes(u.role) && (!t.soloPlataforma || !!u.platformAdmin);
 
 /** Pantalla con la que entra cada rol después del login. */
-export const HOME_TAB: Record<Role, string> = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina' };
+export const HOME_TAB: Record<Role, string> = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina', DRIVER: 'entregas' };
 export const homeTabFor = (role: Role) => HOME_TAB[role];
 
 const ROLE_STYLE: Record<Role, { c1: string; c2: string; icon: string; text: string }> = {
@@ -40,6 +42,7 @@ const ROLE_STYLE: Record<Role, { c1: string; c2: string; icon: string; text: str
   CASHIER: { c1: '#9B7BFF', c2: '#5B3FE0', icon: '💳', text: 'Verifica los pagos que reportan las mesas y cobra en caja.' },
   WAITER: { c1: '#22C58B', c2: '#0A8F57', icon: '🍽️', text: 'Atiende los llamados de las mesas y toma pedidos.' },
   KITCHEN: { c1: '#FF7A45', c2: '#E5383B', icon: '👨‍🍳', text: 'Prepara las comandas y marca lo que se agota.' },
+  DRIVER: { c1: '#3DA5FF', c2: '#1565D8', icon: '🛵', text: 'Lleva los pedidos de delivery y cobra al entregar.' },
 };
 
 function RoleBanner() {
@@ -84,11 +87,12 @@ const DEMO_ROLES: [Role, string, string][] = [
   ['WAITER', 'Mesonero', 'Su teléfono: llamados de las mesas, pedidos listos y tomar pedidos'],
   ['KITCHEN', 'Cocina', 'La pantalla de la cocina: comandas por estación'],
   ['CASHIER', 'Caja', 'Verifica pagos móviles, cobra y cierra la caja'],
+  ['DRIVER', 'Repartidor', 'Sus entregas: dirección, mapa, llamar al cliente y marcar entregado'],
 ];
 
 /** Barra de la demo: cambiar de rol y abrir el menú que ve el cliente al escanear el QR. */
 function BarraDemo() {
-  const { user, signIn } = useAuth();
+  const { user, tenant, signIn } = useAuth();
   const { tables, show } = usePanel();
   const nav = useNavigate();
   const [cambiando, setCambiando] = useState<Role | null>(null);
@@ -116,6 +120,7 @@ function BarraDemo() {
             </button>
           ))}
           {qr && <a href={`/m/${qr}`} target="_blank" rel="noreferrer" className="pdemo-cli"><Ic d="qr" size={15} /> Cliente (QR)</a>}
+          {tenant && <a href={`/p/${tenant.slug}`} target="_blank" rel="noreferrer" className="pdemo-cli"><Ic d="bag" size={15} /> Pedir delivery</a>}
         </div>
         {/* sale de la demo y va al registro (si no, el registro lo mandaría de vuelta al panel) */}
         <button type="button" className="pdemo-crear" onClick={async () => { await authApi.logout().catch(() => {}); window.location.href = '/registro'; }}>Crear mi cuenta</button>
@@ -178,7 +183,9 @@ function Shell() {
   const modoLlamados = user?.role === 'KITCHEN' ? 'nada' : recibe ? 'completo' : 'suave';
   const badges: Record<string, number> = {
     resumen: orders.filter((o) => o.status === 'RECEIVED').length,
-    sala: calls.length + orders.filter((o) => o.status === 'READY').length,
+    sala: calls.length + orders.filter((o) => o.status === 'READY' && o.type === 'MESA').length,
+    delivery: orders.filter((o) => o.type !== 'MESA' && (o.status === 'RECEIVED' || o.status === 'READY')).length,
+    entregas: orders.filter((o) => o.type === 'DELIVERY' && (o.status === 'READY' || o.status === 'ON_THE_WAY') && (!o.externo?.driverId || o.externo.driverId === user?.id)).length,
     cocina: orders.filter((o) => o.status === 'RECEIVED' || o.status === 'PREPARING').length,
     caja: payments.length,
     inventario: lowStock,

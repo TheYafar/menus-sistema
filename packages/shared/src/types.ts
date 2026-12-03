@@ -1,10 +1,14 @@
-export type Role = 'OWNER' | 'MANAGER' | 'CASHIER' | 'WAITER' | 'KITCHEN';
+export type Role = 'OWNER' | 'MANAGER' | 'CASHIER' | 'WAITER' | 'KITCHEN' | 'DRIVER';
 export type ModifierKind = 'REMOVE' | 'ADD' | 'CHOOSE';
-export type OrderStatus = 'RECEIVED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus = 'RECEIVED' | 'PREPARING' | 'READY' | 'ON_THE_WAY' | 'DELIVERED' | 'CANCELLED';
+/** Mesa (QR o mesonero), para retirar en el local o delivery a domicilio. */
+export type OrderType = 'MESA' | 'RETIRO' | 'DELIVERY';
+/** Por dónde llegó un pedido para llevar. */
+export type OrderChannel = 'ONLINE' | 'WHATSAPP' | 'LLAMADA' | 'MOSTRADOR';
 export type OrderSource = 'CUSTOMER' | 'WAITER';
 export type CallKind = 'WAITER' | 'BILL';
 
-export const ROLES: Role[] = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN'];
+export const ROLES: Role[] = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'DRIVER'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   OWNER: 'Propietario',
@@ -12,12 +16,14 @@ export const ROLE_LABEL: Record<Role, string> = {
   CASHIER: 'Cajero',
   WAITER: 'Mesonero',
   KITCHEN: 'Cocina',
+  DRIVER: 'Repartidor',
 };
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   RECEIVED: 'Recibido',
   PREPARING: 'En preparación',
   READY: 'Listo',
+  ON_THE_WAY: 'En camino',
   DELIVERED: 'Entregado',
   CANCELLED: 'Cancelado',
 };
@@ -28,6 +34,16 @@ export const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
   PREPARING: 'READY',
   READY: 'DELIVERED',
 };
+
+export const ORDER_TYPE_LABEL: Record<OrderType, string> = { MESA: 'Mesa', RETIRO: 'Para retirar', DELIVERY: 'Delivery' };
+export const CHANNEL_LABEL: Record<OrderChannel, string> = { ONLINE: 'Link de pedidos', WHATSAPP: 'WhatsApp', LLAMADA: 'Llamada', MOSTRADOR: 'Mostrador' };
+
+/** Siguiente estado según el tipo de pedido (delivery pasa por "En camino"). */
+export function nextStatus(status: OrderStatus, type: OrderType = 'MESA'): OrderStatus | undefined {
+  if (type === 'DELIVERY' && status === 'READY') return 'ON_THE_WAY';
+  if (status === 'ON_THE_WAY') return 'DELIVERED';
+  return NEXT_STATUS[status];
+}
 
 export const MODIFIER_KIND_LABEL: Record<ModifierKind, string> = {
   REMOVE: 'Quitar ingredientes',
@@ -78,6 +94,46 @@ export interface OrderDTO {
   createdByName: string | null; items: OrderItemDTO[];
   /** Si se canceló: el motivo */
   cancelReason?: string | null;
+  /** MESA, RETIRO o DELIVERY */
+  type: OrderType;
+  /** Solo pedidos para llevar */
+  externo?: {
+    channel: OrderChannel | null; customerName: string | null; customerPhone: string | null;
+    address: string | null; addressRef: string | null; zoneName: string | null; deliveryFeeCents: number;
+    payNote: string | null; driverId: string | null; driverName: string | null;
+    outAt: string | null; deliveredAt: string | null;
+  };
+}
+
+/** Pedido para llevar con su cuenta (módulo Delivery y "Mis entregas"). */
+export interface ExternoDTO {
+  order: OrderDTO;
+  /** token del enlace de seguimiento /pedido/:token */
+  trackToken: string;
+  paidCents: number;
+  pendingCents: number;
+  remainingCents: number;
+}
+export interface DeliveryZoneDTO { id: string; name: string; feeCents: number; active: boolean; sortOrder: number }
+export interface PedidosOnlineDTO {
+  onlineEnabled: boolean; pickupEnabled: boolean; deliveryEnabled: boolean; whatsapp: string | null;
+  zones: DeliveryZoneDTO[];
+}
+/** Lo que ve el cliente en el link de pedidos /p/:slug */
+export interface MenuOnlineDTO {
+  tenant: TenantPublicDTO;
+  abierto: boolean;
+  pickupEnabled: boolean; deliveryEnabled: boolean; whatsapp: string | null;
+  zones: { id: string; name: string; feeCents: number }[];
+  categories: CategoryDTO[];
+}
+/** Seguimiento público de un pedido para llevar. */
+export interface SeguimientoDTO {
+  tenant: TenantPublicDTO;
+  whatsapp: string | null;
+  tableId: string;
+  orders: OrderDTO[];
+  bill: BillDTO;
 }
 export interface ServiceCallDTO {
   id: string; kind: CallKind; message: string | null; status: 'PENDING' | 'ATTENDED';

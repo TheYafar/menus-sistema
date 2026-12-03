@@ -107,19 +107,52 @@ export function cerrarLlamado(tenantId: string, c: ServiceCallDTO) {
   return avisarAlPersonal(tenantId, { title: `${c.tableName} ✓`, body: 'Ya la están atendiendo', tag: `llamado-${c.id}`, url: '/panel/sala', cerrar: true });
 }
 
-/** La cocina terminó un pedido: el mesonero lo lleva a la mesa. */
+/** A quién le toca llevar un pedido listo: mesonero (mesa), repartidor (delivery) o caja (retiro). */
+function quienLleva(o: OrderDTO): { roles: Role[]; usuario?: string; url: string } {
+  if (o.type === 'DELIVERY') return { roles: ['DRIVER'], usuario: o.externo?.driverId ?? undefined, url: '/panel/entregas' };
+  if (o.type === 'RETIRO') return { roles: ['OWNER', 'MANAGER', 'CASHIER'], url: '/panel/delivery' };
+  return { roles: ['WAITER'], url: '/panel/sala' };
+}
+const resumen = (o: OrderDTO) => o.items.slice(0, 3).map((i) => `${i.qty} ${i.name}`).join(', ') + (o.items.length > 3 ? '…' : '');
+
+/** La cocina terminó un pedido: el mesonero lo lleva a la mesa (o el repartidor sale, o caja lo entrega). */
 export function avisarPedidoListo(tenantId: string, o: OrderDTO) {
-  const que = o.items.slice(0, 3).map((i) => `${i.qty} ${i.name}`).join(', ') + (o.items.length > 3 ? '…' : '');
+  const q = quienLleva(o);
+  const titulo = o.type === 'DELIVERY' ? `Listo para salir · ${o.externo?.customerName ?? 'Delivery'}`
+    : o.type === 'RETIRO' ? `Listo para entregar · ${o.externo?.customerName ?? 'Retiro'}`
+    : `Listo para llevar · ${o.tableName ?? 'Para llevar'}`;
   return avisarAlPersonal(tenantId, {
-    title: `Listo para llevar · ${o.tableName ?? 'Para llevar'}`,
-    body: `Pedido #${o.number}: ${que}`,
+    title: titulo,
+    body: `Pedido #${o.number}: ${resumen(o)}`,
     tag: `listo-${o.id}`,
-    url: '/panel/sala',
+    url: q.url,
     kind: 'READY',
-  }, undefined, ['WAITER']); // solo a los mesoneros: son quienes lo llevan a la mesa
+  }, q.usuario, q.roles);
 }
 
-/** Ya lo entregaron: se quita el aviso de los teléfonos. */
+/** Ya lo entregaron (o salió): se quita el aviso de los teléfonos. */
 export function cerrarPedidoListo(tenantId: string, o: OrderDTO) {
-  return avisarAlPersonal(tenantId, { title: `Pedido #${o.number} ✓`, body: 'Entregado', tag: `listo-${o.id}`, url: '/panel/sala', cerrar: true }, undefined, ['WAITER']);
+  const q = quienLleva(o);
+  return avisarAlPersonal(tenantId, { title: `Pedido #${o.number} ✓`, body: 'Entregado', tag: `listo-${o.id}`, url: q.url, cerrar: true }, undefined, q.roles);
+}
+
+/** Entró un pedido para llevar por el link (o por WhatsApp): caja y encargados se enteran. */
+export function avisarPedidoExterno(tenantId: string, o: OrderDTO) {
+  const tipo = o.type === 'DELIVERY' ? 'Delivery' : 'Para retirar';
+  return avisarAlPersonal(tenantId, {
+    title: `Nuevo pedido · ${tipo}`,
+    body: `#${o.number} ${o.externo?.customerName ?? ''}${o.externo?.zoneName ? ` (${o.externo.zoneName})` : ''}: ${resumen(o)}`,
+    tag: `externo-${o.id}`,
+    url: '/panel/delivery',
+  }, undefined, ['OWNER', 'MANAGER', 'CASHIER']);
+}
+
+/** Le asignaron una entrega al repartidor. */
+export function avisarEntregaAsignada(tenantId: string, o: OrderDTO, driverId: string) {
+  return avisarAlPersonal(tenantId, {
+    title: `Nueva entrega · ${o.externo?.customerName ?? ''}`,
+    body: `#${o.number}${o.externo?.zoneName ? ` · ${o.externo.zoneName}` : ''}${o.externo?.address ? ` · ${o.externo.address}` : ''}`,
+    tag: `entrega-${o.id}`,
+    url: '/panel/entregas',
+  }, driverId, ['DRIVER']);
 }

@@ -1,4 +1,4 @@
-import { fmtUsd, NEXT_STATUS, type OrderDTO, type OrderStatus } from '@mesaqr/shared';
+import { fmtUsd, nextStatus, type OrderDTO, type OrderStatus } from '@mesaqr/shared';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useTick } from '../lib/hooks';
@@ -11,10 +11,13 @@ export const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
   RECEIVED: 'Empezar',
   PREPARING: 'Listo ✓',
   READY: 'Entregado',
+  ON_THE_WAY: 'Entregado',
 };
+/** Texto del botón según el tipo (un delivery listo "sale", no se entrega en la mesa). */
+export const nextLabel = (o: OrderDTO) => (o.type === 'DELIVERY' && o.status === 'READY' ? 'Salió 🛵' : NEXT_LABEL[o.status]);
 
 export async function advance(order: OrderDTO, show: (m: string, k?: 'ok' | 'err') => void) {
-  const next = NEXT_STATUS[order.status];
+  const next = nextStatus(order.status, order.type);
   if (!next) return;
   try {
     await api(`/orders/${order.id}/status`, { method: 'PATCH', body: { status: next } });
@@ -84,7 +87,7 @@ export function Resumen() {
                   actions={
                     <>
                       <span className="num muted sm" style={{ alignSelf: 'center' }}>{fmtUsd(o.totalCents)}</span>
-                      <button className={`btn sm ${col.key === 'READY' ? 'ok' : 'primary'}`} onClick={() => advance(o, show)}>{NEXT_LABEL[o.status]}</button>
+                      <button className={`btn sm ${col.key === 'READY' ? 'ok' : 'primary'}`} onClick={() => advance(o, show)}>{nextLabel(o)}</button>
                     </>
                   }
                 />

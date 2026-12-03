@@ -27,7 +27,7 @@ function ListosParaLlevar({ onVer }: { onVer: (tableId: string) => void }) {
   useTick(15000);
   const { orders, fresh, show } = usePanel();
   const [yendo, setYendo] = useState<string | null>(null);
-  const listos = orders.filter((o) => o.status === 'READY').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  const listos = orders.filter((o) => o.status === 'READY' && o.type === 'MESA').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   if (!listos.length) return null;
   const entregar = async (id: string) => {
     setYendo(id);
