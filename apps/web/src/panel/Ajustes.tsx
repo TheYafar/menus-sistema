@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import { useSearchParams, Link } from 'react-router-dom';
 import { PAYMENT_METHODS, ROLE_LABEL, formatCents, parseAmountToCents, type PaymentMethodDTO, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
 import { MethodBadge } from './Caja';
@@ -78,7 +79,7 @@ export function Ajustes() {
       <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
         <div className="row" style={{ flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>Personal</b><div className="spacer" />
           <button className="btn sm" style={{ whiteSpace: 'normal', textAlign: 'left' }} title="Si perdiste un teléfono o una tablet con la sesión abierta" onClick={async () => {
-            if (!confirm('¿Cerrar tu sesión en TODOS los dispositivos (incluido este)?')) return;
+            if (!(await confirmar({ titulo: '¿Cerrar sesión en todos los equipos?', texto: 'Incluido este. Tendrás que volver a entrar en cada uno.', aceptar: 'Cerrar sesiones', peligro: true }))) return;
             await authApi.logoutAll().catch(() => {}); window.location.href = '/login';
           }}>🔒 Cerrar mi sesión en todos los dispositivos</button></div>
         <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El <b>encargado</b> maneja menú, precios, inventario y caja; el <b>cajero</b> verifica pagos; el <b>mesonero</b> atiende la sala; <b>cocina</b> ve sus comandas. Si desactivas a alguien o le cambias el rol, su sesión se cierra al instante.</p>

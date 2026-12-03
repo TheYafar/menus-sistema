@@ -265,3 +265,17 @@ img { display: block; max-width: 100%; }
 .ing.locked .ing-ic { background: transparent; font-size: 12px; }
 .pimg-ill { width: 82%; height: 82%; display: grid; place-items: center; filter: drop-shadow(0 3px 4px rgba(80, 20, 0, .25)); }
 .pimg-ill svg { width: 100%; height: 100%; }
+
+/* diálogos propios (reemplazan prompt/confirm del navegador) */
+.overlay.dlg-ov { z-index: 70; }
+.sheet.dlg { max-width: 420px; padding: 20px 20px calc(18px + env(safe-area-inset-bottom)); }
+.dlg h3 { font-size: 18px; margin-bottom: 4px; }
+.dlg-txt { color: var(--tx2); font-size: 14px; margin-bottom: 12px; }
+.dlg .input { margin-top: 6px; }
+.dlg-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { border: 1px solid var(--line2); background: var(--s2); color: var(--tx); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.dlg-acc { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dlg-acc .btn { min-width: 110px; justify-content: center; }
+.btn.danger-solid { background: var(--red); color: #fff; border-color: var(--red); }
+@media (max-width: 520px) { .dlg-acc .btn { flex: 1; } }

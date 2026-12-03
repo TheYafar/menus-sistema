@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import { api } from '../lib/api';
 import { useTick } from '../lib/hooks';
 import { usePanel } from './PanelContext';
@@ -91,9 +92,9 @@ export function Cocina() {
 
 /** Cancelar un pedido: pide el motivo (queda registrado con quién lo canceló). */
 export async function cancelOrder(id: string, number: number, show: (m: string, k?: 'ok' | 'err') => void) {
-  const reason = prompt(`¿Por qué se cancela el pedido #${number}?`, '');
+  const reason = await preguntar({ titulo: `Cancelar el pedido #${number}`, etiqueta: '¿Por qué se cancela?', minimo: 3, max: 140, aceptar: 'Cancelar pedido', cancelar: 'Volver', peligro: true,
+    sugerencias: ['El cliente se arrepintió', 'Se agotó', 'Pedido repetido', 'Error al pedir'] });
   if (reason == null) return;
-  if (reason.trim().length < 3) return show('Escribe el motivo de la cancelación', 'err');
   try { await api(`/orders/${id}/status`, { method: 'PATCH', body: { status: 'CANCELLED', reason: reason.trim() } }); show(`Pedido #${number} cancelado`, 'ok'); }
   catch (e) { show((e as Error).message, 'err'); }
 }

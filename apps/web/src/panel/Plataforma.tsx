@@ -6,6 +6,7 @@
  * plan, se dejan notas y se suspende o reactiva un negocio. Abajo, los planes que se venden.
  */
 import { useMemo, useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import { fmtUsd, parseAmountToCents, type EstadoNegocio, type NegocioDTO, type PlanDTO, type PlanPaymentDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
@@ -205,7 +206,7 @@ function FichaNegocio({ n, planes, onClose, onCambio }: { n: NegocioDTO; planes:
                   <b className="num">{fmtUsd(p.amountCents)}</b> <span className="xs muted">· {p.months} {p.months === 1 ? 'mes' : 'meses'}{p.planName ? ` · ${p.planName}` : ''}</span>
                   <div className="xs muted">{fecha(p.createdAt)} → hasta {fecha(p.paidUntil)}{p.note ? ` · ${p.note}` : ''}</div>
                 </div>
-                {i === 0 && <button className="btn sm ghost" disabled={ocupado} onClick={() => confirm('¿Borrar este pago? "Pagado hasta" vuelve a la fecha anterior.') && hacer(() => api(`/plataforma/negocios/${n.id}/pagos/${p.id}`, { method: 'DELETE' }), 'Pago borrado')}>Borrar</button>}
+                {i === 0 && <button className="btn sm ghost" disabled={ocupado} onClick={async () => (await confirmar({ titulo: '¿Borrar este pago?', texto: '"Pagado hasta" vuelve a la fecha anterior.', aceptar: 'Borrar', peligro: true })) && hacer(() => api(`/plataforma/negocios/${n.id}/pagos/${p.id}`, { method: 'DELETE' }), 'Pago borrado')}>Borrar</button>}
               </div>
             ))}
           </div>
@@ -222,7 +223,7 @@ function FichaNegocio({ n, planes, onClose, onCambio }: { n: NegocioDTO; planes:
       ) : (
         <>
           <p className="xs muted" style={{ marginBottom: 8 }}>Si lo suspendes, su personal no puede entrar al panel y los QR de sus mesas muestran que no está disponible. No se borra nada: al reactivarlo queda todo igual.</p>
-          <button className="btn danger block" disabled={ocupado} onClick={() => confirm(`¿Suspender ${n.name}?`) && patch({ suspended: true }, 'Negocio suspendido')}>Suspender negocio</button>
+          <button className="btn danger block" disabled={ocupado} onClick={async () => (await confirmar({ titulo: `¿Suspender ${n.name}?`, texto: 'Su personal no podrá entrar y sus QR mostrarán "menú no disponible".', aceptar: 'Suspender', peligro: true })) && patch({ suspended: true }, 'Negocio suspendido')}>Suspender negocio</button>
         </>
       )}
       {!n.paidUntil && (
@@ -252,7 +253,7 @@ function EditarPlan({ plan, onClose, onCambio }: { plan: PlanDTO | null; onClose
     } catch (e) { show((e as Error).message, 'err'); }
   }
   async function borrar() {
-    if (!plan || !confirm(`¿Borrar el plan ${plan.name}?`)) return;
+    if (!plan || !(await confirmar({ titulo: `¿Borrar el plan ${plan.name}?`, aceptar: 'Borrar', peligro: true }))) return;
     try { await api(`/plataforma/planes/${plan.id}`, { method: 'DELETE' }); show('Plan borrado', 'ok'); onCambio(); onClose(); } catch (e) { show((e as Error).message, 'err'); }
   }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import { useSearchParams } from 'react-router-dom';
 import { CANCEL_ROLES, ORDER_STATUS_LABEL, fmtBsFromUsd, fmtUsd, type OrderDTO, type ProductDTO, type TableDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
@@ -19,6 +20,18 @@ function tableState(t: TableDTO, callKinds: Set<string>) {
   if (callKinds.has(`${t.id}:WAITER`)) return { label: 'Llamó al mesonero', color: 'var(--accent)', tag: 't-accent' };
   if (t.session) return { label: 'Ocupada', color: 'var(--teal)', tag: 't-teal' };
   return { label: 'Libre', color: 'var(--tx3)', tag: 't-gray' };
+}
+
+function useAnchoMenor(px: number) {
+  const q = `(max-width: ${px - 1}px)`;
+  const [v, setV] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const f = () => setV(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [q]);
+  return v;
 }
 
 export function Sala() {
@@ -53,7 +66,7 @@ export function Sala() {
   }
   async function close() {
     if (!selected) return;
-    if (!confirm(`¿Cerrar la cuenta de ${selected.name}? La mesa quedará libre.`)) return;
+    if (!(await confirmar({ titulo: `¿Cerrar la cuenta de ${selected.name}?`, texto: 'La mesa quedará libre para los próximos clientes.', aceptar: 'Cerrar cuenta' }))) return;
     try {
       await api(`/tables/${selected.id}/close`, { method: 'POST' });
       show(`${selected.name} cerrada`, 'ok');
@@ -61,43 +74,10 @@ export function Sala() {
     } catch (e) { show((e as Error).message, 'err'); }
   }
 
-  return (
-    <div className="split">
-      <div className="panelbox">
-        {!tables.length && <div className="empty">Aún no tienes mesas. Créalas en “Mesas y QR”.</div>}
-        {zones.map(([zone, list]) => (
-          <div key={zone} style={{ marginBottom: 18 }}>
-            <div className="row" style={{ marginBottom: 10 }}><b>{zone}</b><span className="tag t-gray">{list.length} mesas</span></div>
-            <div className="mesas">
-              {list.map((t) => {
-                const st = tableState(t, callKinds);
-                const hasCall = callKinds.has(`${t.id}:WAITER`) || callKinds.has(`${t.id}:BILL`);
-                return (
-                  <button key={t.id} className={`mesa ${t.session ? '' : 'free'} ${t.id === selectedId ? 'sel' : ''}`} onClick={() => select(t.id)}
-                    style={hasCall ? { borderColor: st.color } : undefined}>
-                    <div className="b" style={{ fontSize: 15, color: t.session ? undefined : 'var(--tx3)' }}>{t.name}</div>
-                    <div className="row xs sb" style={{ color: st.color, marginTop: 3, gap: 5 }}><span className="dot" style={{ background: st.color }} />{st.label}</div>
-                    {t.session && <div className="num b" style={{ marginTop: 8 }}>{fmtUsd(t.session.totalCents)}</div>}
-                    {hasCall && <div className={`badge ${st.tag}`}>{callKinds.has(`${t.id}:BILL`) ? Icon.bill : Icon.bell}</div>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="panelbox stack" style={{ position: 'sticky', top: 80 }}>
-        {!selected ? (
-          <div className="empty">Toca una mesa para ver su cuenta o tomar un pedido</div>
-        ) : (
-          <>
-            <div className="row">
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{selected.name}</div>
-              <span className={`tag ${tableState(selected, callKinds).tag}`}>{tableState(selected, callKinds).label}</span>
-              <div className="spacer" />
-              <button className="btn ghost sm" onClick={() => select(null)}>✕</button>
-            </div>
+  // en el teléfono la cuenta de la mesa se abre como hoja desde abajo (si no, queda al final de la página)
+  const telefono = useAnchoMenor(1181);
+  const detalle = selected && (
+    <>
             {tableCalls.map((c) => (
               <div key={c.id} className="alert" style={{ borderColor: 'var(--accent)' }}>
                 <div className={`ic ${c.kind === 'BILL' ? 't-violet' : 't-accent'}`}>{c.kind === 'BILL' ? Icon.bill : Icon.bell}</div>
@@ -135,9 +115,58 @@ export function Sala() {
               <button className="btn primary" style={{ flex: 1 }} onClick={() => setTaking(true)}>+ Tomar pedido</button>
               <button className="btn" style={{ flex: 1 }} disabled={!selected.session} onClick={close}>Cerrar cuenta</button>
             </div>
-          </>
-        )}
+    </>
+  );
+
+  return (
+    <div className="split">
+      <div className="panelbox">
+        {!tables.length && <div className="empty">Aún no tienes mesas. Créalas en “Mesas y QR”.</div>}
+        {zones.map(([zone, list]) => (
+          <div key={zone} style={{ marginBottom: 18 }}>
+            <div className="row" style={{ marginBottom: 10 }}><b>{zone}</b><span className="tag t-gray">{list.length} mesas</span></div>
+            <div className="mesas">
+              {list.map((t) => {
+                const st = tableState(t, callKinds);
+                const hasCall = callKinds.has(`${t.id}:WAITER`) || callKinds.has(`${t.id}:BILL`);
+                return (
+                  <button key={t.id} className={`mesa ${t.session ? '' : 'free'} ${t.id === selectedId ? 'sel' : ''}`} onClick={() => select(t.id)}
+                    style={hasCall ? { borderColor: st.color } : undefined}>
+                    <div className="b" style={{ fontSize: 15, color: t.session ? undefined : 'var(--tx3)' }}>{t.name}</div>
+                    <div className="row xs sb" style={{ color: st.color, marginTop: 3, gap: 5 }}><span className="dot" style={{ background: st.color }} />{st.label}</div>
+                    {t.session && <div className="num b" style={{ marginTop: 8 }}>{fmtUsd(t.session.totalCents)}</div>}
+                    {hasCall && <div className={`badge ${st.tag}`}>{callKinds.has(`${t.id}:BILL`) ? Icon.bill : Icon.bell}</div>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
+
+      {telefono ? (
+        selected && (
+          <Sheet title={<span className="row" style={{ gap: 8 }}>{selected.name}<span className={`tag ${tableState(selected, callKinds).tag}`}>{tableState(selected, callKinds).label}</span></span>} onClose={() => select(null)}>
+            <div className="stack">{detalle}</div>
+          </Sheet>
+        )
+      ) : (
+        <div className="panelbox stack" style={{ position: 'sticky', top: 80 }}>
+          {!selected ? (
+            <div className="empty">Toca una mesa para ver su cuenta o tomar un pedido</div>
+          ) : (
+            <>
+            <div className="row">
+              <div style={{ fontSize: 22, fontWeight: 800 }}>{selected.name}</div>
+              <span className={`tag ${tableState(selected, callKinds).tag}`}>{tableState(selected, callKinds).label}</span>
+              <div className="spacer" />
+              <button className="btn ghost sm" onClick={() => select(null)}>✕</button>
+            </div>
+              {detalle}
+            </>
+          )}
+        </div>
+      )}
 
       {taking && selected && <TakeOrder table={selected} onClose={() => setTaking(false)} onDone={() => { setTaking(false); session.reload(); reloadTables(); }} />}
     </div>

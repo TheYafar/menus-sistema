@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import {
   PAYMENT_METHODS, PAYMENT_STATUS_LABEL, fmtBs, fmtUsd, formatCents, parseAmountToCents, usdToBsCents,
   type Currency, type PaymentDTO, type PaymentMethodKind,
@@ -205,7 +206,7 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
                       {p.kind === 'EFECTIVO_USD' || p.kind === 'EFECTIVO_BS'
                         ? <button className="btn ok" style={{ flex: 1 }} onClick={() => setVerifyCash(p)}>Cobrar efectivo</button>
                         : <button className="btn ok" style={{ flex: 1 }} onClick={() => act(p, 'verify')}>✓ {m.remote ? 'Llegó' : 'Cobrado'}</button>}
-                      <button className="btn danger" onClick={() => { const r = prompt('¿Por qué se rechaza?', 'No llegó'); if (r !== null) act(p, 'reject', { reason: r }); }}>✕ No llegó</button>
+                      <button className="btn danger" onClick={async () => { const r = await preguntar({ titulo: 'Rechazar el pago', etiqueta: '¿Por qué se rechaza?', valor: 'No llegó', max: 140, aceptar: 'Rechazar', peligro: true, sugerencias: ['No llegó', 'Monto incompleto', 'Referencia no coincide'] }); if (r !== null) act(p, 'reject', { reason: r }); }}>✕ No llegó</button>
                     </div>
                   </div>
                 );
@@ -274,7 +275,7 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
                   </span>
                   <span className="row" style={{ gap: 6 }}>
                     <b className="num" style={{ color: m.type === 'INGRESO' ? 'var(--teal)' : 'var(--red)' }}>{m.type === 'INGRESO' ? '+' : '−'}{fmtMoney(m.amountCents, m.currency)}</b>
-                    {!m.voided && <button className="btn ghost sm" title="Anular" onClick={async () => { if (!confirm('¿Anular este movimiento?')) return; try { await api(`/cash/movements/${m.id}`, { method: 'DELETE' }); reload(); } catch (e) { show((e as Error).message, 'err'); } }}>✕</button>}
+                    {!m.voided && <button className="btn ghost sm" title="Anular" onClick={async () => { if (!(await confirmar({ titulo: '¿Anular este movimiento?', aceptar: 'Anular', peligro: true }))) return; try { await api(`/cash/movements/${m.id}`, { method: 'DELETE' }); reload(); } catch (e) { show((e as Error).message, 'err'); } }}>✕</button>}
                   </span>
                 </div>
               ))}

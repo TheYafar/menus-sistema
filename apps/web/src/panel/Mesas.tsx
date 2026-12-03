@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import type { TableDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { Sheet } from '../components/ui';
@@ -85,8 +86,8 @@ export function Mesas() {
                   <button className="btn sm" onClick={() => setEditando(t)}>Editar</button>
                   <a className="btn sm" href={link(t)} target="_blank" rel="noreferrer">Abrir</a>
                   <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(link(t)); show('Link copiado', 'ok'); }}>Copiar link</button>
-                  <button className="btn sm" onClick={() => confirm(`¿Generar un QR nuevo para ${t.name}? El impreso dejará de funcionar.`) && run(() => api(`/tables/${t.id}/regenerate-qr`, { method: 'POST' }), 'QR nuevo generado')}>Nuevo QR</button>
-                  <button className="btn sm danger" onClick={() => confirm(`¿Borrar ${t.name}?`) && run(() => api(`/tables/${t.id}`, { method: 'DELETE' }), 'Mesa borrada')}>Borrar</button>
+                  <button className="btn sm" onClick={async () => (await confirmar({ titulo: `¿QR nuevo para ${t.name}?`, texto: 'El QR impreso dejará de funcionar: tendrás que imprimir el nuevo.', aceptar: 'Generar QR nuevo' })) && run(() => api(`/tables/${t.id}/regenerate-qr`, { method: 'POST' }), 'QR nuevo generado')}>Nuevo QR</button>
+                  <button className="btn sm danger" onClick={async () => (await confirmar({ titulo: `¿Borrar ${t.name}?`, texto: 'Su QR dejará de funcionar.', aceptar: 'Borrar', peligro: true })) && run(() => api(`/tables/${t.id}`, { method: 'DELETE' }), 'Mesa borrada')}>Borrar</button>
                 </div>
               </div>
             ))}

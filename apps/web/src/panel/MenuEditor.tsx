@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import {
   MODIFIER_KIND_LABEL, SUBUNIT_LABEL, costOf, fmtUsd, formatCents, parseAmountToCents, parseQtySmall, qtySmallValue,
   type InventoryItemDTO, type ModifierKind, type ProductDTO,
@@ -42,16 +43,17 @@ export function MenuEditor() {
   async function run(fn: () => Promise<unknown>, ok?: string) {
     try { await fn(); await reloadMenu(); if (ok) show(ok, 'ok'); } catch (e) { show((e as Error).message, 'err'); }
   }
-  const addCategory = () => {
-    const name = prompt('Nombre de la categoría (ej: Perros calientes, Bebidas)');
-    if (name?.trim()) run(async () => { const c = await api<{ id: string }>('/categories', { body: { name } }); setCatId(c.id); }, 'Categoría creada');
+  const addCategory = async () => {
+    const name = await preguntar({ titulo: 'Nueva categoría', texto: 'Es el grupo en el que el cliente ve tus productos en el menú.', placeholder: 'Ej: Perros calientes', aceptar: 'Crear categoría', max: 60,
+      sugerencias: ['Perros calientes', 'Hamburguesas', 'Arepas', 'Pizzas', 'Bebidas', 'Postres', 'Combos'].filter((x) => !(menu ?? []).some((c) => c.name.toLowerCase() === x.toLowerCase())) });
+    if (name) run(async () => { const c = await api<{ id: string }>('/categories', { body: { name } }); setCatId(c.id); }, 'Categoría creada');
   };
-  const renameCategory = (c: MenuCategory) => {
-    const name = prompt('Nuevo nombre', c.name);
-    if (name?.trim()) run(() => api(`/categories/${c.id}`, { method: 'PATCH', body: { name } }));
+  const renameCategory = async (c: MenuCategory) => {
+    const name = await preguntar({ titulo: 'Cambiar nombre', valor: c.name, aceptar: 'Guardar', max: 60 });
+    if (name && name !== c.name) run(() => api(`/categories/${c.id}`, { method: 'PATCH', body: { name } }));
   };
-  const deleteCategory = (c: MenuCategory) => {
-    if (confirm(`¿Borrar "${c.name}" y sus ${c.products.length} productos?`)) run(() => api(`/categories/${c.id}`, { method: 'DELETE' }), 'Categoría borrada');
+  const deleteCategory = async (c: MenuCategory) => {
+    if (await confirmar({ titulo: `¿Borrar "${c.name}"?`, texto: c.products.length ? `También se borran sus ${c.products.length} productos.` : undefined, aceptar: 'Borrar', peligro: true })) run(() => api(`/categories/${c.id}`, { method: 'DELETE' }), 'Categoría borrada');
   };
 
   return (
@@ -222,7 +224,7 @@ function ProductEditor({ product, categoryId, categories, inventory, onClose, on
   }
 
   async function remove() {
-    if (!product || !confirm(`¿Borrar "${product.name}"?`)) return;
+    if (!product || !(await confirmar({ titulo: `¿Borrar "${product.name}"?`, aceptar: 'Borrar', peligro: true }))) return;
     try { await api(`/products/${product.id}`, { method: 'DELETE' }); onSaved(); } catch (e) { setError((e as Error).message); }
   }
 

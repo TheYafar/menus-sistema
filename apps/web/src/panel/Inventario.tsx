@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { confirmar, preguntar } from '../components/dialogo';
 import {
   MOVEMENT_LABEL, UNIT_LABEL, UNIT_NAME, costOf, fmtUsd, formatCents, formatQty, parseAmountToCents, parseQtyBig, qtyBigValue,
   type InventoryItemDTO, type StockMovementDTO, type StockMovementType, type Unit,
@@ -128,7 +129,7 @@ function ItemSheet({ item, showCost, onClose, onSaved }: { item: InventoryItemDT
     } catch (e) { setError((e as Error).message); }
   }
   async function remove() {
-    if (!item || !confirm(`¿Borrar "${item.name}"? Los productos que lo usan quedarán sin enlace.`)) return;
+    if (!item || !(await confirmar({ titulo: `¿Borrar "${item.name}"?`, texto: 'Los productos que lo usan quedarán sin enlace.', aceptar: 'Borrar', peligro: true }))) return;
     try { await api(`/inventory/${item.id}`, { method: 'DELETE' }); onSaved(); } catch (e) { setError((e as Error).message); }
   }
   const u = UNIT_LABEL[f.unit];

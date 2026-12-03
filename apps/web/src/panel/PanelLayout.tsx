@@ -4,6 +4,7 @@ import { Ic, type IconName } from '../components/icons';
 import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
 import { Toast } from '../components/ui';
+import { Dialogos } from '../components/dialogo';
 import { PanelProvider, usePanel } from './PanelContext';
 import { Llamados, useRecibeLlamados } from './Llamados';
 import { probarPush, renovarPush, usePush, type EstadoPush } from '../lib/push';
@@ -255,6 +256,7 @@ function Shell() {
       )}
       <Llamados modo={modoLlamados} />
       <Toast toast={toast} />
+      <Dialogos />
     </div>
   );
 }
