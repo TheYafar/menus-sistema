@@ -67,8 +67,8 @@ export function ProductSheet({ product, rate, editing, onClose, onSave }: {
             <span className="num">{qty}</span>
             <button onClick={() => setQty((q) => Math.min(50, q + 1))} aria-label="Más">+</button>
           </div>
-          <button className="btn primary lg" style={{ flex: 1, justifyContent: 'space-between' }} onClick={save}>
-            <span>{editing ? 'Guardar cambios' : 'Agregar al pedido'}</span>
+          <button className="btn primary lg" style={{ flex: 1, minWidth: 0, justifyContent: 'space-between', gap: 8 }} onClick={save}>
+            <span style={{ whiteSpace: 'nowrap' }}>{editing ? 'Guardar' : <>Agregar<span className="solo-ancho"> al pedido</span></>}</span>
             <span className="num">{fmtUsd(total)}</span>
           </button>
         </div>
@@ -76,7 +76,10 @@ export function ProductSheet({ product, rate, editing, onClose, onSave }: {
     >
       <div style={{ margin: '-16px -18px 14px', position: 'relative' }}>
         {product.imageUrl ? (
-          <img src={product.imageUrl} alt="" style={{ width: '100%', height: 210, objectFit: 'cover' }} />
+          <div className="pfoto">
+            <img className="fondo" src={product.imageUrl} alt="" aria-hidden="true" />
+            <img className="foto" src={product.imageUrl} alt={product.name} />
+          </div>
         ) : (
           <div style={{ height: 64, background: 'linear-gradient(135deg, var(--accent-bg), transparent)' }} />
         )}
