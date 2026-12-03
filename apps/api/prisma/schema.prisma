@@ -157,15 +157,17 @@ model Tenant {
   createdAt     DateTime  @default(now())
 
   /// Suscripción a KiosFood (la maneja el administrador de la plataforma)
-  planId      String?
-  plan        Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+  planId        String?
+  plan          Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
   /// Hasta cuándo está pagado. Vacío = todavía no ha pagado (está en prueba hasta trialEndsAt)
-  paidUntil   DateTime?
-  trialEndsAt DateTime?
+  paidUntil     DateTime?
+  trialEndsAt   DateTime?
   /// Suspendido: el personal no puede entrar y el QR muestra "no disponible"
-  suspended   Boolean   @default(false)
+  suspended     Boolean   @default(false)
   /// Nota interna del administrador de la plataforma (teléfono, acuerdos…)
-  adminNote   String?
+  adminNote     String?
+  /// Demo del botón "Probar la demo": se borra sola en esta fecha (vacío = negocio real)
+  demoExpiresAt DateTime?
 
   inventory      InventoryItem[]
   movements      StockMovement[]
@@ -184,6 +186,7 @@ model Tenant {
   planPayments PlanPayment[]
 
   @@index([planId])
+  @@index([demoExpiresAt])
 }
 
 model User {

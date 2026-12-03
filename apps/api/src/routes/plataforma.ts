@@ -97,6 +97,7 @@ export async function plataformaRoutes(app: FastifyInstance) {
     const desde = new Date(Date.now() - 30 * DIA);
     const [tenants, ventas, ultimos] = await Promise.all([
       prisma.tenant.findMany({
+        where: { demoExpiresAt: null }, // las demos del botón "Probar la demo" no son negocios
         orderBy: { createdAt: 'desc' },
         include: {
           plan: { select: { id: true, name: true, priceCents: true } },

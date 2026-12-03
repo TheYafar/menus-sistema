@@ -56,6 +56,8 @@ export interface CategoryDTO { id: string; name: string; products: ProductDTO[] 
 export interface TenantPublicDTO {
   id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null;
   rateBsCents: number; rateUpdatedAt: string | null;
+  /** restaurante de prueba del botón "Probar la demo" (se borra solo) */
+  demo?: boolean;
 }
 
 export interface PublicMenuDTO {

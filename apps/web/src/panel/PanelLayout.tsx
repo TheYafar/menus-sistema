@@ -1,5 +1,6 @@
-import { Suspense, useEffect, useState } from 'react';
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { authApi } from '../lib/api';
 import { Ic, type IconName } from '../components/icons';
 import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
@@ -74,6 +75,53 @@ export function PanelLayout() {
     <PanelProvider>
       <Shell />
     </PanelProvider>
+  );
+}
+
+const DEMO_ROLES: [Role, string, string][] = [
+  ['OWNER', 'Dueño', 'Ve todo: ventas, reportes, menú, inventario, caja y personal'],
+  ['MANAGER', 'Encargado', 'Maneja el menú, el inventario, la caja y el salón'],
+  ['WAITER', 'Mesonero', 'Su teléfono: llamados de las mesas, pedidos listos y tomar pedidos'],
+  ['KITCHEN', 'Cocina', 'La pantalla de la cocina: comandas por estación'],
+  ['CASHIER', 'Caja', 'Verifica pagos móviles, cobra y cierra la caja'],
+];
+
+/** Barra de la demo: cambiar de rol y abrir el menú que ve el cliente al escanear el QR. */
+function BarraDemo() {
+  const { user, signIn } = useAuth();
+  const { tables, show } = usePanel();
+  const nav = useNavigate();
+  const [cambiando, setCambiando] = useState<Role | null>(null);
+  const qr = tables.find((t) => t.active)?.qrToken;
+  const ver = async (role: Role) => {
+    if (role === user?.role) return;
+    setCambiando(role);
+    try { signIn(await authApi.demoRol(role)); nav(`/panel/${HOME_TAB[role]}`); }
+    catch (e) { show((e as Error).message, 'err'); }
+    finally { setCambiando(null); }
+  };
+  const actual = DEMO_ROLES.find(([r]) => r === user?.role);
+  // en el teléfono los roles se desplazan: que se vea siempre el que está activo
+  const fila = useRef<HTMLDivElement>(null);
+  useEffect(() => { fila.current?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [user?.role]);
+  return (
+    <div className="pdemo noprint" role="region" aria-label="Demo">
+      <div className="pdemo-fila">
+        <span className="pdemo-tag">DEMO</span>
+        <span className="pdemo-txt">Ver como:</span>
+        <div className="pdemo-roles" role="group" aria-label="Ver como" ref={fila}>
+          {DEMO_ROLES.map(([r, nombre]) => (
+            <button key={r} type="button" aria-pressed={user?.role === r} className={user?.role === r ? 'on' : ''} disabled={!!cambiando} onClick={() => ver(r)}>
+              {cambiando === r ? '…' : nombre}
+            </button>
+          ))}
+          {qr && <a href={`/m/${qr}`} target="_blank" rel="noreferrer" className="pdemo-cli"><Ic d="qr" size={15} /> Cliente (QR)</a>}
+        </div>
+        {/* sale de la demo y va al registro (si no, el registro lo mandaría de vuelta al panel) */}
+        <button type="button" className="pdemo-crear" onClick={async () => { await authApi.logout().catch(() => {}); window.location.href = '/registro'; }}>Crear mi cuenta</button>
+      </div>
+      {actual && <div className="pdemo-sub">{actual[2]}. Es un restaurante de prueba solo para ti: toca, cambia y prueba lo que quieras (se borra en 24 horas).</div>}
+    </div>
   );
 }
 
@@ -195,6 +243,7 @@ function Shell() {
       </aside>
 
       <div className="pmain">
+        {tenant?.demo && <BarraDemo />}
         <header className="ptop noprint">
           <span className="pt-logo">K</span>
           <div className="pt-title">

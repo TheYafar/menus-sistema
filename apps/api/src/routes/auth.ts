@@ -8,6 +8,7 @@ import { toTenantDTO } from '../mappers.js';
 import { redondearTasa, vigente } from '../services/rates.js';
 import { clearSessionCookie, esAdminPlataforma, setSessionCookie, signSession } from '../session.js';
 import { env } from '../env.js';
+import { crearDemo } from '../demo/crear.js';
 
 export const BCRYPT_COST = 12;
 
@@ -110,6 +111,31 @@ export async function authRoutes(app: FastifyInstance) {
     await prisma.pushSubscription.deleteMany({ where: { userId: req.user.sub } });
     clearSessionCookie(reply);
     return { ok: true };
+  });
+
+  /**
+   * "Probar la demo": crea un restaurante de prueba solo para este visitante y entra como dueño.
+   * Se borra solo a las 24 horas.
+   */
+  app.post('/auth/demo', limit(6, '1 hour'), async (_req, reply): Promise<AuthResponse> => {
+    const t = await crearDemo();
+    const user = await prisma.user.findFirstOrThrow({ where: { tenantId: t.id, role: 'OWNER' } });
+    const token = sign(user);
+    setSessionCookie(reply, token);
+    reply.status(201);
+    return { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: false }, tenant: toTenantDTO(t) };
+  });
+
+  /** En la demo: ver el sistema como otro rol (mesonero, cocina, caja…). */
+  app.post('/auth/demo/rol', { onRequest: [app.authenticate] }, async (req, reply): Promise<AuthResponse> => {
+    const { role } = parse(z.object({ role: z.enum(['OWNER', 'MANAGER', 'WAITER', 'KITCHEN', 'CASHIER']) }), req.body);
+    const t = await prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId } });
+    if (!t.demoExpiresAt) throw new HttpError(403, 'Solo disponible en la demo');
+    const user = await prisma.user.findFirst({ where: { tenantId: t.id, role, active: true }, orderBy: { createdAt: 'asc' } });
+    if (!user) throw new HttpError(404, 'No hay un usuario con ese rol en la demo');
+    const token = sign(user);
+    setSessionCookie(reply, token);
+    return { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: false }, tenant: toTenantDTO(t) };
   });
 
   app.get('/auth/me', { onRequest: [app.authenticate] }, async (req) => {

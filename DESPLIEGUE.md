@@ -171,6 +171,15 @@ docker compose -f docker-compose.vps.yml up -d app
 La entrada y el registro muestran un botón verde que abre WhatsApp con un mensaje ya escrito.
 Si se deja vacío, el botón no aparece.
 
+## Botón "Probar la demo"
+
+En la pantalla de entrada, **Probar la demo** crea en ~2 segundos un restaurante de prueba solo
+para quien lo toca (menú, inventario, 10 mesas, ventas de los últimos 10 días, pedidos en cocina,
+uno listo para llevar, una mesa llamando y un pago móvil por verificar) y entra como dueño. Arriba
+sale una barra para **ver como** Dueño, Encargado, Mesonero, Cocina o Caja, y **Cliente (QR)**
+abre el menú de una mesa. Cada demo se borra sola a las 24 horas y no aparece en "Negocios y
+planes". Máximo 6 demos por hora desde la misma conexión.
+
 ## Tu módulo "Negocios y planes" (administrador de KiosFood)
 
 1. Regístrate en `/registro` con tu correo (crea un negocio cualquiera, p. ej. "KiosFood").

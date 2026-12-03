@@ -279,3 +279,12 @@ img { display: block; max-width: 100%; }
 .dlg-acc .btn { min-width: 110px; justify-content: center; }
 .btn.danger-solid { background: var(--red); color: #fff; border-color: var(--red); }
 @media (max-width: 520px) { .dlg-acc .btn { flex: 1; } }
+
+/* botón "Probar la demo" en la entrada */
+.ak-demo { height: auto; min-height: 60px; padding: 10px 16px; gap: 12px; justify-content: flex-start; text-align: left; color: #fff; border: 0;
+  background: linear-gradient(135deg, #FFB020, var(--accent) 55%, #E5383B); box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+.ak-demo:hover { filter: brightness(1.05); }
+.ak-demo:disabled { opacity: .85; cursor: progress; }
+.ak-demo-t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ak-demo-t b { font-size: 16px; }
+.ak-demo-t span { font-size: 12px; font-weight: 600; opacity: .92; }

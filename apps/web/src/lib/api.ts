@@ -52,4 +52,8 @@ export const authApi = {
   me: () => api<Omit<AuthResponse, 'token'>>('/auth/me'),
   logout: () => api('/auth/logout', { method: 'POST' }),
   logoutAll: () => api('/auth/logout-all', { method: 'POST' }),
+  /** "Probar la demo": crea un restaurante de prueba solo para este visitante */
+  demo: () => api<AuthResponse>('/auth/demo', { method: 'POST', auth: false }),
+  /** En la demo: ver el sistema como otro rol */
+  demoRol: (role: string) => api<AuthResponse>('/auth/demo/rol', { body: { role } }),
 };

@@ -42,7 +42,7 @@ export function toCategoryDTO(c: { id: string; name: string; products: ProductRo
   return { id: c.id, name: c.name, products: c.products.map((p) => toProductDTO(p, internal)) };
 }
 
-export function toTenantDTO(t: { id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null; rateBsCents: number; rateUpdatedAt: Date | null }): TenantPublicDTO {
+export function toTenantDTO(t: { id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null; rateBsCents: number; rateUpdatedAt: Date | null; demoExpiresAt?: Date | null }): TenantPublicDTO {
   return {
     id: t.id,
     name: t.name,
@@ -51,6 +51,7 @@ export function toTenantDTO(t: { id: string; name: string; slug: string; logoUrl
     primaryColor: t.primaryColor,
     rateBsCents: t.rateBsCents,
     rateUpdatedAt: t.rateUpdatedAt?.toISOString() ?? null,
+    ...(t.demoExpiresAt ? { demo: true } : {}),
   };
 }
 

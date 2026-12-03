@@ -135,6 +135,35 @@ function mensaje(err: unknown) {
 
 const leerCorreo = () => { try { return localStorage.getItem('kf.correo') ?? ''; } catch { return ''; } };
 
+/**
+ * "Probar la demo": crea un restaurante de prueba solo para quien lo toca (menú, mesas, cocina,
+ * caja, inventario, reportes y pedidos en vivo) y entra como dueño. Se borra solo en 24 horas.
+ */
+export function BotonDemo() {
+  const { signIn } = useAuth();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function probar() {
+    setBusy(true); setError(null);
+    try { signIn(await authApi.demo()); nav('/panel/resumen', { replace: true }); }
+    catch (err) { setError(mensaje(err)); setBusy(false); }
+  }
+  return (
+    <>
+      <button type="button" className="btn lg block ak-demo" onClick={probar} disabled={busy}>
+        <Ic d="flame" />
+        <span className="ak-demo-t">
+          <b>{busy ? 'Preparando tu restaurante de prueba…' : 'Probar la demo'}</b>
+          {!busy && <span>Sin registrarte · todos los módulos con datos de ejemplo</span>}
+        </span>
+        {!busy && <Ic d="arrow" />}
+      </button>
+      {error && <div className="ak-error" role="alert" style={{ marginTop: 8 }}>{error}</div>}
+    </>
+  );
+}
+
 export function LoginPage() {
   const { signIn, user } = useAuth();
   const nav = useNavigate();
@@ -182,7 +211,8 @@ export function LoginPage() {
       {whatsapp && <BotonWhatsapp numero={whatsapp} texto="Hola, necesito ayuda para entrar a KiosFood">¿Problemas para entrar? Escríbenos</BotonWhatsapp>}
 
       <div className="ak-divider"><span>¿Tienes un restaurante?</span></div>
-      <Link to="/registro" className="btn lg block ak-alt"><Ic d="store" /> Registra tu negocio gratis</Link>
+      <BotonDemo />
+      <Link to="/registro" className="btn lg block ak-alt" style={{ marginTop: 10 }}><Ic d="store" /> Registra tu negocio gratis</Link>
 
       <div className="ak-cliente">
         <span className="ak-vic sm"><Ic d="qr" /></span>
