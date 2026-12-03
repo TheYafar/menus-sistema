@@ -29,8 +29,9 @@ export function Cocina() {
   const cols = [
     { key: 'RECEIVED', title: 'Nuevas', btn: 'Empezar', cls: 'primary' },
     { key: 'PREPARING', title: 'En preparación', btn: 'Listo ✓', cls: 'ok' },
-    { key: 'READY', title: 'Listas para entregar', btn: 'Entregada', cls: '' },
   ] as const;
+  // lo que ya está listo lo lleva el mesonero (lo ve en Sala y le suena); aquí solo se cuenta
+  const listos = visible.filter((o) => o.status === 'READY');
 
   async function toggle(id: string, available: boolean) {
     try { await api(`/products/${id}/availability`, { method: 'PATCH', body: { available } }); reloadMenu(); }
@@ -47,6 +48,11 @@ export function Cocina() {
           ))}
         </nav>
         <div className="spacer" />
+        {listos.length > 0 && (
+          <span className="tag t-teal" title={listos.map((o) => `${o.tableName ?? 'Para llevar'} #${o.number}`).join(', ')}>
+            {listos.length} listo{listos.length === 1 ? '' : 's'} esperando al mesonero
+          </span>
+        )}
         <button className="btn" onClick={() => setStockOpen(true)}>Marcar agotados</button>
       </div>
       <div className="board" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>

@@ -7,7 +7,7 @@ import { badRequest, forbidden, notFound, parse, requireRole } from '../http.js'
 import { orderInclude, toCallDTO, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { createOrder } from '../services/orders.js';
-import { cerrarLlamado } from '../services/push.js';
+import { avisarPedidoListo, cerrarLlamado, cerrarPedidoListo } from '../services/push.js';
 import { afterStockChange, returnForOrder } from '../services/inventory.js';
 import { newOrderSchema } from './public.js';
 
@@ -58,6 +58,8 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
       req.body,
     );
     const tenantId = req.user.tenantId;
+    // la cocina marca "Listo"; entregar en la mesa lo marca el mesonero (o caja, encargado, dueño)
+    if (status === 'DELIVERED' && req.user.role === 'KITCHEN') throw forbidden('Lo marca el mesonero al llevarlo a la mesa');
     if (status === 'CANCELLED') {
       // Cancelar: solo propietario, encargado y cajero, y siempre con motivo (queda registrado).
       if (!CANCEL_ROLES.includes(req.user.role)) throw forbidden('Solo el propietario, el encargado o el cajero pueden cancelar pedidos');
@@ -78,6 +80,9 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
     const order = await prisma.order.findUniqueOrThrow({ where: { id: req.params.id }, include: orderInclude });
     const dto = toOrderDTO(order);
     rt.toTenant(tenantId, EVENTS.orderUpdated, dto);
+    // aviso al teléfono del mesonero: pedido listo para llevar (y se quita al entregarlo)
+    if (status === 'READY') void avisarPedidoListo(tenantId, dto);
+    else if (status === 'DELIVERED' || status === 'CANCELLED') void cerrarPedidoListo(tenantId, dto);
     if (order.tableId) {
       rt.toTable(order.tableId, EVENTS.orderUpdated, dto);
       rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId: order.tableId });

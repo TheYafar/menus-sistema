@@ -106,6 +106,26 @@ describe('push', () => {
     expect(enviados.filter((e) => !e.endpoint.includes('vencida'))).toEqual([]);
   });
 
+  it('pedido listo: avisa al mesonero; la cocina no puede marcarlo entregado', async () => {
+    const cat = (await app.inject({ method: 'POST', url: '/api/categories', headers: auth(A.token), payload: { name: 'Comida' } })).json();
+    const prod = (await app.inject({ method: 'POST', url: '/api/products', headers: auth(A.token), payload: { categoryId: cat.id, name: 'Perro especial', priceCents: 350 } })).json();
+    const o = (await app.inject({ method: 'POST', url: `/api/public/t/${A.mesa.qrToken}/orders`, payload: { items: [{ productId: prod.id, qty: 2 }] } })).json();
+    const estado = (token: string, status: string) => app.inject({ method: 'PATCH', url: `/api/orders/${o.id}/status`, headers: auth(token), payload: { status } });
+    expect((await estado(A.cocina, 'PREPARING')).statusCode).toBe(200);
+    enviados.length = 0;
+    expect((await estado(A.cocina, 'READY')).statusCode).toBe(200);
+    await hasta(() => enviados.length > 0); await esperar(100);
+    expect(enviados.map((e) => e.endpoint)).toEqual([`https://push.example.com/a-mesonero-${uid}`]);
+    expect(enviados[0].datos.title).toBe(`Listo para llevar · ${A.mesa.name}`);
+    expect(enviados[0].datos.body).toContain('2 Perro especial');
+
+    expect((await estado(A.cocina, 'DELIVERED')).statusCode).toBe(403);
+    enviados.length = 0;
+    expect((await estado(A.mesonero, 'DELIVERED')).statusCode).toBe(200);
+    await hasta(() => enviados.length > 0);
+    expect(enviados[0].datos.cerrar).toBe(true);
+  });
+
   it('quitar y cerrar sesión en todos los equipos borran las suscripciones', async () => {
     const s = sub('quitar');
     await suscribir(A.mesonero, s);

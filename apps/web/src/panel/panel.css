@@ -308,3 +308,19 @@ kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; 
 .pf-h { margin: 18px 0 6px; font-size: 15px; }
 .pf-pagos { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 520px) { .pf-ficha { grid-template-columns: 1fr; } }
+
+/* ---------- Sala: listos para llevar (los marca el mesonero) ---------- */
+.listos { background: color-mix(in srgb, var(--teal) 10%, var(--bg2)); border: 1.5px solid color-mix(in srgb, var(--teal) 45%, transparent); border-radius: 16px; padding: 12px; margin-bottom: 14px; }
+.listos-h { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--teal); margin-bottom: 10px; }
+.listos-h .n { background: var(--teal); color: #fff; border-radius: 99px; padding: 1px 8px; font-size: 12px; }
+.listos-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); animation: pulso-listo 1.4s infinite; }
+@keyframes pulso-listo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--teal) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.listos-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
+.listo { display: flex; align-items: stretch; gap: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-width: 0; }
+.listo.nuevo { animation: entra-listo .5s ease-out; border-color: var(--teal); }
+@keyframes entra-listo { from { transform: scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
+.listo-info { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.listo-mesa { font-size: 17px; }
+.listo-items { font-size: 13px; color: var(--tx2); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.listo-tarde { color: var(--red); font-weight: 700; }
+.listo-btn { flex: none; align-self: center; min-height: 48px; padding: 0 16px; font-weight: 800; }

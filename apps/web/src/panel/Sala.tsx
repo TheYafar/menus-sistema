@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { confirmar, preguntar } from '../components/dialogo';
+import { confirmar } from '../components/dialogo';
 import { useSearchParams } from 'react-router-dom';
 import { CANCEL_ROLES, ORDER_STATUS_LABEL, fmtBsFromUsd, fmtUsd, type OrderDTO, type ProductDTO, type TableDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
-import { useData } from '../lib/hooks';
+import { minutesSince, useData, useTick } from '../lib/hooks';
 import { Icon, Sheet } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
 import { usePanel } from './PanelContext';
@@ -20,6 +20,43 @@ function tableState(t: TableDTO, callKinds: Set<string>) {
   if (callKinds.has(`${t.id}:WAITER`)) return { label: 'Llamó al mesonero', color: 'var(--accent)', tag: 't-accent' };
   if (t.session) return { label: 'Ocupada', color: 'var(--teal)', tag: 't-teal' };
   return { label: 'Libre', color: 'var(--tx3)', tag: 't-gray' };
+}
+
+/** Pedidos que la cocina ya terminó: el mesonero los lleva y marca "Entregado". */
+function ListosParaLlevar({ onVer }: { onVer: (tableId: string) => void }) {
+  useTick(15000);
+  const { orders, fresh, show } = usePanel();
+  const [yendo, setYendo] = useState<string | null>(null);
+  const listos = orders.filter((o) => o.status === 'READY').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  if (!listos.length) return null;
+  const entregar = async (id: string) => {
+    setYendo(id);
+    try { await api(`/orders/${id}/status`, { method: 'PATCH', body: { status: 'DELIVERED' } }); }
+    catch (e) { show((e as Error).message, 'err'); }
+    finally { setYendo(null); }
+  };
+  return (
+    <section className="listos" aria-label="Listos para llevar">
+      <div className="listos-h"><span className="listos-dot" />Listos para llevar<span className="n">{listos.length}</span></div>
+      <div className="listos-l">
+        {listos.map((o) => {
+          const min = minutesSince(o.updatedAt);
+          return (
+            <div key={o.id} className={`listo ${fresh.has(o.id) ? 'nuevo' : ''}`}>
+              <button className="listo-info" onClick={() => o.tableId && onVer(o.tableId)}>
+                <div className="row" style={{ gap: 6 }}>
+                  <b className="listo-mesa">{o.tableName ?? 'Para llevar'}</b><span className="xs muted">#{o.number}</span>
+                  <span className="spacer" /><span className={`xs ${min >= 5 ? 'listo-tarde' : 'muted'}`}>{min < 1 ? 'recién' : `hace ${min} min`}</span>
+                </div>
+                <div className="listo-items">{o.items.map((i) => `${i.qty} × ${i.name}`).join(' · ')}</div>
+              </button>
+              <button className="btn ok listo-btn" disabled={yendo === o.id} onClick={() => entregar(o.id)}>{yendo === o.id ? '…' : 'Entregado ✓'}</button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 function useAnchoMenor(px: number) {
@@ -119,6 +156,8 @@ export function Sala() {
   );
 
   return (
+    <>
+    <ListosParaLlevar onVer={(id) => select(id)} />
     <div className="split">
       <div className="panelbox">
         {!tables.length && <div className="empty">Aún no tienes mesas. Créalas en “Mesas y QR”.</div>}
@@ -170,6 +209,7 @@ export function Sala() {
 
       {taking && selected && <TakeOrder table={selected} onClose={() => setTaking(false)} onDone={() => { setTaking(false); session.reload(); reloadTables(); }} />}
     </div>
+    </>
   );
 }
 

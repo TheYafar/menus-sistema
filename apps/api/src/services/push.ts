@@ -12,7 +12,7 @@
  * - Nunca hace fallar la petición que la dispara: si algo sale mal, solo se registra.
  */
 import webpush from 'web-push';
-import type { ServiceCallDTO } from '@mesaqr/shared';
+import type { OrderDTO, ServiceCallDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 
 interface Claves { publicKey: string; privateKey: string }
@@ -42,7 +42,7 @@ export interface Aviso {
   /** misma etiqueta = reemplaza a la notificación anterior (y permite cerrarla) */
   tag: string;
   url: string;
-  kind?: 'WAITER' | 'BILL';
+  kind?: 'WAITER' | 'BILL' | 'READY';
   /** si es true, el teléfono cierra la notificación con esa etiqueta en vez de mostrar una */
   cerrar?: boolean;
 }
@@ -105,4 +105,21 @@ export function avisarLlamado(tenantId: string, c: ServiceCallDTO) {
 /** Ya lo atendieron: se quita la notificación de los demás teléfonos. */
 export function cerrarLlamado(tenantId: string, c: ServiceCallDTO) {
   return avisarAlPersonal(tenantId, { title: `${c.tableName} ✓`, body: 'Ya la están atendiendo', tag: `llamado-${c.id}`, url: '/panel/sala', cerrar: true });
+}
+
+/** La cocina terminó un pedido: el mesonero lo lleva a la mesa. */
+export function avisarPedidoListo(tenantId: string, o: OrderDTO) {
+  const que = o.items.slice(0, 3).map((i) => `${i.qty} ${i.name}`).join(', ') + (o.items.length > 3 ? '…' : '');
+  return avisarAlPersonal(tenantId, {
+    title: `Listo para llevar · ${o.tableName ?? 'Para llevar'}`,
+    body: `Pedido #${o.number}: ${que}`,
+    tag: `listo-${o.id}`,
+    url: '/panel/sala',
+    kind: 'READY',
+  });
+}
+
+/** Ya lo entregaron: se quita el aviso de los teléfonos. */
+export function cerrarPedidoListo(tenantId: string, o: OrderDTO) {
+  return avisarAlPersonal(tenantId, { title: `Pedido #${o.number} ✓`, body: 'Entregado', tag: `listo-${o.id}`, url: '/panel/sala', cerrar: true });
 }

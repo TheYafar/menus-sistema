@@ -67,9 +67,17 @@ export function PanelProvider({ children }: { children: ReactNode }) {
         orders.reload();
         break;
       }
-      case EVENTS.orderUpdated:
+      case EVENTS.orderUpdated: {
+        const o = payload as OrderDTO;
+        // la cocina terminó: suena para que el mesonero lo lleve
+        if (o.status === 'READY' && user?.role !== 'KITCHEN') {
+          markFresh(o.id);
+          if (soundOn) sonar('pedido');
+          show(`Listo para llevar: ${o.tableName ?? 'Para llevar'} · #${o.number}`, 'info');
+        }
         orders.reload();
         break;
+      }
       case EVENTS.callNew: {
         const c = payload as ServiceCallDTO;
         markFresh(c.id);

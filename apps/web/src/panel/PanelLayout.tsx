@@ -130,7 +130,7 @@ function Shell() {
   const modoLlamados = user?.role === 'KITCHEN' ? 'nada' : recibe ? 'completo' : 'suave';
   const badges: Record<string, number> = {
     resumen: orders.filter((o) => o.status === 'RECEIVED').length,
-    sala: calls.length,
+    sala: calls.length + orders.filter((o) => o.status === 'READY').length,
     cocina: orders.filter((o) => o.status === 'RECEIVED' || o.status === 'PREPARING').length,
     caja: payments.length,
     inventario: lowStock,
