@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { AuthResponse } from '@mesaqr/shared';
@@ -77,7 +77,10 @@ export async function authRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/auth/login', limit(10, '5 minutes'), async (req, reply): Promise<AuthResponse> => {
+  app.post('/auth/login', {
+    // por IP y correo (todo el personal del local entra desde la misma IP): 10 intentos por cuenta cada 5 min
+    config: { rateLimit: { max: 10, timeWindow: '5 minutes', hook: 'preValidation', keyGenerator: (req: FastifyRequest) => `${req.ip}|${String((req.body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase().slice(0, 120)}` } },
+  }, async (req, reply): Promise<AuthResponse> => {
     const body = parse(loginSchema, req.body);
     const user = await prisma.user.findUnique({ where: { email: body.email }, include: { tenant: true } });
     const ok = user && user.active && (await bcrypt.compare(body.password, user.passwordHash));

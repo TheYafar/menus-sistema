@@ -48,6 +48,19 @@ function bearer(req: FastifyRequest): string | null {
   return h && h.startsWith('Bearer ') ? h.slice(7).trim() : null;
 }
 
+/**
+ * Llave para los límites de solicitudes: el usuario (si trae una sesión válida) o la IP.
+ * En un restaurante todos los teléfonos y tablets salen a internet con la MISMA IP (el WiFi del
+ * local): contar por IP dejaría a todo el local bloqueado por culpa de los clientes viendo el menú.
+ */
+export function llaveLimite(app: FastifyInstance, req: FastifyRequest): string {
+  const token = bearer(req) ?? req.cookies?.[SESSION_COOKIE];
+  if (token) {
+    try { return `u:${app.jwt.verify<AuthUser>(token).sub}`; } catch { /* token inválido: cuenta por IP */ }
+  }
+  return `ip:${req.ip}`;
+}
+
 /** Verifica el token y que el usuario siga activo con esa versión de sesión. Devuelve el usuario actual. */
 export async function userFromToken(app: FastifyInstance, token: string): Promise<AuthUser | null> {
   let p: AuthUser;

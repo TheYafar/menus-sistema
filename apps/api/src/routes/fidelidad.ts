@@ -1,5 +1,5 @@
 /** Tarjeta de sellos y reseñas: lo que ve el cliente, la caja y el dueño. */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { EVENTS, type FidelidadConfigDTO, type FidelidadPublicaDTO, type ResenasResumenDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
@@ -24,7 +24,8 @@ export async function fidelidadRoutes(app: FastifyInstance, rt: Realtime) {
   const admin = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER')] };
   const caja = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'CASHIER')] };
   const sala = { onRequest: [app.authenticate], preHandler: [requireRole('OWNER', 'MANAGER', 'CASHIER', 'WAITER')] };
-  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
+  // por IP y por mesa: en el WiFi del local todas las mesas comparten la IP, y cada una tiene su cupo
+  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => `${req.ip}|${(req.params as { qrToken?: string }).qrToken ?? ''}` } } });
 
   /** Mesa (o pedido para llevar) por su código; también sirve el enlace de seguimiento. */
   async function mesa(token: string) {

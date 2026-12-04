@@ -232,7 +232,7 @@ export async function externoRoutes(app: FastifyInstance, rt: Realtime) {
     };
   });
 
-  app.post<{ Params: { slug: string } }>('/public/l/:slug/orders', limit(5), async (req, reply) => {
+  app.post<{ Params: { slug: string } }>('/public/l/:slug/orders', limit(10), async (req, reply) => {
     const t = await negocio(req.params.slug);
     const body = parse(newOrderSchema.extend(datosSchema.shape), req.body);
     const { items, note, ...datos } = body;

@@ -39,6 +39,23 @@ describe('seguridad para producción', () => {
     expect(otra.statusCode).toBe(401);
   });
 
+  it('en el WiFi del local (una sola IP): el personal entra aunque otro se equivoque, y los clientes no bloquean a la caja', async () => {
+    const ip = '10.7.7.7';
+    // alguien se equivoca 12 veces con SU correo…
+    for (let i = 0; i < 12; i++) await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: `torpe-${uid}@test.com`, password: 'mala' }, remoteAddress: ip });
+    // …y la cajera, desde la misma IP, entra igual
+    const reg = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { businessName: 'WiFi compartido', name: 'Cajera', email: `wifi-${uid}@test.com`, password: 'secreta123' }, remoteAddress: '10.7.7.8' });
+    const ok = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: `wifi-${uid}@test.com`, password: 'secreta123' }, remoteAddress: ip });
+    expect(ok.statusCode).toBe(200);
+    // muchos clientes viendo el menú desde esa IP agotan el cupo anónimo…
+    let ultimo = 0;
+    for (let i = 0; i < 2001; i++) ultimo = (await app.inject({ method: 'GET', url: '/api/public/plataforma', remoteAddress: ip })).statusCode;
+    expect(ultimo).toBe(429);
+    // …pero la caja (con su sesión) sigue trabajando
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization: `Bearer ${reg.json().token}` }, remoteAddress: ip });
+    expect(me.statusCode).toBe(200);
+  }, 60_000);
+
   it('cabeceras de seguridad', async () => {
     const r = await app.inject({ method: 'GET', url: '/health' });
     expect(r.json()).toEqual({ ok: true, db: true });

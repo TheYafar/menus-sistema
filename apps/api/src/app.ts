@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { prisma } from './db.js';
 import { env } from './env.js';
 import { HttpError, errorHandler } from './http.js';
-import { registerAuth } from './session.js';
+import { llaveLimite, registerAuth } from './session.js';
 import { registrarIdempotencia } from './idempotencia.js';
 import { noopRealtime, type Realtime } from './realtime.js';
 import { authRoutes } from './routes/auth.js';
@@ -73,7 +73,11 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   if (opts.rateLimit ?? env.rateLimit) {
     // límite general por IP; las rutas sensibles tienen el suyo (login, registro, pedidos públicos)
     await app.register(rateLimit, {
-      max: 600,
+      // por usuario con sesión; los clientes sin sesión, por IP (con más margen: comparten el WiFi del local)
+      keyGenerator: (req) => llaveLimite(app, req),
+      max: (_req, key) => (key.startsWith('u:') ? 600 : 2000),
+      // las fotos, la página y sus archivos no cuentan: solo la API
+      allowList: (req) => !req.url.startsWith('/api/'),
       timeWindow: '1 minute',
       errorResponseBuilder: () => ({ statusCode: 429, error: 'Demasiadas solicitudes seguidas. Espera un momento e intenta de nuevo.' }),
     });

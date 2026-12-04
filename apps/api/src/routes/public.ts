@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { EVENTS, type PublicMenuDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
@@ -61,7 +61,8 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     };
   });
 
-  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
+  // por IP y por mesa: en el WiFi del local todas las mesas comparten la IP, y cada una tiene su cupo
+  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => `${req.ip}|${(req.params as { qrToken?: string }).qrToken ?? ''}` } } });
 
   app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/orders', limit(30), async (req, reply) => {
     const table = await tableByToken(req.params.qrToken, true);
