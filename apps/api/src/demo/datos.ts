@@ -239,8 +239,9 @@ export async function historial(tenantId: string, dias = 21) {
  */
 export async function paraLlevarDemo(tenantId: string) {
   await prisma.tenant.update({ where: { id: tenantId }, data: { onlineEnabled: true, pickupEnabled: true, deliveryEnabled: true, whatsapp: '584145551234' } });
-  const zonas = [['Centro', 150], ['Las Acacias', 200], ['El Paraíso', 250], ['La Candelaria', 200], ['Chacao', 400]] as const;
-  await prisma.deliveryZone.createMany({ data: zonas.map(([name, feeCents], i) => ({ tenantId, name, feeCents, sortOrder: i })) });
+  // [zona, lo que paga el cliente, lo que gana el repartidor]
+  const zonas = [['Centro', 150, 100], ['Las Acacias', 200, 150], ['El Paraíso', 250, 200], ['La Candelaria', 200, 150], ['Chacao', 400, 300]] as const;
+  await prisma.deliveryZone.createMany({ data: zonas.map(([name, feeCents, driverPayCents], i) => ({ tenantId, name, feeCents, driverPayCents, sortOrder: i })) });
   const zs = await prisma.deliveryZone.findMany({ where: { tenantId }, orderBy: { sortOrder: 'asc' } });
   const ps = await prisma.product.findMany({ where: { tenantId, available: true, groups: { none: { required: true } } }, orderBy: { sortOrder: 'asc' } });
   if (ps.length < 4) return;
@@ -261,6 +262,23 @@ export async function paraLlevarDemo(tenantId: string) {
     datos: { type: 'DELIVERY', channel: 'ONLINE', customerName: 'Pedro Márquez', customerPhone: '0412-555-3021', address: 'Calle 4, casa 17, Las Acacias', addressRef: 'Portón negro', zoneId: zs[1].id, payNote: 'Pago móvil' },
     input: { items: [item(1, 1), item(5, 1)] },
   }).then((r) => prisma.order.update({ where: { id: r.order.id }, data: { status: 'PREPARING', createdAt: new Date(Date.now() - 7 * 60_000) } }));
+
+  // entregas de días anteriores que todavía no se le han pagado al repartidor
+  if (driver) {
+    const clientes = ['Luisa Pérez', 'Carlos Rivas', 'María Fernández', 'José Gil', 'Daniela Mora', 'Ricardo León'];
+    for (let i = 0; i < clientes.length; i++) {
+      const z = zs[i % zs.length];
+      const r = await crearPedidoExterno({
+        tenantId, rt, source: 'CUSTOMER',
+        datos: { type: 'DELIVERY', channel: 'ONLINE', customerName: clientes[i], customerPhone: '0414-555-00' + (10 + i), address: 'Dirección de ejemplo ' + (i + 1), zoneId: z.id },
+        input: { items: [item(i, 1)] },
+      });
+      const cuando = new Date(Date.now() - (2 + (i % 3)) * 86400_000 - i * 3600_000);
+      await prisma.order.update({ where: { id: r.order.id }, data: { status: 'DELIVERED', driverId: driver.id, createdAt: cuando, outAt: cuando, deliveredAt: new Date(cuando.getTime() + 25 * 60_000) } });
+      // cobrado y cerrado (es un pedido viejo)
+      if (r.order.sessionId) await prisma.tableSession.update({ where: { id: r.order.sessionId }, data: { status: 'CLOSED', closedAt: cuando } });
+    }
+  }
 
   await crearPedidoExterno({
     tenantId, rt, source: 'WAITER',

@@ -102,6 +102,8 @@ export interface OrderDTO {
     address: string | null; addressRef: string | null; zoneName: string | null; deliveryFeeCents: number;
     payNote: string | null; driverId: string | null; driverName: string | null;
     outAt: string | null; deliveredAt: string | null;
+    /** lo que gana el repartidor por esta entrega, y si ya se le pagó */
+    driverPayCents: number; driverPaid: boolean;
   };
 }
 
@@ -114,7 +116,7 @@ export interface ExternoDTO {
   pendingCents: number;
   remainingCents: number;
 }
-export interface DeliveryZoneDTO { id: string; name: string; feeCents: number; active: boolean; sortOrder: number }
+export interface DeliveryZoneDTO { id: string; name: string; feeCents: number; driverPayCents: number; active: boolean; sortOrder: number }
 export interface PedidosOnlineDTO {
   onlineEnabled: boolean; pickupEnabled: boolean; deliveryEnabled: boolean; whatsapp: string | null;
   zones: DeliveryZoneDTO[];
@@ -277,3 +279,19 @@ export interface StockMovementDTO {
 
 /** Quién puede cancelar un pedido (siempre con motivo). */
 export const CANCEL_ROLES: Role[] = ['OWNER', 'MANAGER', 'CASHIER'];
+
+/** Pago a repartidores: lo que se le debe a cada uno y las liquidaciones hechas. */
+export interface EntregaPorPagarDTO {
+  orderId: string; number: number; customerName: string | null; zoneName: string | null;
+  deliveredAt: string | null; driverPayCents: number;
+}
+export interface RepartidorCuentaDTO {
+  driverId: string; driverName: string; active: boolean;
+  entregas: EntregaPorPagarDTO[]; totalCents: number;
+}
+export interface LiquidacionDTO {
+  id: string; driverId: string | null; driverName: string; entregas: number;
+  ganadoCents: number; ajusteCents: number; totalCents: number; note: string | null;
+  desdeCaja: boolean; byName: string; createdAt: string;
+}
+export interface PagoRepartidoresDTO { porPagar: RepartidorCuentaDTO[]; liquidaciones: LiquidacionDTO[] }

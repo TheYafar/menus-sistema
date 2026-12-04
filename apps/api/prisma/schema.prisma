@@ -202,6 +202,7 @@ model Tenant {
   pushSubs     PushSubscription[]
   planPayments PlanPayment[]
   zones        DeliveryZone[]
+  driverPayouts DriverPayout[]
 
   @@index([planId])
   @@index([demoExpiresAt])
@@ -224,6 +225,7 @@ model User {
   orders   Order[]
   pushSubs PushSubscription[]
   entregas Order[]            @relation("Entregas")
+  liquidaciones DriverPayout[] @relation("Liquidaciones")
 
   @@index([tenantId])
 }
@@ -575,6 +577,10 @@ model Order {
   driver           User?     @relation("Entregas", fields: [driverId], references: [id], onDelete: SetNull)
   outAt            DateTime?
   deliveredAt      DateTime?
+  /// lo que gana el repartidor por esta entrega (copiado de la zona al pedir)
+  driverPayCents   Int       @default(0)
+  payoutId         String?
+  payout           DriverPayout? @relation(fields: [payoutId], references: [id], onDelete: SetNull)
 
   items OrderItem[]
 
@@ -670,10 +676,36 @@ model DeliveryZone {
   tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name      String
   feeCents  Int
+  /// lo que gana el repartidor por cada entrega en esta zona
+  driverPayCents Int @default(0)
   active    Boolean @default(true)
   sortOrder Int     @default(0)
 
   @@index([tenantId])
+}
+
+/// Pago (liquidación) a un repartidor por sus entregas
+model DriverPayout {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  driverId    String?
+  driver      User?    @relation("Liquidaciones", fields: [driverId], references: [id], onDelete: SetNull)
+  driverName  String
+  entregas    Int
+  /// suma de lo ganado por entrega
+  ganadoCents Int
+  /// ajuste a mano (+ bono, − adelanto)
+  ajusteCents Int      @default(0)
+  totalCents  Int
+  note        String?
+  /// si salió de la gaveta: el gasto registrado en el turno
+  cashMovementId String?
+  byName      String
+  createdAt   DateTime @default(now())
+  orders      Order[]
+
+  @@index([tenantId, createdAt])
 }
 
 /// Capture de un pago (imagen comprimida). Se guarda en la base de datos y NO en una URL pública,

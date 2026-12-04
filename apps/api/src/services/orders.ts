@@ -16,6 +16,8 @@ export interface ExtraExterno {
   addressRef: string | null;
   zoneName: string | null;
   deliveryFeeCents: number;
+  /** lo que gana el repartidor por esta entrega */
+  driverPayCents?: number;
   payNote: string | null;
 }
 

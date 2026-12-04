@@ -49,6 +49,7 @@ export async function crearPedidoExterno(opts: {
 
   let zoneName: string | null = null;
   let deliveryFeeCents = 0;
+  let driverPayCents = 0;
   let address: string | null = null;
   let addressRef: string | null = null;
   if (datos.type === 'DELIVERY') {
@@ -61,6 +62,7 @@ export async function crearPedidoExterno(opts: {
       if (!z) throw badRequest('Esa zona de delivery no existe');
       zoneName = z.name;
       deliveryFeeCents = z.feeCents;
+      driverPayCents = z.driverPayCents;
     } else if (zonas.length && publico) {
       throw badRequest('Elige tu zona para calcular el delivery');
     }
@@ -88,6 +90,7 @@ export async function crearPedidoExterno(opts: {
         addressRef,
         zoneName,
         deliveryFeeCents,
+        driverPayCents,
         payNote: limpio(datos.payNote, 140),
       },
     });

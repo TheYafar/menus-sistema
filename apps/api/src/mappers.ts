@@ -96,6 +96,8 @@ export function toOrderDTO(o: OrderRow): OrderDTO {
             driverName: o.driver?.name ?? null,
             outAt: o.outAt?.toISOString() ?? null,
             deliveredAt: o.deliveredAt?.toISOString() ?? null,
+            driverPayCents: o.driverPayCents,
+            driverPaid: !!o.payoutId,
           },
         }
       : {}),

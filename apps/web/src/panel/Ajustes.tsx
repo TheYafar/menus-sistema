@@ -240,12 +240,14 @@ function PedidosOnlineBox() {
     try { await api(`/zonas/${z.id}`, { method: 'PATCH', body: patch }); data.reload(); }
     catch (e) { show((e as Error).message, 'err'); }
   }
-  async function cambiarPrecio(z: DeliveryZoneDTO) {
-    const v = await preguntar({ titulo: `Delivery a ${z.name}`, etiqueta: 'Precio en $', valor: formatCents(z.feeCents), aceptar: 'Guardar', max: 12 });
+  async function cambiarPrecio(z: DeliveryZoneDTO, campo: 'feeCents' | 'driverPayCents' = 'feeCents') {
+    const v = await preguntar(campo === 'feeCents'
+      ? { titulo: `Delivery a ${z.name}`, etiqueta: 'Lo que paga el cliente, en $', valor: formatCents(z.feeCents), aceptar: 'Guardar', max: 12 }
+      : { titulo: `Repartidor · ${z.name}`, etiqueta: 'Lo que gana el repartidor por cada entrega, en $', valor: formatCents(z.driverPayCents), aceptar: 'Guardar', max: 12 });
     if (v == null) return;
-    const feeCents = parseAmountToCents(v);
-    if (feeCents == null) return show('Monto inválido', 'err');
-    editarZona(z, { feeCents });
+    const cents = parseAmountToCents(v);
+    if (cents == null) return show('Monto inválido', 'err');
+    editarZona(z, { [campo]: cents });
   }
   async function borrarZona(z: DeliveryZoneDTO) {
     if (!(await confirmar({ titulo: `¿Borrar la zona ${z.name}?`, aceptar: 'Borrar', peligro: true }))) return;
@@ -281,13 +283,15 @@ function PedidosOnlineBox() {
         </div>
 
         <div>
-          <div className="label">Zonas de delivery y su precio</div>
+          <div className="label">Zonas de delivery</div>
+          {zonas.length > 0 && <div className="row xs dim" style={{ gap: 8, marginBottom: 4 }}><span style={{ flex: 1 }}>Zona</span><span>Cliente paga</span><span>Repartidor gana</span><span style={{ width: 98 }} /></div>}
           {!zonas.length && <p className="xs dim">Sin zonas, el delivery no tiene costo fijo (lo acuerdas por WhatsApp). Con zonas, el cliente elige la suya y se suma al total.</p>}
           <div className="stack" style={{ gap: 6 }}>
             {zonas.map((z) => (
               <div key={z.id} className="row" style={{ gap: 8, opacity: z.active ? 1 : .55 }}>
                 <span style={{ flex: 1 }}>{z.name}</span>
-                <button className="btn sm num" onClick={() => cambiarPrecio(z)}>{fmtUsd(z.feeCents)}</button>
+                <button className="btn sm num" title="Lo que paga el cliente" onClick={() => cambiarPrecio(z)}>{fmtUsd(z.feeCents)}</button>
+                <button className="btn sm num ghost" title="Lo que gana el repartidor por entrega" aria-label={`El repartidor gana ${fmtUsd(z.driverPayCents)} en ${z.name}`} onClick={() => cambiarPrecio(z, 'driverPayCents')}>🛵 {fmtUsd(z.driverPayCents)}</button>
                 <button className="btn sm ghost" onClick={() => editarZona(z, { active: !z.active })}>{z.active ? 'Pausar' : 'Activar'}</button>
                 <button className="btn sm ghost" aria-label={`Borrar ${z.name}`} onClick={() => borrarZona(z)}>✕</button>
               </div>

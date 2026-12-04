@@ -29,12 +29,13 @@ const datosSchema = z.object({
 const zonaSchema = z.object({
   name: z.string().trim().min(2, 'Escribe el nombre de la zona').max(50),
   feeCents: z.number().int().min(0).max(1_000_000),
+  driverPayCents: z.number().int().min(0).max(1_000_000).optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
 });
 
-const toZona = (z: { id: string; name: string; feeCents: number; active: boolean; sortOrder: number }): DeliveryZoneDTO => ({
-  id: z.id, name: z.name, feeCents: z.feeCents, active: z.active, sortOrder: z.sortOrder,
+const toZona = (z: { id: string; name: string; feeCents: number; driverPayCents: number; active: boolean; sortOrder: number }): DeliveryZoneDTO => ({
+  id: z.id, name: z.name, feeCents: z.feeCents, driverPayCents: z.driverPayCents, active: z.active, sortOrder: z.sortOrder,
 });
 
 /** Número de WhatsApp solo con dígitos y con código de país (0414… → 58414…). */
@@ -186,7 +187,7 @@ export async function externoRoutes(app: FastifyInstance, rt: Realtime) {
     const body = parse(zonaSchema, req.body);
     const count = await prisma.deliveryZone.count({ where: { tenantId: req.user.tenantId } });
     if (count >= 60) throw badRequest('Máximo 60 zonas');
-    const z = await prisma.deliveryZone.create({ data: { ...body, sortOrder: body.sortOrder ?? count, tenantId: req.user.tenantId } });
+    const z = await prisma.deliveryZone.create({ data: { ...body, driverPayCents: body.driverPayCents ?? body.feeCents, sortOrder: body.sortOrder ?? count, tenantId: req.user.tenantId } });
     reply.status(201);
     return toZona(z);
   });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ORDER_STATUS_LABEL, PAYMENT_METHODS, fmtBsFromUsd, fmtUsd, type ExternoDTO, type PaymentMethodKind } from '@mesaqr/shared';
+import { ORDER_STATUS_LABEL, PAYMENT_METHODS, fmtBsFromUsd, fmtUsd, type ExternoDTO, type LiquidacionDTO, type PaymentMethodKind } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData, useTick } from '../lib/hooks';
 import { Sheet } from '../components/ui';
@@ -202,11 +202,13 @@ function Cobrado({ x, onClose, onDone }: { x: ExternoDTO; onClose: () => void; o
 
 function Hoy({ xs }: { xs: ExternoDTO[] }) {
   const entregadas = xs.filter((x) => x.order.status === 'DELIVERED');
+  const g = useData(() => api<{ porCobrarCents: number; entregasPorCobrar: number; liquidaciones: LiquidacionDTO[] }>('/repartidores/mis-ganancias'), [xs.length]).data;
   return (
     <>
       <div className="kpis">
         <div className="kpi"><div className="l">Entregas hoy</div><div className="v num">{entregadas.length}</div></div>
-        <div className="kpi"><div className="l">Delivery cobrado</div><div className="v num">{fmtUsd(entregadas.reduce((s, x) => s + (x.order.externo?.deliveryFeeCents ?? 0), 0))}</div><div className="s">Suma de las tarifas de zona</div></div>
+        <div className="kpi"><div className="l">Ganado hoy</div><div className="v num">{fmtUsd(entregadas.reduce((s, x) => s + (x.order.externo?.driverPayCents ?? 0), 0))}</div><div className="s">Por tus entregas de hoy</div></div>
+        {g && <div className="kpi" style={{ ['--kc' as string]: 'var(--teal)' }}><div className="l">Te deben</div><div className="v num">{fmtUsd(g.porCobrarCents)}</div><div className="s">{g.entregasPorCobrar} {g.entregasPorCobrar === 1 ? 'entrega' : 'entregas'} sin pagar{g.liquidaciones[0] ? ` · último pago ${fmtUsd(g.liquidaciones[0].totalCents)} el ${new Date(g.liquidaciones[0].createdAt).toLocaleDateString('es-VE', { day: 'numeric', month: 'short' })}` : ''}</div></div>}
       </div>
       {!xs.length && <div className="empty">Hoy todavía no has hecho entregas.</div>}
       <div className="stack">

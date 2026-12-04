@@ -18,6 +18,7 @@ import { CobroScreen } from './Cobro';
 import { cancelOrder } from './Cocina';
 import { nextLabel } from './Resumen';
 import { BotonImpresora, BotonReimprimir } from './Impresora';
+import { PagoRepartidores } from './PagoRepartidores';
 
 type Repartidor = { id: string; name: string; enCurso: number };
 
@@ -31,8 +32,8 @@ export function Delivery() {
   useTick(30000);
   const { orders, payments, show } = usePanel();
   const { user, tenant } = useAuth();
-  const [scope, setScope] = useState<'active' | 'today'>('active');
-  const lista = useData(() => api<ExternoDTO[]>(`/externos?scope=${scope}`), [scope]);
+  const [scope, setScope] = useState<'active' | 'today' | 'pagos'>('active');
+  const lista = useData(() => api<ExternoDTO[]>(`/externos?scope=${scope === 'pagos' ? 'active' : scope}`), [scope]);
   const repartidores = useData(() => api<Repartidor[]>('/externos/repartidores'), []);
   const esAdmin = user?.role === 'OWNER' || user?.role === 'MANAGER';
   const config = useData(() => api<PedidosOnlineDTO>('/pedidos-online'), []);
@@ -63,6 +64,7 @@ export function Delivery() {
         <nav className="seg" style={{ background: 'var(--s1)', borderRadius: 12, padding: 3 }}>
           <button type="button" aria-pressed={scope === 'active'} className={scope === 'active' ? 'active' : ''} onClick={() => setScope('active')}>En curso</button>
           <button type="button" aria-pressed={scope === 'today'} className={scope === 'today' ? 'active' : ''} onClick={() => setScope('today')}>Hoy</button>
+          <button type="button" aria-pressed={scope === 'pagos'} className={scope === 'pagos' ? 'active' : ''} onClick={() => setScope('pagos')}>Repartidores</button>
         </nav>
         <div className="spacer" />
         {tenant && config.data?.onlineEnabled && <CompartirLink slug={tenant.slug} />}
@@ -80,6 +82,7 @@ export function Delivery() {
         </div>
       )}
 
+      {scope === 'pagos' ? <PagoRepartidores /> : <>
       {lista.error && <div className="error">{lista.error}</div>}
       {!lista.loading && !xs.length && <div className="empty">{scope === 'active' ? 'No hay pedidos para llevar en curso.' : 'Hoy todavía no hay pedidos para llevar.'}</div>}
 
@@ -94,6 +97,7 @@ export function Delivery() {
           </div>
         </section>
       ))}
+      </>}
 
       {nuevo && <NuevoPedido zonas={config.data?.zones} onClose={() => setNuevo(false)} onDone={() => { setNuevo(false); lista.reload(); }} />}
     </>
