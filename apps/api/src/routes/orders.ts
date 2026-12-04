@@ -9,6 +9,7 @@ import type { Realtime } from '../realtime.js';
 import { createOrder } from '../services/orders.js';
 import { avisarPedidoListo, cerrarLlamado, cerrarPedidoListo } from '../services/push.js';
 import { afterStockChange, returnForOrder } from '../services/inventory.js';
+import { avisarClienteWhatsapp, eventoDe } from '../services/whatsapp.js';
 import { newOrderSchema } from './public.js';
 
 export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
@@ -96,6 +97,12 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
     // aviso al teléfono de quien lo lleva: pedido listo (y se quita al entregarlo o al salir)
     if (status === 'READY') void avisarPedidoListo(tenantId, dto);
     else if (status === 'ON_THE_WAY' || status === 'DELIVERED' || status === 'CANCELLED') void cerrarPedidoListo(tenantId, dto);
+    // WhatsApp automático al cliente de un pedido para llevar (si el local lo activó)
+    const aviso = prev.status !== status ? eventoDe(dto) : null;
+    if (aviso && order.tableId) {
+      const t = await prisma.diningTable.findUnique({ where: { id: order.tableId }, select: { qrToken: true } });
+      if (t) void avisarClienteWhatsapp(tenantId, dto, aviso, t.qrToken);
+    }
     if (order.tableId) {
       rt.toTable(order.tableId, EVENTS.orderUpdated, dto);
       rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId: order.tableId });

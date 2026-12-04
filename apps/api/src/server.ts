@@ -6,6 +6,7 @@ import { iniciarRefresco } from './services/rates.js';
 import { storage } from './services/storage.js';
 import { limpiarDemos } from './demo/crear.js';
 import { limpiarComprobantes } from './services/comprobante.js';
+import { limpiarWhatsapp } from './services/whatsapp.js';
 
 const realtime: { current: Realtime } = { current: noopRealtime };
 const app = await buildApp({ logger: { level: env.isProd ? 'info' : 'warn' }, realtime });
@@ -18,6 +19,7 @@ await app.listen({ port: env.port, host: '0.0.0.0' });
 const limpieza = setInterval(() => {
   limpiarDemos().catch((e) => console.warn('[demo] limpieza:', (e as Error).message));
   limpiarComprobantes().catch((e) => console.warn('[comprobantes] limpieza:', (e as Error).message));
+  limpiarWhatsapp().catch((e) => console.warn('[whatsapp] limpieza:', (e as Error).message));
 }, 3600_000);
 limpieza.unref();
 const timer = process.env.BCV_AUTO !== '0' ? iniciarRefresco(realtime.current) : null;

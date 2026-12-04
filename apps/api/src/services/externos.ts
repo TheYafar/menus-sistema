@@ -11,6 +11,7 @@ import type { Realtime } from '../realtime.js';
 import { newQrToken } from '../routes/tables.js';
 import { createOrder } from './orders.js';
 import { normalizarTelefono, ponerTelefono } from './fidelidad.js';
+import { avisarClienteWhatsapp } from './whatsapp.js';
 import { avisarPedidoExterno } from './push.js';
 
 export interface DatosExterno {
@@ -100,6 +101,7 @@ export async function crearPedidoExterno(opts: {
       await ponerTelefono(tenantId, order.sessionId, customerPhone, customerName).catch(() => {});
     }
     if (publico || datos.channel === 'ONLINE') void avisarPedidoExterno(tenantId, order);
+    void avisarClienteWhatsapp(tenantId, order, 'RECIBIDO', mesa.qrToken);
     return { order, trackToken: mesa.qrToken };
   } catch (e) {
     // si el pedido no se pudo hacer (producto agotado, etc.) no queda una mesa fantasma

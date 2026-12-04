@@ -190,6 +190,65 @@ Cada local tiene un **link de pedidos** (`https://tu-dominio/p/<slug-del-local>`
 - **Repartidor** (rol nuevo): ve sus entregas con la dirección, botón de mapa, llamar y WhatsApp; marca **Salí** y **Entregado**, y anota lo que cobró (queda "por verificar" hasta que entrega el dinero en caja).
 - Se configura en **Ajustes → Pedidos para llevar y delivery** (encender el link, retiro/delivery, número de WhatsApp y zonas con su precio). Viene apagado.
 
+## Comandas en impresora térmica
+
+En la PC o tablet que tiene la impresora (USB o Bluetooth), entra a **Cocina** (o Delivery) → **🖨 Impresora**:
+activa **Imprimir solo cada pedido nuevo**, elige el ancho (80 o 58 mm) y si imprime todo o solo una estación.
+Se guarda **en ese equipo**. Para que salga sin el cuadro de "Imprimir":
+
+- **Windows / Chrome:** acceso directo de Chrome con `--kiosk-printing` al final, y la térmica como impresora predeterminada.
+- **Android + impresora Bluetooth:** una app de servicio de impresión (por ejemplo RawBT) y elegirla en la prueba.
+
+Si se cae el internet, al volver imprime los pedidos que llegaron mientras tanto (no repite los ya impresos).
+
+## Sin internet por un rato
+
+No hay que configurar nada. Si se va la señal (o el servidor se reinicia al actualizar), lo que se toque
+—marcar listo, cobrar, pedir desde la mesa— se reintenta solo hasta 90 segundos, con la franja
+**"Sin conexión — reintentando…"**. Cada acción lleva una clave única (`Idempotency-Key`), así que aunque llegue dos
+veces se hace una sola. Si alguien recarga la página sin internet, la app abre igual (los datos llegan al volver).
+
+## Capture del pago
+
+El cliente puede adjuntar la foto del pago móvil/transferencia al reportarlo (y el repartidor, al anotar un pago
+móvil). Se comprime en el teléfono (< 900 KB), se guarda **en la base de datos, no en una URL pública**, solo la ve la
+caja de ese local y **se borra sola a los 60 días**. Ocupa poco: unos 150–300 KB por pago.
+
+## Pago al repartidor
+
+En **Ajustes → Zonas de delivery**, cada zona tiene lo que paga el cliente y lo que **gana el repartidor** (🛵).
+En **Delivery → Repartidores** ves cuánto se le debe a cada uno con el detalle, y **Pagar** (con bono o adelanto y
+nota). Si sale de la gaveta queda como **gasto del turno**, así el cierre de caja cuadra. El repartidor ve en
+**Mis entregas → Hoy** lo que ganó y lo que le deben.
+
+## Tarjeta de sellos y reseñas
+
+**Ajustes → Clientes que vuelven:** cuántos sellos, la compra mínima y el premio (un descuento en $, con el texto que
+quieras: "Un perro gratis"). El cliente da su teléfono en "Mi cuenta" (o la caja lo anota al cobrar; en los pedidos
+para llevar entra solo). Al completar la tarjeta, **la caja aplica el premio** en el cobro.
+
+Pega también el **link de reseñas de Google** (Google Business Profile → Pedir reseñas). Al pagar, el cliente
+califica su visita (eso lo ves en **Reportes**) y le aparece el botón para dejarte la reseña en Google — a todos por
+igual (Google no permite mostrárselo solo a los contentos).
+
+## WhatsApp automático (API oficial de Meta)
+
+Opcional, por local, en **Ajustes → WhatsApp automático**. Necesitas una cuenta de **WhatsApp Business Platform**
+(Cloud API) con un número propio para esto (no el que usas en la app del teléfono). Los pasos están en la misma
+pantalla: ID del número, **token permanente** de un usuario del sistema y una plantilla de categoría **Utilidad**:
+
+```
+Nombre: aviso_pedido · Idioma: Español
+Actualización de tu pedido en {{1}}: {{2}}
+```
+
+**Costo:** KiosFood no cobra extra. Dentro de las 24 h después de que el cliente te escribe (por ejemplo, cuando
+manda el resumen del pedido con el botón) los mensajes no tienen costo; fuera de esa ventana se usa la plantilla y
+**Meta cobra por mensaje** según su tarifa: https://developers.facebook.com/docs/whatsapp/pricing
+
+El servidor necesita salir a `graph.facebook.com` (en un VPS normal ya puede). El token se guarda cifrado con tu
+`JWT_SECRET`: si lo cambias, vuelve a pegar el token.
+
 ## Tu módulo "Negocios y planes" (administrador de KiosFood)
 
 1. Regístrate en `/registro` con tu correo (crea un negocio cualquiera, p. ej. "KiosFood").

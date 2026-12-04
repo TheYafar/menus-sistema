@@ -15,6 +15,15 @@ Plataforma para **varios negocios** (cada uno con su login, su menú, sus mesas 
 - **Reportes de ventas** (propietario y encargado): vendido en $ y Bs, pedidos, ticket por mesa, cobrado por
   forma de pago, venta por día y por hora, más vendidos, pedidos por QR vs. mesonero, cancelaciones con motivo
   y turnos de caja. Ganancia y margen (con el costo al momento de vender) solo para el propietario. Exporta a Excel.
+- **Comandas impresas** en impresora térmica (58 u 80 mm) desde la PC o tablet de la cocina: cada pedido
+  nuevo sale solo, por estación si se quiere, y se reimprime con un toque.
+- El cliente **adjunta el capture del pago**; la caja lo ve junto a la referencia (privado, se borra a los 60 días).
+- **Aguanta cortes de internet**: lo que se hace sin señal se reintenta solo al volver, sin duplicar pedidos
+  ni cobros, con un aviso "Sin conexión" en pantalla.
+- **Pedidos para llevar y delivery** por link, con zonas, repartidores y **pago al repartidor** por zona.
+- **Clientes que vuelven**: tarjeta de sellos por teléfono (el premio lo aplica la caja) y, al pagar, opinión
+  privada de 1 a 5 + botón para la reseña en Google.
+- **WhatsApp automático** con la API oficial de Meta: "recibimos tu pedido", "está listo", "va en camino".
 - Cada persona entra con su **rol**: Propietario, Encargado, Cajero, Mesonero o Cocina, y ve solo lo suyo.
 - Precios en **$ y Bs** con la **tasa del BCV automática** (solo el propietario la corrige a mano).
 

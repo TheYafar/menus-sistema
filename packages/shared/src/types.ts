@@ -330,3 +330,12 @@ export interface ResenasResumenDTO {
   /** premios de la tarjeta de sellos usados en el período */
   premios: { count: number; descuentoCents: number }; clientesConTarjeta: number;
 }
+
+/** WhatsApp automático (API oficial): configuración del local. El token nunca vuelve al navegador. */
+export type EventoWhatsapp = 'RECIBIDO' | 'LISTO' | 'EN_CAMINO' | 'ENTREGADO';
+export interface WhatsappEnvioDTO { evento: string; to: string; via: string; ok: boolean; error: string | null; createdAt: string }
+export interface WhatsappConfigDTO {
+  enabled: boolean; phoneNumberId: string | null; tokenGuardado: boolean;
+  template: string | null; templateLang: string; eventos: EventoWhatsapp[];
+  ultimos: WhatsappEnvioDTO[]; enviados30d: number; fallidos30d: number;
+}
