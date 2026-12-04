@@ -17,6 +17,7 @@ import { usePanel } from './PanelContext';
 import { CobroScreen } from './Cobro';
 import { cancelOrder } from './Cocina';
 import { nextLabel } from './Resumen';
+import { BotonImpresora, BotonReimprimir } from './Impresora';
 
 type Repartidor = { id: string; name: string; enCurso: number };
 
@@ -65,6 +66,7 @@ export function Delivery() {
         </nav>
         <div className="spacer" />
         {tenant && config.data?.onlineEnabled && <CompartirLink slug={tenant.slug} />}
+        <BotonImpresora />
         <button className="btn primary" onClick={() => setNuevo(true)}>+ Nuevo pedido</button>
       </div>
 
@@ -203,6 +205,7 @@ function TarjetaExterno({ x, repartidores, onCobrar, onCambio }: { x: ExternoDTO
       <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
         {sig && o.status !== 'CANCELLED' && <button className={`btn sm ${o.status === 'PREPARING' || o.status === 'READY' ? 'ok' : 'primary'}`} disabled={ocupado} onClick={avanzar}>{nextLabel(o)}</button>}
         {!pagado && o.status !== 'CANCELLED' && falta > 0 && <button className="btn sm violet" onClick={onCobrar}>Cobrar</button>}
+        <BotonReimprimir order={o} />
         <button className="btn sm ghost" onClick={() => { navigator.clipboard?.writeText(linkSeguimiento(x.trackToken)).then(() => show('Link de seguimiento copiado', 'ok')).catch(() => {}); }}>Copiar seguimiento</button>
         <div className="spacer" />
         {o.status !== 'CANCELLED' && o.status !== 'DELIVERED' && user && ['OWNER', 'MANAGER', 'CASHIER'].includes(user.role) && (

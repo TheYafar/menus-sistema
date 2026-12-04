@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Toast } from '../components/ui';
 import { Dialogos } from '../components/dialogo';
 import { PanelProvider, usePanel } from './PanelContext';
+import { useImpresionAutomatica } from './Impresora';
 import { Llamados, useRecibeLlamados } from './Llamados';
 import { probarPush, renovarPush, usePush, type EstadoPush } from '../lib/push';
 import './panel.css';
@@ -177,6 +178,8 @@ const Badge = ({ n }: { n?: number }) => (n ? <i className="nbadge">{n > 99 ? '9
 function Shell() {
   const { user, tenant, signOut } = useAuth();
   const { orders, calls, payments, lowStock, connected, soundOn, setSoundOn, toast } = usePanel();
+  // si este equipo tiene la impresora de comandas en automático, imprime cada pedido nuevo
+  useImpresionAutomatica(orders);
   const { pathname } = useLocation();
   const [mas, setMas] = useState(false);
   const [recibe, setRecibe] = useRecibeLlamados(user?.role);

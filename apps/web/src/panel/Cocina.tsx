@@ -6,6 +6,7 @@ import { usePanel } from './PanelContext';
 import { OrderTicket } from './OrderTicket';
 import { advance } from './Resumen';
 import { Sheet } from '../components/ui';
+import { BotonImpresora, BotonReimprimir } from './Impresora';
 import { useAuth } from '../auth/AuthContext';
 import { CANCEL_ROLES } from '@mesaqr/shared';
 
@@ -53,6 +54,7 @@ export function Cocina() {
             {listos.length} listo{listos.length === 1 ? '' : 's'} esperando al mesonero
           </span>
         )}
+        <BotonImpresora />
         <button className="btn" onClick={() => setStockOpen(true)}>Marcar agotados</button>
       </div>
       <div className="board" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
@@ -65,6 +67,7 @@ export function Cocina() {
               {list.map((o) => (
                 <OrderTicket key={o.id} order={o} station={station} fresh={fresh.has(o.id)}
                   actions={<>
+                    <BotonReimprimir order={o} />
                     {canCancel && col.key === 'RECEIVED' && (
                       <button className="btn danger sm" onClick={() => cancelOrder(o.id, o.number, show)}>Cancelar</button>
                     )}
