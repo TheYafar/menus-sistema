@@ -1,5 +1,6 @@
 import { EVENTS, type NewOrderInput, type OrderSource } from '@mesaqr/shared';
 import { prisma } from '../db.js';
+import { candadoMesa, conCandado, type Cliente, type Tx } from '../candados.js';
 import { cleanNote, priceOrder, type PricingProduct } from '../domain/pricing.js';
 import { costOf } from '@mesaqr/shared';
 import { HttpError } from '../http.js';
@@ -24,14 +25,20 @@ export interface ExtraExterno {
 /** Máximo de pedidos que una misma mesa puede enviar por minuto desde el QR. */
 export const CUSTOMER_ORDERS_PER_MINUTE = 5;
 
-/** Devuelve la cuenta abierta de la mesa o la crea. */
-export async function getOrOpenSession(tenantId: string, tableId: string) {
-  const open = await prisma.tableSession.findFirst({
+/**
+ * Devuelve la cuenta abierta de la mesa o la crea. Llamarla dentro de una transacción con el
+ * candado de la mesa tomado (conCandado(candadoMesa(tableId), …)): si no, dos pedidos que llegan
+ * a la vez a una mesa vacía abren dos cuentas.
+ */
+export async function getOrOpenSession(tenantId: string, tableId: string, db: Tx) {
+  const open = await db.tableSession.findFirst({
     where: { tenantId, tableId, status: { in: ['OPEN', 'BILL_REQUESTED'] } },
     orderBy: { openedAt: 'desc' },
   });
-  return open ?? prisma.tableSession.create({ data: { tenantId, tableId } });
+  return open ?? db.tableSession.create({ data: { tenantId, tableId } });
 }
+
+const MUCHOS_PEDIDOS = 'Demasiados pedidos seguidos desde esta mesa. Espera un momento o llama al mesonero.';
 
 export async function createOrder(opts: {
   tenantId: string;
@@ -45,13 +52,10 @@ export async function createOrder(opts: {
 }) {
   const { tenantId, tableId, input, source, userId, rt, externo } = opts;
 
-  if (source === 'CUSTOMER' && !externo) {
-    const since = new Date(Date.now() - 60_000);
-    const recent = await prisma.order.count({ where: { tenantId, tableId, source: 'CUSTOMER', createdAt: { gte: since } } });
-    if (recent >= CUSTOMER_ORDERS_PER_MINUTE) {
-      throw new HttpError(429, 'Demasiados pedidos seguidos desde esta mesa. Espera un momento o llama al mesonero.');
-    }
-  }
+  const limitar = source === 'CUSTOMER' && !externo;
+  const pedidosRecientes = (db: Cliente) =>
+    db.order.count({ where: { tenantId, tableId, source: 'CUSTOMER', createdAt: { gte: new Date(Date.now() - 60_000) } } });
+  if (limitar && (await pedidosRecientes(prisma)) >= CUSTOMER_ORDERS_PER_MINUTE) throw new HttpError(429, MUCHOS_PEDIDOS);
 
   const productIds = [...new Set(input.items.map((i) => i.productId))];
   const rows = await prisma.product.findMany({
@@ -70,15 +74,14 @@ export async function createOrder(opts: {
     return per * it.qty;
   };
 
-  const session = await getOrOpenSession(tenantId, tableId);
-
   let touchedStock = false;
-  const order = await prisma.$transaction(async (tx) => {
-    const tenant = await tx.tenant.update({
-      where: { id: tenantId },
-      data: { orderSeq: { increment: 1 } },
-      select: { orderSeq: true, rateBsCents: true },
-    });
+  // con el candado de la mesa: una sola cuenta abierta aunque lleguen muchos pedidos a la vez, y
+  // un pedido nunca cae en una cuenta que la caja está cerrando en ese momento
+  const order = await conCandado(candadoMesa(tableId), async (tx) => {
+    // (se vuelve a contar aquí: varios pedidos a la vez desde la misma mesa no se saltan el límite)
+    if (limitar && (await pedidosRecientes(tx)) >= CUSTOMER_ORDERS_PER_MINUTE) throw new HttpError(429, MUCHOS_PEDIDOS);
+    const session = await getOrOpenSession(tenantId, tableId, tx);
+    const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { rateBsCents: true } });
     // un pedido nuevo reabre la cuenta si ya la habían pedido
     if (session.status === 'BILL_REQUESTED') {
       await tx.tableSession.update({ where: { id: session.id }, data: { status: 'OPEN' } });
@@ -86,7 +89,8 @@ export async function createOrder(opts: {
     const created = await tx.order.create({
       data: {
         tenantId,
-        number: tenant.orderSeq,
+        // número provisional (negativo, único): el número real se toma al final, ver abajo
+        number: -1 - Math.floor(Math.random() * 2_000_000_000),
         sessionId: session.id,
         tableId,
         source,
@@ -128,7 +132,12 @@ export async function createOrder(opts: {
       userId,
     );
     touchedStock = touched.length > 0;
-    return created;
+    // El número del pedido se toma de último: el contador del local queda bloqueado solo un
+    // instante y los pedidos de todas las mesas no hacen cola detrás de uno lento. Si algo falla
+    // antes (p. ej. se agotó), no se gasta número: no quedan huecos en la numeración.
+    const { orderSeq } = await tx.tenant.update({ where: { id: tenantId }, data: { orderSeq: { increment: 1 } }, select: { orderSeq: true } });
+    await tx.order.update({ where: { id: created.id }, data: { number: orderSeq } });
+    return { ...created, number: orderSeq };
   });
 
   if (touchedStock) await afterStockChange(tenantId, rt);

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { CANCEL_ROLES, EVENTS } from '@mesaqr/shared';
 import { prisma } from '../db.js';
-import { badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
+import { HttpError, badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { orderInclude, toCallDTO, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { createOrder } from '../services/orders.js';
@@ -77,8 +77,10 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
       if (prev.status === 'CANCELLED') throw badRequest('Este pedido ya estaba cancelado');
     }
     const ahora = new Date();
-    await prisma.order.update({
-      where: { id: prev.id },
+    // solo si nadie lo cambió mientras tanto: dos personas tocando el mismo pedido a la vez
+    // (cancelar dos veces, dos repartidores tomándolo) no hacen el cambio dos veces
+    const cambio = await prisma.order.updateMany({
+      where: { id: prev.id, status: prev.status, driverId: prev.driverId },
       data: {
         status,
         ...(status === 'CANCELLED' ? { cancelReason: reason, cancelledById: sub } : {}),
@@ -87,6 +89,9 @@ export async function orderRoutes(app: FastifyInstance, rt: Realtime) {
         ...(role === 'DRIVER' && !prev.driverId ? { driverId: sub } : {}),
       },
     });
+    if (!cambio.count) {
+      throw new HttpError(409, status === 'CANCELLED' ? 'Este pedido ya estaba cancelado' : 'Alguien más acaba de cambiar este pedido. Revisa cómo quedó.');
+    }
     if (status === 'CANCELLED') {
       const back = await prisma.$transaction((tx) => returnForOrder(tx, tenantId, req.params.id, sub));
       if (back.length) await afterStockChange(tenantId, rt);

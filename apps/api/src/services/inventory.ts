@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { EVENTS } from '@mesaqr/shared';
 import { prisma } from '../db.js';
+import { HttpError } from '../http.js';
 import type { Realtime } from '../realtime.js';
 
 type Tx = Prisma.TransactionClient;
@@ -20,19 +21,30 @@ export async function deductForOrder(
   const productIds = [...new Set(items.map((i) => i.productId))];
   const ingredients = await tx.productIngredient.findMany({
     where: { productId: { in: productIds }, inventoryItemId: { not: null }, qtyMilli: { gt: 0 }, product: { tenantId } },
+    include: { product: { select: { name: true } }, inventoryItem: { select: { active: true } } },
   });
   if (!ingredients.length) return [];
 
   const usage = new Map<string, number>();
+  // insumos obligatorios (no se pueden quitar): si no alcanzan, el producto está agotado
+  const obligatorio = new Map<string, string>();
   for (const it of items) {
     const removed = new Set(it.removedIngredientIds);
     for (const ing of ingredients) {
       if (ing.productId !== it.productId || removed.has(ing.id)) continue;
       usage.set(ing.inventoryItemId!, (usage.get(ing.inventoryItemId!) ?? 0) + ing.qtyMilli * it.qty);
+      if (!ing.removable && ing.inventoryItem?.active) obligatorio.set(ing.inventoryItemId!, ing.product.name);
     }
   }
   for (const [itemId, qty] of usage) {
-    await tx.inventoryItem.update({ where: { id: itemId }, data: { stockMilli: { decrement: qty } } });
+    const producto = obligatorio.get(itemId);
+    if (producto) {
+      // se descuenta solo si alcanza, en un solo paso: con muchos pedidos a la vez no se vende lo que no hay
+      const r = await tx.inventoryItem.updateMany({ where: { id: itemId, stockMilli: { gte: qty } }, data: { stockMilli: { decrement: qty } } });
+      if (!r.count) throw new HttpError(409, `"${producto}" se acaba de agotar (o no alcanza para esa cantidad). Revisa tu pedido.`);
+    } else {
+      await tx.inventoryItem.update({ where: { id: itemId }, data: { stockMilli: { decrement: qty } } });
+    }
     await tx.stockMovement.create({ data: { tenantId, itemId, type: 'SALE', qtyMilli: -qty, orderId, userId: userId ?? null } });
   }
   return [...usage.keys()];

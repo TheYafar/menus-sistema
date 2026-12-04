@@ -58,6 +58,12 @@ export function errorHandler(err: unknown, _req: FastifyRequest, reply: FastifyR
   if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
   const e = err as { statusCode?: number; message?: string; code?: string };
   if (e.code === 'P2002') return reply.status(409).send({ error: 'Ya existe un registro con esos datos' });
+  // base de datos saturada (sin conexiones libres, transacción que esperó demasiado, choque entre
+  // transacciones): no se guardó nada, así que la app lo reintenta sola con la misma llave
+  if (e.code === 'P2024' || e.code === 'P2028' || e.code === 'P2034') {
+    reply.log.warn({ code: e.code }, 'base de datos ocupada');
+    return reply.status(503).header('retry-after', '2').send({ error: 'Hay mucha gente pidiendo en este momento. Reintentando…' });
+  }
   if (e.statusCode && e.statusCode < 500) return reply.status(e.statusCode).send({ error: e.message });
   reply.log.error(err);
   return reply.status(500).send({ error: 'Error interno del servidor' });

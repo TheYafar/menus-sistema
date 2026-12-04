@@ -13,16 +13,17 @@
 import type { CashShift } from '@prisma/client';
 import { PAYMENT_KINDS, PAYMENT_METHODS, type Currency, type PaymentMethodKind } from '@mesaqr/shared';
 import { prisma } from '../db.js';
+import { candadoCaja, conCandado, type Cliente } from '../candados.js';
 import { HttpError, badRequest } from '../http.js';
 
 export const CASH_CLOSED = 'La caja está cerrada. Ábrela primero en la pestaña Caja.';
 
-export async function currentShift(tenantId: string) {
-  return prisma.cashShift.findFirst({ where: { tenantId, closedAt: null }, orderBy: { openedAt: 'desc' } });
+export async function currentShift(tenantId: string, db: Cliente = prisma) {
+  return db.cashShift.findFirst({ where: { tenantId, closedAt: null }, orderBy: { openedAt: 'desc' } });
 }
 
-export async function requireShift(tenantId: string) {
-  const s = await currentShift(tenantId);
+export async function requireShift(tenantId: string, db: Cliente = prisma) {
+  const s = await currentShift(tenantId, db);
   if (!s) throw new HttpError(409, CASH_CLOSED);
   return s;
 }
@@ -116,8 +117,11 @@ export async function shiftSummary(shift: CashShift): Promise<ShiftSummary> {
 }
 
 export async function openShift(tenantId: string, userId: string, openingUsdCents: number, openingBsCents: number) {
-  if (await currentShift(tenantId)) throw badRequest('Ya hay un turno de caja abierto');
-  return prisma.cashShift.create({ data: { tenantId, openedById: userId, openingUsdCents, openingBsCents } });
+  // con el candado de la caja: dos cajeros abriendo a la vez no abren dos turnos
+  return conCandado(candadoCaja(tenantId), async (tx) => {
+    if (await currentShift(tenantId, tx)) throw badRequest('Ya hay un turno de caja abierto');
+    return tx.cashShift.create({ data: { tenantId, openedById: userId, openingUsdCents, openingBsCents } });
+  });
 }
 
 /**
@@ -139,13 +143,16 @@ export async function closeShift(tenantId: string, userId: string, counted: Part
   // lo que no se contó queda null ("sin contar"), no cero: si no, parecería que faltó todo
   const countedUsd = counted.EFECTIVO_USD ?? null;
   const countedBs = counted.EFECTIVO_BS ?? null;
-  const closed = await prisma.cashShift.update({
-    where: { id: shift.id },
+  // solo si sigue abierto (cerrar dos veces a la vez no pisa el primer arqueo)
+  const r = await prisma.cashShift.updateMany({
+    where: { id: shift.id, closedAt: null },
     data: {
       closedAt: new Date(), closedById: userId, countedUsdCents: countedUsd, countedBsCents: countedBs,
       expectedUsdCents: sum.expectedUsdCents, expectedBsCents: sum.expectedBsCents, note: note?.trim() || null, arqueo,
     },
   });
+  if (!r.count) throw new HttpError(409, 'Este turno ya se cerró');
+  const closed = await prisma.cashShift.findUniqueOrThrow({ where: { id: shift.id } });
   return {
     ...sum,
     shift: closed,

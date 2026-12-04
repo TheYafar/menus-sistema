@@ -91,10 +91,12 @@ export async function aplicarPremio(tenantId: string, sessionId: string) {
     });
     if (!r.count) throw badRequest('Este cliente todavía no completa su tarjeta');
     const discountCents = Math.min(t.loyaltyRewardCents, bruto);
-    await tx.tableSession.update({
-      where: { id: s.id },
+    // solo si la cuenta sigue sin premio: dos cajas aplicándolo a la vez no gastan dos tarjetas
+    const puesto = await tx.tableSession.updateMany({
+      where: { id: s.id, discountCents: 0, status: { in: ['OPEN', 'BILL_REQUESTED'] } },
       data: { discountCents, discountNote: `Premio tarjeta de sellos${t.loyaltyRewardText ? `: ${t.loyaltyRewardText}` : ''}`.slice(0, 120) },
     });
+    if (!puesto.count) throw new HttpError(409, 'Esta cuenta ya tiene el premio aplicado');
     return discountCents;
   });
 }
@@ -107,7 +109,8 @@ export async function quitarPremio(tenantId: string, sessionId: string) {
     if (!s || !s.discountCents) throw badRequest('Esta cuenta no tiene un premio aplicado');
     const pagos = await tx.payment.count({ where: { sessionId: s.id, status: 'VERIFIED' } });
     if (pagos) throw badRequest('Ya hay pagos confirmados con el premio aplicado');
-    await tx.tableSession.update({ where: { id: s.id }, data: { discountCents: 0, discountNote: null } });
+    const quitado = await tx.tableSession.updateMany({ where: { id: s.id, discountCents: { gt: 0 } }, data: { discountCents: 0, discountNote: null } });
+    if (!quitado.count) throw badRequest('Esta cuenta no tiene un premio aplicado');
     if (s.loyaltyPhone) {
       await tx.loyaltyCard.updateMany({ where: { tenantId, phone: s.loyaltyPhone }, data: { stamps: { increment: t.loyaltyStamps }, rewards: { decrement: 1 } } });
     }

@@ -4,6 +4,7 @@ import {
   type BillDTO, type PaymentDTO, type PaymentMethodDTO, type PaymentMethodKind, type OrderSource,
 } from '@mesaqr/shared';
 import { prisma } from '../db.js';
+import { candadoMesa, conCandado, type Cliente } from '../candados.js';
 import { HttpError, badRequest, notFound } from '../http.js';
 import type { Realtime } from '../realtime.js';
 import { sumarSello, tarjetaDe } from './fidelidad.js';
@@ -21,15 +22,15 @@ export function toPaymentDTO(p: Payment & { table: { name: string }; comprobante
   };
 }
 
-export async function enabledMethods(tenantId: string): Promise<PaymentMethodDTO[]> {
-  const rows = await prisma.paymentMethod.findMany({ where: { tenantId, enabled: true }, orderBy: { sortOrder: 'asc' } });
+export async function enabledMethods(tenantId: string, db: Cliente = prisma): Promise<PaymentMethodDTO[]> {
+  const rows = await db.paymentMethod.findMany({ where: { tenantId, enabled: true }, orderBy: { sortOrder: 'asc' } });
   return rows.map((r) => ({ kind: r.kind, enabled: r.enabled, details: (r.details ?? {}) as Record<string, string> }));
 }
 
 /** Cuenta de la sesión abierta de una mesa: total, pagado, por verificar y lo que falta (en USD). */
-export async function computeBill(tenantId: string, tableId: string, sessionId?: string): Promise<BillDTO> {
-  const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
-  const session = await prisma.tableSession.findFirst({
+export async function computeBill(tenantId: string, tableId: string, sessionId?: string, db: Cliente = prisma): Promise<BillDTO> {
+  const tenant = await db.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  const session = await db.tableSession.findFirst({
     where: sessionId ? { id: sessionId, tenantId } : { tenantId, tableId, status: { in: ['OPEN', 'BILL_REQUESTED'] } },
     orderBy: { openedAt: 'desc' },
     include: {
@@ -37,7 +38,7 @@ export async function computeBill(tenantId: string, tableId: string, sessionId?:
       payments: { include: { table: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
     },
   });
-  const methods = await enabledMethods(tenantId);
+  const methods = await enabledMethods(tenantId, db);
   if (!session) {
     return { sessionId: null, status: null, totalCents: 0, paidCents: 0, pendingCents: 0, remainingCents: 0, rateBsCents: tenant.rateBsCents, igtfBps: tenant.igtfBps, methods, payments: [], discountCents: 0, discountNote: null, fidelidad: null };
   }
@@ -93,69 +94,73 @@ export async function createPayment(opts: {
 }): Promise<PaymentDTO> {
   const { tenantId, tableId, input, source, userId, rt, comprobante } = opts;
   const info = PAYMENT_METHODS[input.kind];
-  const bill = await computeBill(tenantId, tableId);
-  if (!bill.sessionId || bill.totalCents === 0) throw badRequest('Esta mesa no tiene consumo por pagar');
-  if (bill.rateBsCents <= 0 && info.currency === 'VES') throw badRequest('El local no ha configurado la tasa del día');
+  const verifyNow = source !== 'CUSTOMER';
+  // con el candado de la mesa: dos pagos a la vez no cubren dos veces lo mismo, y la cuenta no se
+  // cierra ni recibe pedidos a mitad del cálculo
+  const p = await conCandado(candadoMesa(tableId), async (tx) => {
+    const bill = await computeBill(tenantId, tableId, undefined, tx);
+    if (!bill.sessionId || bill.totalCents === 0) throw badRequest('Esta mesa no tiene consumo por pagar');
+    if (bill.rateBsCents <= 0 && info.currency === 'VES') throw badRequest('El local no ha configurado la tasa del día');
 
-  const isCustomer = source === 'CUSTOMER';
-  if (isCustomer) {
-    if (!bill.methods.some((m) => m.kind === input.kind)) throw badRequest('Este local no acepta ese método de pago');
-    if (info.remote && (!input.reference || input.reference.trim().length < 4)) {
-      throw badRequest('Escribe la referencia del pago (mínimo 4 caracteres)');
+    const isCustomer = source === 'CUSTOMER';
+    if (isCustomer) {
+      if (!bill.methods.some((m) => m.kind === input.kind)) throw badRequest('Este local no acepta ese método de pago');
+      if (info.remote && (!input.reference || input.reference.trim().length < 4)) {
+        throw badRequest('Escribe la referencia del pago (mínimo 4 caracteres)');
+      }
+      const reported = bill.payments.filter((p) => p.status === 'REPORTED').length;
+      if (reported >= 5) throw new HttpError(429, 'Ya hay varios pagos por verificar. Espera a que la caja los confirme.');
     }
-    const reported = bill.payments.filter((p) => p.status === 'REPORTED').length;
-    if (reported >= 5) throw new HttpError(429, 'Ya hay varios pagos por verificar. Espera a que la caja los confirme.');
-  }
 
-  // Lo que falta cubrir. El cliente no puede reportar por encima de lo que falta (contando lo que ya está por verificar).
-  const due = isCustomer ? bill.remainingCents - bill.pendingCents : bill.remainingCents;
-  if (due <= 0) throw badRequest(isCustomer ? 'Ya hay pagos por verificar que cubren la cuenta' : 'La cuenta ya está pagada');
+    // Lo que falta cubrir. El cliente no puede reportar por encima de lo que falta (contando lo que ya está por verificar).
+    const due = isCustomer ? bill.remainingCents - bill.pendingCents : bill.remainingCents;
+    if (due <= 0) throw badRequest(isCustomer ? 'Ya hay pagos por verificar que cubren la cuenta' : 'La cuenta ya está pagada');
 
-  const rate = bill.rateBsCents;
-  let amountCents: number;
-  let appliedUsdCents: number;
-  if (info.currency === 'VES') {
-    const maxBs = usdToBsCents(due, rate);
-    amountCents = input.amountCents ?? maxBs;
-    if (amountCents <= 0) throw badRequest('Monto inválido');
-    if (amountCents > maxBs) throw badRequest(`El monto es mayor a lo que falta (Bs máx. ${(maxBs / 100).toFixed(2)})`);
-    // si paga exactamente lo que falta, cubre la cuenta completa (evita diferencias de redondeo)
-    appliedUsdCents = amountCents === maxBs ? due : Math.min(due, bsToUsdCents(amountCents, rate));
-  } else {
-    amountCents = input.amountCents ?? due;
-    if (amountCents <= 0) throw badRequest('Monto inválido');
-    if (amountCents > due) throw badRequest('El monto es mayor a lo que falta por pagar');
-    appliedUsdCents = amountCents;
-  }
-  const igtfCents = info.igtf ? igtfOf(amountCents, bill.igtfBps) : 0;
+    const rate = bill.rateBsCents;
+    let amountCents: number;
+    let appliedUsdCents: number;
+    if (info.currency === 'VES') {
+      const maxBs = usdToBsCents(due, rate);
+      amountCents = input.amountCents ?? maxBs;
+      if (amountCents <= 0) throw badRequest('Monto inválido');
+      if (amountCents > maxBs) throw badRequest(`El monto es mayor a lo que falta (Bs máx. ${(maxBs / 100).toFixed(2)})`);
+      // si paga exactamente lo que falta, cubre la cuenta completa (evita diferencias de redondeo)
+      appliedUsdCents = amountCents === maxBs ? due : Math.min(due, bsToUsdCents(amountCents, rate));
+    } else {
+      amountCents = input.amountCents ?? due;
+      if (amountCents <= 0) throw badRequest('Monto inválido');
+      if (amountCents > due) throw badRequest('El monto es mayor a lo que falta por pagar');
+      appliedUsdCents = amountCents;
+    }
+    const igtfCents = info.igtf ? igtfOf(amountCents, bill.igtfBps) : 0;
 
-  let changeCents: number | null = null;
-  if (input.receivedCents != null) {
-    changeCents = input.receivedCents - (amountCents + igtfCents);
-    if (changeCents < 0) throw badRequest('Lo recibido es menor que el monto a cobrar');
-  }
+    let changeCents: number | null = null;
+    if (input.receivedCents != null) {
+      changeCents = input.receivedCents - (amountCents + igtfCents);
+      if (changeCents < 0) throw badRequest('Lo recibido es menor que el monto a cobrar');
+    }
 
-  const verifyNow = !isCustomer;
-  // el dinero que recibe la caja entra al turno abierto (como en KiosPOS)
-  const shift = verifyNow ? await requireShift(tenantId) : null;
-  const p = await prisma.payment.create({
-    data: {
-      tenantId, tableId, sessionId: bill.sessionId, kind: input.kind, currency: info.currency,
-      amountCents, igtfCents, appliedUsdCents, rateBsCents: rate,
-      reference: input.reference?.trim() || null, payerBank: input.payerBank?.trim() || null,
-      payerPhone: input.payerPhone?.trim() || null, payerIdDoc: input.payerIdDoc?.trim() || null,
-      payerName: input.payerName?.trim() || null, receivedCents: input.receivedCents ?? null, changeCents,
-      source, status: verifyNow ? 'VERIFIED' : 'REPORTED', createdById: userId ?? null,
-      verifiedById: verifyNow ? userId ?? null : null, verifiedAt: verifyNow ? new Date() : null,
-      shiftId: shift?.id ?? null,
-      ...(comprobante ? { comprobante: { create: comprobante } } : {}),
-    },
-    include: { table: { select: { name: true } }, comprobante: { select: { id: true } } },
+    // el dinero que recibe la caja entra al turno abierto (como en KiosPOS)
+    const shift = verifyNow ? await requireShift(tenantId, tx) : null;
+    return tx.payment.create({
+      data: {
+        tenantId, tableId, sessionId: bill.sessionId, kind: input.kind, currency: info.currency,
+        amountCents, igtfCents, appliedUsdCents, rateBsCents: rate,
+        reference: input.reference?.trim() || null, payerBank: input.payerBank?.trim() || null,
+        payerPhone: input.payerPhone?.trim() || null, payerIdDoc: input.payerIdDoc?.trim() || null,
+        payerName: input.payerName?.trim() || null, receivedCents: input.receivedCents ?? null, changeCents,
+        source, status: verifyNow ? 'VERIFIED' : 'REPORTED', createdById: userId ?? null,
+        verifiedById: verifyNow ? userId ?? null : null, verifiedAt: verifyNow ? new Date() : null,
+        shiftId: shift?.id ?? null,
+        ...(comprobante ? { comprobante: { create: comprobante } } : {}),
+      },
+      include: { table: { select: { name: true } }, comprobante: { select: { id: true } } },
+    });
   });
   const dto = toPaymentDTO(p);
   rt.toTenant(tenantId, verifyNow ? EVENTS.paymentUpdated : EVENTS.paymentNew, dto);
   rt.toTable(tableId, EVENTS.paymentUpdated, dto);
-  if (verifyNow) await closeIfPaid(tenantId, bill.sessionId, rt);
+  if (verifyNow) await closeIfPaid(tenantId, p.sessionId, rt);
   return dto;
 }
 
@@ -163,13 +168,18 @@ export async function createPayment(opts: {
 export async function closeIfPaid(tenantId: string, sessionId: string, rt: Realtime): Promise<boolean> {
   const session = await prisma.tableSession.findFirst({ where: { id: sessionId, tenantId } });
   if (!session || session.status === 'CLOSED') return false;
-  const bill = await computeBill(tenantId, session.tableId, sessionId);
-  // (una cuenta en $0 por un premio también se cierra)
-  if ((bill.totalCents === 0 && !bill.discountCents) || bill.remainingCents > 0) return false;
-  await prisma.$transaction([
-    prisma.tableSession.update({ where: { id: sessionId }, data: { status: 'CLOSED', closedAt: new Date() } }),
-    prisma.serviceCall.updateMany({ where: { tenantId, tableId: session.tableId, status: 'PENDING' }, data: { status: 'ATTENDED', attendedAt: new Date() } }),
-  ]);
+  // con el candado de la mesa: un pedido que llega justo ahora espera y cae en una cuenta nueva,
+  // y la cuenta no se cierra (ni avisa) dos veces si dos pagos terminan a la vez
+  const cerrada = await conCandado(candadoMesa(session.tableId), async (tx) => {
+    const bill = await computeBill(tenantId, session.tableId, sessionId, tx);
+    // (una cuenta en $0 por un premio también se cierra)
+    if (bill.status === 'CLOSED' || (bill.totalCents === 0 && !bill.discountCents) || bill.remainingCents > 0) return false;
+    const r = await tx.tableSession.updateMany({ where: { id: sessionId, status: { not: 'CLOSED' } }, data: { status: 'CLOSED', closedAt: new Date() } });
+    if (!r.count) return false;
+    await tx.serviceCall.updateMany({ where: { tenantId, tableId: session.tableId, status: 'PENDING' }, data: { status: 'ATTENDED', attendedAt: new Date() } });
+    return true;
+  });
+  if (!cerrada) return false;
   // el sello se suma antes de avisar, así el teléfono del cliente ya lo ve
   await sumarSello(tenantId, sessionId).catch(() => {});
   rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId: session.tableId });
@@ -191,8 +201,9 @@ export async function setPaymentStatus(opts: {
     changeCents = receivedCents - (p.amountCents + p.igtfCents);
     if (changeCents < 0) throw badRequest('Lo recibido es menor que el monto a cobrar');
   }
-  const upd = await prisma.payment.update({
-    where: { id: p.id },
+  // solo si sigue "por verificar": dos cajeros confirmando el mismo pago a la vez lo cuentan una vez
+  const hecho = await prisma.payment.updateMany({
+    where: { id: p.id, status: 'REPORTED' },
     data: {
       status,
       verifiedById: userId,
@@ -201,8 +212,9 @@ export async function setPaymentStatus(opts: {
       shiftId: shift?.id ?? null,
       ...(receivedCents != null ? { receivedCents, changeCents } : {}),
     },
-    include: { table: { select: { name: true } } },
   });
+  if (!hecho.count) throw badRequest('Este pago ya fue procesado');
+  const upd = await prisma.payment.findUniqueOrThrow({ where: { id: p.id }, include: { table: { select: { name: true } } } });
   const dto = toPaymentDTO(upd);
   rt.toTenant(tenantId, EVENTS.paymentUpdated, dto);
   rt.toTable(p.tableId, EVENTS.paymentUpdated, dto);
@@ -219,26 +231,27 @@ export async function createCobro(opts: {
   references?: Partial<Record<string, string>>; rt: Realtime;
 }) {
   const { tenantId, tableId, userId, montos, vueltoUsdCents, references, rt } = opts;
-  const shift = await requireShift(tenantId);
-  const bill = await computeBill(tenantId, tableId);
-  if (!bill.sessionId || bill.totalCents === 0) throw badRequest('Esta mesa no tiene consumo por pagar');
-  if (bill.pendingCents > 0) throw badRequest('Esta mesa tiene pagos por verificar. Verifícalos o recházalos primero.');
-  const cuenta = bill.remainingCents;
-  if (cuenta <= 0) throw badRequest('La cuenta ya está pagada');
-  if (bill.rateBsCents <= 0) throw badRequest('Configura la tasa del día antes de cobrar');
+  // con el candado de la mesa: dos cajas cobrando la misma mesa a la vez no cobran dos veces
+  const { cobro, estado, sessionId } = await conCandado(candadoMesa(tableId), async (tx) => {
+    const shift = await requireShift(tenantId, tx);
+    const bill = await computeBill(tenantId, tableId, undefined, tx);
+    if (!bill.sessionId || bill.totalCents === 0) throw badRequest('Esta mesa no tiene consumo por pagar');
+    if (bill.pendingCents > 0) throw badRequest('Esta mesa tiene pagos por verificar. Verifícalos o recházalos primero.');
+    const cuenta = bill.remainingCents;
+    if (cuenta <= 0) throw badRequest('La cuenta ya está pagada');
+    if (bill.rateBsCents <= 0) throw badRequest('Configura la tasa del día antes de cobrar');
 
-  const limpios: Montos = {};
-  for (const [k, v] of Object.entries(montos)) {
-    if (!(k in PAYMENT_METHODS)) throw badRequest('Forma de pago inválida');
-    if (v && v > 0) limpios[k as keyof Montos] = Math.round(v);
-  }
-  if (!Object.keys(limpios).length) throw badRequest('Escribe cuánto pagó el cliente');
+    const limpios: Montos = {};
+    for (const [k, v] of Object.entries(montos)) {
+      if (!(k in PAYMENT_METHODS)) throw badRequest('Forma de pago inválida');
+      if (v && v > 0) limpios[k as keyof Montos] = Math.round(v);
+    }
+    if (!Object.keys(limpios).length) throw badRequest('Escribe cuánto pagó el cliente');
 
-  const estado = calcularCobro(cuenta, bill.rateBsCents, limpios, bill.igtfBps, vueltoUsdCents);
-  if (!estado.cubre) throw badRequest(`Faltan ${fmtUsd(estado.faltaUsdC)} · ${fmtBs(estado.faltaBsC)}`);
-  const { filas } = repartirCobro(cuenta, bill.rateBsCents, limpios, bill.igtfBps);
+    const estado = calcularCobro(cuenta, bill.rateBsCents, limpios, bill.igtfBps, vueltoUsdCents);
+    if (!estado.cubre) throw badRequest(`Faltan ${fmtUsd(estado.faltaUsdC)} · ${fmtBs(estado.faltaBsC)}`);
+    const { filas } = repartirCobro(cuenta, bill.rateBsCents, limpios, bill.igtfBps);
 
-  const cobro = await prisma.$transaction(async (tx) => {
     const c = await tx.cobro.create({
       data: {
         tenantId, sessionId: bill.sessionId!, tableId, shiftId: shift.id, cuentaUsdCents: cuenta, igtfUsdCents: estado.igtfC,
@@ -255,10 +268,10 @@ export async function createCobro(opts: {
         },
       });
     }
-    return c;
+    return { cobro: c, estado, sessionId: bill.sessionId! };
   });
   rt.toTenant(tenantId, EVENTS.paymentUpdated, { cobroId: cobro.id, tableId });
   rt.toTable(tableId, EVENTS.paymentUpdated, { status: 'VERIFIED' });
-  await closeIfPaid(tenantId, bill.sessionId, rt);
-  return { cobro, estado, bill: await computeBill(tenantId, tableId, bill.sessionId) };
+  await closeIfPaid(tenantId, sessionId, rt);
+  return { cobro, estado, bill: await computeBill(tenantId, tableId, sessionId) };
 }

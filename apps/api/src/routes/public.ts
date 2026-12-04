@@ -7,6 +7,7 @@ import { avisarLlamado } from '../services/push.js';
 import { HttpError, notFound, parse } from '../http.js';
 import { productInclude, toCategoryDTO, toCallDTO, toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
+import { candadoMesa, conCandado } from '../candados.js';
 import { createOrder, getOrOpenSession, getSessionSummary } from '../services/orders.js';
 import { computeBill, createPayment } from '../services/payments.js';
 import { leerComprobante } from '../services/comprobante.js';
@@ -104,7 +105,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
     });
     if (pending) return toCallDTO(pending);
 
-    const session = await getOrOpenSession(table.tenantId, table.id);
+    const session = await conCandado(candadoMesa(table.id), (tx) => getOrOpenSession(table.tenantId, table.id, tx));
     if (body.kind === 'BILL') {
       const summary = await getSessionSummary(table.tenantId, table.id);
       if (!summary || summary.totalCents === 0) throw new HttpError(400, 'Todavía no hay consumo en esta mesa');
