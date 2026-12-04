@@ -7,6 +7,7 @@ import { api, authApi } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { usePanel } from './PanelContext';
+import { FidelidadBox } from './FidelidadAjustes';
 import { linkPedidos, waLink } from '../lib/externo';
 
 export function Ajustes() {
@@ -78,6 +79,8 @@ export function Ajustes() {
       <PaymentMethodsBox />
 
       <PedidosOnlineBox />
+
+      <FidelidadBox />
 
       <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
         <div className="row" style={{ flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>Personal</b><div className="spacer" />

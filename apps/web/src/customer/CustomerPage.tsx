@@ -8,9 +8,10 @@ import { MenuBrowser } from '../ordering/MenuBrowser';
 import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
+import { Resena, TarjetaCliente } from './Fidelidad';
 import { PaySheet } from './PaySheet';
 
-interface SessionSummary { id: string | null; status: 'OPEN' | 'BILL_REQUESTED' | null; totalCents: number; orders: OrderDTO[] }
+interface SessionSummary { id: string | null; status: 'OPEN' | 'BILL_REQUESTED' | null; totalCents: number; discountCents?: number; orders: OrderDTO[] }
 
 const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'RECEIVED', label: 'Recibido en cocina' },
@@ -38,6 +39,8 @@ export function CustomerPage() {
   const [waiterPending, setWaiterPending] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [paidAll, setPaidAll] = useState(false);
+  // la cuenta que se acaba de pagar (para el sello y la reseña)
+  const [cerrada, setCerrada] = useState<string | null>(null);
 
   useRealtime({ qrToken }, (event, payload) => {
     if (event === EVENTS.orderUpdated) {
@@ -56,7 +59,7 @@ export function CustomerPage() {
       session.reload();
     } else if (event === EVENTS.tableUpdated && (payload as { closed?: boolean })?.closed) {
       session.reload();
-      if ((payload as { paid?: boolean }).paid) setPaidAll(true);
+      if ((payload as { paid?: boolean }).paid) { setPaidAll(true); setCerrada((payload as { sessionId?: string }).sessionId ?? null); }
       show('¡Gracias por tu visita!', 'ok');
     }
   });
@@ -152,6 +155,8 @@ export function CustomerPage() {
               <p className="sm muted">Gracias por visitarnos. ¡Vuelve pronto!</p>
             </div>
           )}
+          {paidAll && !orders.length && cerrada && <Resena token={qrToken} sessionId={cerrada} />}
+          {paidAll && !orders.length && <TarjetaCliente token={qrToken} sessionId={cerrada} />}
           {!orders.length && !paidAll && <div className="empty">Todavía no has pedido nada. ¡Mira el menú!</div>}
           {orders.slice().reverse().map((o) => (
             <div key={o.id} className="card">
@@ -193,9 +198,11 @@ export function CustomerPage() {
               </div>
             </div>
           ))}
-          {session.data && session.data.totalCents > 0 && (
+          {orders.length > 0 && <TarjetaCliente token={qrToken} puedeAnotar recarga={`${session.data?.totalCents}-${session.data?.discountCents}`} />}
+          {session.data && (session.data.totalCents > 0 || (session.data.discountCents ?? 0) > 0) && (
             <div className="card row" style={{ background: 'var(--s2)' }}>
-              <div style={{ flex: 1 }}><div className="xs dim sb">TOTAL DE LA MESA</div><Price cents={session.data.totalCents} rate={rate} big /></div>
+              <div style={{ flex: 1 }}><div className="xs dim sb">TOTAL DE LA MESA</div><Price cents={session.data.totalCents} rate={rate} big />
+                {(session.data.discountCents ?? 0) > 0 && <div className="xs" style={{ color: 'var(--teal)', fontWeight: 700 }}>🎁 Incluye tu premio: −{fmtUsd(session.data.discountCents!)}</div>}</div>
               {session.data.status === 'BILL_REQUESTED' && <span className="tag t-violet">Cuenta pedida</span>}
             </div>
           )}

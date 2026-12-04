@@ -183,6 +183,14 @@ model Tenant {
   deliveryEnabled Boolean   @default(false)
   /// WhatsApp del local (solo dígitos, con código de país: 584121234567)
   whatsapp        String?
+  /// Tarjeta de sellos: cada visita pagada (desde un mínimo) suma un sello; al completar, un premio
+  loyaltyEnabled     Boolean @default(false)
+  loyaltyStamps      Int     @default(8)
+  loyaltyMinCents    Int     @default(500)
+  loyaltyRewardCents Int     @default(500)
+  loyaltyRewardText  String?
+  /// link para dejar la reseña en Google (se muestra al terminar)
+  googleReviewUrl    String?
   /// Demo del botón "Probar la demo": se borra sola en esta fecha (vacío = negocio real)
   demoExpiresAt   DateTime?
 
@@ -203,6 +211,8 @@ model Tenant {
   planPayments PlanPayment[]
   zones        DeliveryZone[]
   driverPayouts DriverPayout[]
+  loyaltyCards LoyaltyCard[]
+  reviews      Review[]
 
   @@index([planId])
   @@index([demoExpiresAt])
@@ -527,10 +537,18 @@ model TableSession {
   status   SessionStatus @default(OPEN)
   openedAt DateTime      @default(now())
   closedAt DateTime?
+  /// teléfono para la tarjeta de sellos (lo da el cliente o la caja)
+  loyaltyPhone  String?
+  /// ya sumó su sello (no se suma dos veces)
+  stampedAt     DateTime?
+  /// descuento de la cuenta (premio de la tarjeta de sellos)
+  discountCents Int       @default(0)
+  discountNote  String?
 
   orders   Order[]
   calls    ServiceCall[]
   payments Payment[]
+  review   Review?
 
   @@index([tenantId, status])
   @@index([tableId, status])
@@ -719,4 +737,35 @@ model Comprobante {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// Tarjeta de sellos de un cliente (por su teléfono) en un local
+model LoyaltyCard {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phone       String
+  name        String?
+  stamps      Int      @default(0)
+  totalStamps Int      @default(0)
+  rewards     Int      @default(0)
+  lastVisitAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@unique([tenantId, phone])
+}
+
+/// Reseña privada del cliente al terminar (1 a 5 estrellas)
+model Review {
+  id        String       @id @default(cuid())
+  tenantId  String
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionId String       @unique
+  session   TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tableName String
+  rating    Int
+  comment   String?
+  createdAt DateTime     @default(now())
+
+  @@index([tenantId, createdAt])
 }

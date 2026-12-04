@@ -51,7 +51,7 @@ export async function tableRoutes(app: FastifyInstance, rt: Realtime) {
         active: t.active,
         sortOrder: t.sortOrder,
         session: s
-          ? { id: s.id, status: s.status as 'OPEN' | 'BILL_REQUESTED', openedAt: s.openedAt.toISOString(), totalCents: s.orders.reduce((a, o) => a + o.totalCents, 0) }
+          ? { id: s.id, status: s.status as 'OPEN' | 'BILL_REQUESTED', openedAt: s.openedAt.toISOString(), totalCents: Math.max(0, s.orders.reduce((a, o) => a + o.totalCents, 0) - s.discountCents) }
           : null,
       };
     });

@@ -238,7 +238,21 @@ export async function historial(tenantId: string, dias = 21) {
  * retiro que llegó por WhatsApp).
  */
 export async function paraLlevarDemo(tenantId: string) {
-  await prisma.tenant.update({ where: { id: tenantId }, data: { onlineEnabled: true, pickupEnabled: true, deliveryEnabled: true, whatsapp: '584145551234' } });
+  await prisma.tenant.update({
+    where: { id: tenantId },
+    data: {
+      onlineEnabled: true, pickupEnabled: true, deliveryEnabled: true, whatsapp: '584145551234',
+      // tarjeta de sellos: 6 visitas desde $5 → un perro especial gratis
+      loyaltyEnabled: true, loyaltyStamps: 6, loyaltyMinCents: 500, loyaltyRewardCents: 450, loyaltyRewardText: 'Un perro especial gratis',
+    },
+  });
+  await prisma.loyaltyCard.createMany({
+    data: [
+      { tenantId, phone: '584145550101', name: 'Carolina', stamps: 6, totalStamps: 12, rewards: 1 },
+      { tenantId, phone: '584245550202', name: 'Miguel', stamps: 3, totalStamps: 3 },
+      { tenantId, phone: '584125550303', name: 'Yolanda', stamps: 5, totalStamps: 5 },
+    ],
+  });
   // [zona, lo que paga el cliente, lo que gana el repartidor]
   const zonas = [['Centro', 150, 100], ['Las Acacias', 200, 150], ['El Paraíso', 250, 200], ['La Candelaria', 200, 150], ['Chacao', 400, 300]] as const;
   await prisma.deliveryZone.createMany({ data: zonas.map(([name, feeCents, driverPayCents], i) => ({ tenantId, name, feeCents, driverPayCents, sortOrder: i })) });
@@ -277,6 +291,9 @@ export async function paraLlevarDemo(tenantId: string) {
       await prisma.order.update({ where: { id: r.order.id }, data: { status: 'DELIVERED', driverId: driver.id, createdAt: cuando, outAt: cuando, deliveredAt: new Date(cuando.getTime() + 25 * 60_000) } });
       // cobrado y cerrado (es un pedido viejo)
       if (r.order.sessionId) await prisma.tableSession.update({ where: { id: r.order.sessionId }, data: { status: 'CLOSED', closedAt: cuando } });
+      // lo que opinaron
+      const op = ([[5, '¡Llegó calientito y rápido!'], [5, null], [4, 'Muy bueno, pero faltó la salsa de ajo'], [5, 'El mejor perro de la zona'], [3, 'Tardó un poco'], [5, null]] as const)[i];
+      if (r.order.sessionId) await prisma.review.create({ data: { tenantId, sessionId: r.order.sessionId, tableName: `Delivery · ${clientes[i]}`, rating: op[0], comment: op[1], createdAt: new Date(cuando.getTime() + 40 * 60_000) } });
     }
   }
 

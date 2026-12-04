@@ -249,6 +249,13 @@ export interface BillDTO {
   igtfBps: number;
   methods: PaymentMethodDTO[];
   payments: PaymentDTO[];
+  /** descuento aplicado a la cuenta (premio de la tarjeta de sellos); totalCents ya lo resta */
+  discountCents?: number;
+  discountNote?: string | null;
+  /** tarjeta de sellos del cliente de esta cuenta (si el local la usa y dieron un teléfono) */
+  fidelidad?: TarjetaDTO | null;
+  /** el local usa tarjeta de sellos */
+  fidelidadActiva?: boolean;
 }
 
 /** IGTF sobre un monto (en la misma moneda). */
@@ -295,3 +302,31 @@ export interface LiquidacionDTO {
   desdeCaja: boolean; byName: string; createdAt: string;
 }
 export interface PagoRepartidoresDTO { porPagar: RepartidorCuentaDTO[]; liquidaciones: LiquidacionDTO[] }
+
+/** Tarjeta de sellos */
+export interface FidelidadConfigDTO {
+  loyaltyEnabled: boolean; loyaltyStamps: number; loyaltyMinCents: number;
+  loyaltyRewardCents: number; loyaltyRewardText: string | null; googleReviewUrl: string | null;
+}
+export interface TarjetaDTO {
+  /** teléfono con solo los últimos dígitos visibles */
+  phone: string; name: string | null; stamps: number; needed: number;
+  /** completó la tarjeta y puede usar su premio */
+  premioListo: boolean; rewardCents: number; rewardText: string | null;
+  /** el premio ya se aplicó en esta cuenta */
+  aplicado: boolean;
+}
+/** Lo que ve el cliente en la mesa o en el seguimiento de su pedido */
+export interface FidelidadPublicaDTO {
+  enabled: boolean; needed: number; minCents: number; rewardCents: number; rewardText: string | null;
+  googleReviewUrl: string | null;
+  tarjeta: TarjetaDTO | null;
+  /** la cuenta de ahora ya tiene un teléfono asociado */
+  conTelefono: boolean;
+}
+export interface ResenaDTO { id: string; tableName: string; rating: number; comment: string | null; createdAt: string }
+export interface ResenasResumenDTO {
+  promedio: number | null; total: number; porEstrellas: number[]; ultimas: ResenaDTO[];
+  /** premios de la tarjeta de sellos usados en el período */
+  premios: { count: number; descuentoCents: number }; clientesConTarjeta: number;
+}

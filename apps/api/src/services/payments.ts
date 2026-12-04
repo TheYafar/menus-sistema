@@ -6,6 +6,7 @@ import {
 import { prisma } from '../db.js';
 import { HttpError, badRequest, notFound } from '../http.js';
 import type { Realtime } from '../realtime.js';
+import { sumarSello, tarjetaDe } from './fidelidad.js';
 import { requireShift } from './cash.js';
 
 export function toPaymentDTO(p: Payment & { table: { name: string }; comprobante?: { id: string } | null }): PaymentDTO {
@@ -38,9 +39,10 @@ export async function computeBill(tenantId: string, tableId: string, sessionId?:
   });
   const methods = await enabledMethods(tenantId);
   if (!session) {
-    return { sessionId: null, status: null, totalCents: 0, paidCents: 0, pendingCents: 0, remainingCents: 0, rateBsCents: tenant.rateBsCents, igtfBps: tenant.igtfBps, methods, payments: [] };
+    return { sessionId: null, status: null, totalCents: 0, paidCents: 0, pendingCents: 0, remainingCents: 0, rateBsCents: tenant.rateBsCents, igtfBps: tenant.igtfBps, methods, payments: [], discountCents: 0, discountNote: null, fidelidad: null };
   }
-  const totalCents = session.orders.reduce((s, o) => s + o.totalCents, 0);
+  const brutoCents = session.orders.reduce((s, o) => s + o.totalCents, 0);
+  const totalCents = Math.max(0, brutoCents - session.discountCents);
   const paidCents = session.payments.filter((p) => p.status === 'VERIFIED').reduce((s, p) => s + p.appliedUsdCents, 0);
   const pendingCents = session.payments.filter((p) => p.status === 'REPORTED').reduce((s, p) => s + p.appliedUsdCents, 0);
   return {
@@ -54,6 +56,10 @@ export async function computeBill(tenantId: string, tableId: string, sessionId?:
     igtfBps: tenant.igtfBps,
     methods,
     payments: session.payments.map(toPaymentDTO),
+    discountCents: session.discountCents,
+    discountNote: session.discountNote,
+    fidelidadActiva: tenant.loyaltyEnabled,
+    fidelidad: tenant.loyaltyEnabled && session.loyaltyPhone ? await tarjetaDe(tenant, session.loyaltyPhone, session.discountCents > 0) : null,
   };
 }
 
@@ -158,14 +164,17 @@ export async function closeIfPaid(tenantId: string, sessionId: string, rt: Realt
   const session = await prisma.tableSession.findFirst({ where: { id: sessionId, tenantId } });
   if (!session || session.status === 'CLOSED') return false;
   const bill = await computeBill(tenantId, session.tableId, sessionId);
-  if (bill.totalCents === 0 || bill.remainingCents > 0) return false;
+  // (una cuenta en $0 por un premio también se cierra)
+  if ((bill.totalCents === 0 && !bill.discountCents) || bill.remainingCents > 0) return false;
   await prisma.$transaction([
     prisma.tableSession.update({ where: { id: sessionId }, data: { status: 'CLOSED', closedAt: new Date() } }),
     prisma.serviceCall.updateMany({ where: { tenantId, tableId: session.tableId, status: 'PENDING' }, data: { status: 'ATTENDED', attendedAt: new Date() } }),
   ]);
+  // el sello se suma antes de avisar, así el teléfono del cliente ya lo ve
+  await sumarSello(tenantId, sessionId).catch(() => {});
   rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId: session.tableId });
   rt.toTenant(tenantId, EVENTS.callUpdated, { tableId: session.tableId });
-  rt.toTable(session.tableId, EVENTS.tableUpdated, { closed: true, paid: true });
+  rt.toTable(session.tableId, EVENTS.tableUpdated, { closed: true, paid: true, sessionId });
   return true;
 }
 

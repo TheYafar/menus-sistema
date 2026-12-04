@@ -5,6 +5,7 @@ import {
 } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
+import { TarjetaCaja } from './TarjetaSellos';
 import { MethodBadge } from './Caja';
 
 /**
@@ -131,12 +132,13 @@ export function CobroScreen({ tableId, tableName, onBack, onDone }: { tableId: s
       <div className="co-head">
         <button className="btn" onClick={onBack}>← Volver <kbd>Esc</kbd></button>
         <div style={{ flex: 1 }}><div className="b" style={{ fontSize: 17 }}>Cobrar · {tableName}</div>
-          {b && <div className="xs dim">Tasa Bs {formatCents(rate)}{b.paidCents > 0 && ` · ya pagado ${fmtUsd(b.paidCents)}`}</div>}</div>
+          {b && <div className="xs dim">Tasa Bs {formatCents(rate)}{b.paidCents > 0 && ` · ya pagado ${fmtUsd(b.paidCents)}`}{(b.discountCents ?? 0) > 0 && ` · premio −${fmtUsd(b.discountCents!)}`}</div>}</div>
         <div style={{ textAlign: 'right' }}><div className="num" style={{ fontSize: 22, fontWeight: 900 }}>{fmtUsd(e.totalUsdC)}</div><div className="num xs dim">{fmtBs(e.totalBsC)}</div></div>
       </div>
 
       <div className="cb3-body">
         <div className="cb3-main">
+          {b && <TarjetaCaja tableId={tableId} bill={b} onChange={bill.reload} />}
           {/* Resumen: Total / Cubierto / Falta / Vuelto */}
           <div className="cb3-sum">
             <div className="cb3-cell tot"><span className="k">Total a cobrar</span><b className="num">{fmtUsd(e.totalUsdC)}</b><span className="s num">{fmtBs(e.totalBsC)}{e.igtfC > 0 && ` · IGTF ${fmtUsd(e.igtfC)}`}</span></div>

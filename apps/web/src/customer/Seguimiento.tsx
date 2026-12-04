@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { useData, useRealtime, useToast } from '../lib/hooks';
 import { Toast } from '../components/ui';
 import { resumenWhatsapp, waLink } from '../lib/externo';
+import { Resena, TarjetaCliente } from './Fidelidad';
 import { PaySheet } from './PaySheet';
 
 const PASOS: Record<'RETIRO' | 'DELIVERY', { status: OrderStatus; label: string }[]> = {
@@ -158,6 +159,9 @@ export function Seguimiento() {
           )}
         </div>
       )}
+
+      {o.status === 'DELIVERED' && <div style={{ marginTop: 12 }}><Resena token={token} sessionId={o.sessionId} /></div>}
+      {o.status !== 'CANCELLED' && <div style={{ marginTop: 12 }}><TarjetaCliente token={token} recarga={`${o.status}-${bill.remainingCents}`} /></div>}
 
       <div className="stack" style={{ marginTop: 12 }}>
         {wa && !nuevo && <a className="btn ok block" href={wa} target="_blank" rel="noreferrer">Escribir al local por WhatsApp</a>}

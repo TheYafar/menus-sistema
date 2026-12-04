@@ -148,6 +148,7 @@ export async function getSessionSummary(tenantId: string, tableId: string) {
   });
   if (!session) return null;
   const orders = session.orders.map(toOrderDTO);
-  const totalCents = orders.filter((o) => o.status !== 'CANCELLED').reduce((s, o) => s + o.totalCents, 0);
-  return { id: session.id, status: session.status, openedAt: session.openedAt.toISOString(), totalCents, orders };
+  const bruto = orders.filter((o) => o.status !== 'CANCELLED').reduce((s, o) => s + o.totalCents, 0);
+  const totalCents = Math.max(0, bruto - session.discountCents);
+  return { id: session.id, status: session.status, openedAt: session.openedAt.toISOString(), totalCents, discountCents: session.discountCents, orders };
 }

@@ -10,6 +10,7 @@ import { badRequest, HttpError } from '../http.js';
 import type { Realtime } from '../realtime.js';
 import { newQrToken } from '../routes/tables.js';
 import { createOrder } from './orders.js';
+import { normalizarTelefono, ponerTelefono } from './fidelidad.js';
 import { avisarPedidoExterno } from './push.js';
 
 export interface DatosExterno {
@@ -94,6 +95,10 @@ export async function crearPedidoExterno(opts: {
         payNote: limpio(datos.payNote, 140),
       },
     });
+    // tarjeta de sellos: el teléfono del pedido suma el sello al pagar
+    if (t.loyaltyEnabled && customerPhone && order.sessionId && normalizarTelefono(customerPhone)) {
+      await ponerTelefono(tenantId, order.sessionId, customerPhone, customerName).catch(() => {});
+    }
     if (publico || datos.channel === 'ONLINE') void avisarPedidoExterno(tenantId, order);
     return { order, trackToken: mesa.qrToken };
   } catch (e) {

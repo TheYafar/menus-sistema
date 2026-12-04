@@ -3,6 +3,7 @@ import { PAYMENT_METHODS, fmtBs, fmtUsd, formatCents, type Currency, type Paymen
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { useAuth } from '../auth/AuthContext';
+import { ResenasBox } from './FidelidadAjustes';
 import { MethodBadge, fmtMoney } from './Caja';
 
 interface Report {
@@ -143,6 +144,7 @@ export function Reportes() {
           <div className="split" style={{ ['--cols' as string]: '1fr 400px' }}>
             <div className="stack">
               <BarChart titulo={r.porDia.length ? 'Venta por día' : 'Venta por hora'} datos={serie} />
+              {(user?.role === 'OWNER' || user?.role === 'MANAGER') && <ResenasBox dias={Math.max(1, Math.round((new Date(hasta).getTime() - new Date(desde).getTime()) / 86400_000) + 1)} />}
 
               <div className="panelbox">
                 <div className="row"><b style={{ fontSize: 16 }}>Más vendidos</b><span className="spacer" /><span className="xs dim">por monto vendido</span></div>
