@@ -6,6 +6,7 @@ import {
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { Sheet } from '../components/ui';
+import { captureComoDataUrl } from '../lib/image';
 
 const money = (cents: number, cur: 'USD' | 'VES') => (cur === 'USD' ? fmtUsd(cents) : fmtBs(cents));
 
@@ -34,6 +35,8 @@ export function PaySheet({ qrToken, onClose, onSent }: { qrToken: string; onClos
   const [f, setF] = useState({ reference: '', payerBank: '', payerPhone: '', payerIdDoc: '', payerName: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [capture, setCapture] = useState<string | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
 
   const b = bill.data;
   if (!b) return <Sheet title="Pagar" onClose={onClose}><div className="empty">{bill.error ?? 'Cargando tu cuenta…'}</div></Sheet>;
@@ -58,6 +61,7 @@ export function PaySheet({ qrToken, onClose, onSent }: { qrToken: string; onClos
         body: {
           kind,
           amountCents: part != null ? amount : undefined,
+          comprobante: info.remote && capture ? capture : undefined,
           ...Object.fromEntries(Object.entries(f).filter(([, v]) => v.trim())),
         },
       });
@@ -156,6 +160,12 @@ export function PaySheet({ qrToken, onClose, onSent }: { qrToken: string; onClos
                     </div>
                   )}
                   {(kind === 'ZELLE' || kind === 'BINANCE') && (<><label className="label">Nombre del titular</label><input className="input" value={f.payerName} onChange={(e) => setF({ ...f, payerName: e.target.value })} /></>)}
+                  <AdjuntarCapture value={capture} leyendo={leyendo}
+                    onFile={async (file) => {
+                      setLeyendo(true); setError(null);
+                      try { setCapture(await captureComoDataUrl(file)); } catch (e) { setError((e as Error).message); } finally { setLeyendo(false); }
+                    }}
+                    onClear={() => setCapture(null)} />
                 </>
               ) : (
                 <div className="row" style={{ gap: 10 }}>
@@ -168,5 +178,25 @@ export function PaySheet({ qrToken, onClose, onSent }: { qrToken: string; onClos
         </>
       )}
     </Sheet>
+  );
+}
+
+/** Adjuntar el capture del pago (opcional): la caja lo ve junto a la referencia. */
+export function AdjuntarCapture({ value, leyendo, onFile, onClear }: { value: string | null; leyendo: boolean; onFile: (f: File) => void; onClear: () => void }) {
+  if (value) {
+    return (
+      <div className="row" style={{ gap: 10, marginTop: 12, padding: 8, border: '1px solid var(--line)', borderRadius: 12 }}>
+        <img src={value} alt="Capture del pago" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 8 }} />
+        <div style={{ flex: 1 }}><b className="sm">Capture adjunto ✓</b><div className="xs dim">La caja lo verá con tu referencia</div></div>
+        <button type="button" className="btn sm ghost" onClick={onClear}>Quitar</button>
+      </div>
+    );
+  }
+  return (
+    <label className="btn block" style={{ marginTop: 12, cursor: 'pointer' }}>
+      {leyendo ? 'Preparando imagen…' : <>📎 Adjuntar capture <span className="dim" style={{ fontWeight: 400 }}>(opcional)</span></>}
+      <input type="file" accept="image/*" hidden disabled={leyendo}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
+    </label>
   );
 }

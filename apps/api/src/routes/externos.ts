@@ -8,6 +8,7 @@ import { orderInclude, productInclude, toCategoryDTO, toOrderDTO, toTenantDTO } 
 import type { Realtime } from '../realtime.js';
 import { crearPedidoExterno } from '../services/externos.js';
 import { computeBill, createPayment } from '../services/payments.js';
+import { leerComprobante } from '../services/comprobante.js';
 import { avisarEntregaAsignada } from '../services/push.js';
 import { paymentInputSchema } from './payments.js';
 import { newOrderSchema } from './public.js';
@@ -137,18 +138,19 @@ export async function externoRoutes(app: FastifyInstance, rt: Realtime) {
    * El repartidor anota lo que cobró al entregar (efectivo, punto, pago móvil…).
    * Queda "por verificar": la caja lo confirma cuando el repartidor entrega el dinero.
    */
-  app.post<{ Params: { id: string } }>('/externos/:id/cobrado', staff, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/externos/:id/cobrado', { ...staff, bodyLimit: 1_500_000 }, async (req, reply) => {
     const { tenantId, role, sub } = req.user;
     if (role !== 'DRIVER') throw forbidden('Desde caja se cobra con el botón Cobrar');
     const o = await prisma.order.findFirst({ where: { id: req.params.id, tenantId, type: 'DELIVERY' } });
     if (!o || !o.tableId) throw notFound('Pedido');
     if (o.driverId !== sub) throw forbidden('Este pedido no es tuyo');
-    const input = parse(paymentInputSchema.omit({ receivedCents: true }), req.body);
+    const { comprobante, ...input } = parse(paymentInputSchema.omit({ receivedCents: true }).extend({ comprobante: z.string().max(1_400_000).optional() }), req.body);
+    const img = comprobante ? leerComprobante(comprobante) : undefined;
     const yo = await prisma.user.findUniqueOrThrow({ where: { id: sub }, select: { name: true } });
     const p = await createPayment({
       tenantId, tableId: o.tableId,
       input: { ...input, payerName: `Repartidor: ${yo.name}`.slice(0, 60), reference: input.reference || `ENTREGA-${o.number}` },
-      source: 'CUSTOMER', rt,
+      source: 'CUSTOMER', rt, comprobante: img,
     });
     reply.status(201);
     return p;

@@ -8,7 +8,7 @@ import { HttpError, badRequest, notFound } from '../http.js';
 import type { Realtime } from '../realtime.js';
 import { requireShift } from './cash.js';
 
-export function toPaymentDTO(p: Payment & { table: { name: string } }): PaymentDTO {
+export function toPaymentDTO(p: Payment & { table: { name: string }; comprobante?: { id: string } | null }): PaymentDTO {
   return {
     id: p.id, kind: p.kind, currency: p.currency, amountCents: p.amountCents, igtfCents: p.igtfCents,
     appliedUsdCents: p.appliedUsdCents, rateBsCents: p.rateBsCents, reference: p.reference, payerBank: p.payerBank,
@@ -16,6 +16,7 @@ export function toPaymentDTO(p: Payment & { table: { name: string } }): PaymentD
     changeCents: p.changeCents, status: p.status, source: p.source, rejectReason: p.rejectReason,
     tableId: p.tableId, tableName: p.table.name, sessionId: p.sessionId, createdAt: p.createdAt.toISOString(),
     verifiedAt: p.verifiedAt?.toISOString() ?? null,
+    comprobante: !!p.comprobante,
   };
 }
 
@@ -81,8 +82,10 @@ export async function createPayment(opts: {
   source: OrderSource;
   userId?: string;
   rt: Realtime;
+  /** capture del pago (ya validado con leerComprobante) */
+  comprobante?: { mime: string; data: Uint8Array<ArrayBuffer> };
 }): Promise<PaymentDTO> {
-  const { tenantId, tableId, input, source, userId, rt } = opts;
+  const { tenantId, tableId, input, source, userId, rt, comprobante } = opts;
   const info = PAYMENT_METHODS[input.kind];
   const bill = await computeBill(tenantId, tableId);
   if (!bill.sessionId || bill.totalCents === 0) throw badRequest('Esta mesa no tiene consumo por pagar');
@@ -139,8 +142,9 @@ export async function createPayment(opts: {
       source, status: verifyNow ? 'VERIFIED' : 'REPORTED', createdById: userId ?? null,
       verifiedById: verifyNow ? userId ?? null : null, verifiedAt: verifyNow ? new Date() : null,
       shiftId: shift?.id ?? null,
+      ...(comprobante ? { comprobante: { create: comprobante } } : {}),
     },
-    include: { table: { select: { name: true } } },
+    include: { table: { select: { name: true } }, comprobante: { select: { id: true } } },
   });
   const dto = toPaymentDTO(p);
   rt.toTenant(tenantId, verifyNow ? EVENTS.paymentUpdated : EVENTS.paymentNew, dto);

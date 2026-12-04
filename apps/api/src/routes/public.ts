@@ -9,6 +9,7 @@ import { productInclude, toCategoryDTO, toCallDTO, toTenantDTO } from '../mapper
 import type { Realtime } from '../realtime.js';
 import { createOrder, getOrOpenSession, getSessionSummary } from '../services/orders.js';
 import { computeBill, createPayment } from '../services/payments.js';
+import { leerComprobante } from '../services/comprobante.js';
 import { paymentInputSchema } from './payments.js';
 
 export const newOrderSchema = z.object({
@@ -82,10 +83,11 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   });
 
   /** El cliente reporta un pago (pago móvil, transferencia, Zelle, Binance) o avisa que paga en efectivo/punto. */
-  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/payments', limit(20), async (req, reply) => {
+  app.post<{ Params: { qrToken: string } }>('/public/t/:qrToken/payments', { ...limit(20), bodyLimit: 1_500_000 }, async (req, reply) => {
     const table = await tableByToken(req.params.qrToken);
-    const { receivedCents: _no, ...input } = parse(paymentInputSchema, req.body);
-    const p = await createPayment({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt });
+    const { receivedCents: _no, comprobante, ...input } = parse(paymentInputSchema.extend({ comprobante: z.string().max(1_400_000).optional() }), req.body);
+    const img = comprobante ? leerComprobante(comprobante) : undefined;
+    const p = await createPayment({ tenantId: table.tenantId, tableId: table.id, input, source: 'CUSTOMER', rt, comprobante: img });
     reply.status(201);
     return p;
   });

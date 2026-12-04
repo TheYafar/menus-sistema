@@ -65,11 +65,19 @@ export async function paymentRoutes(app: FastifyInstance, rt: Realtime) {
       where: req.query.status === 'REPORTED'
         ? { tenantId, status: 'REPORTED' }
         : { tenantId, createdAt: { gte: new Date(Date.now() - 18 * 3600_000) } },
-      include: { table: { select: { name: true } } },
+      include: { table: { select: { name: true } }, comprobante: { select: { id: true } } },
       orderBy: { createdAt: req.query.status === 'REPORTED' ? 'asc' : 'desc' },
       take: 200,
     });
     return rows.map(toPaymentDTO);
+  });
+
+  /** Capture del pago (privado: solo caja, con su sesión). */
+  app.get<{ Params: { id: string } }>('/payments/:id/comprobante', cash, async (req, reply) => {
+    const c = await prisma.comprobante.findFirst({ where: { paymentId: req.params.id, payment: { tenantId: req.user.tenantId } } });
+    if (!c) throw notFound('Capture');
+    reply.header('cache-control', 'private, max-age=3600').type(c.mime);
+    return c.data;
   });
 
   /** Cuenta de una mesa (para cobrar desde caja). */

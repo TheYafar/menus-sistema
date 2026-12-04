@@ -406,6 +406,8 @@ model Payment {
   /// Cobro en caja del que forma parte (varias formas de pago a la vez)
   cobroId         String?
   cobro           Cobro?            @relation(fields: [cobroId], references: [id], onDelete: SetNull)
+  /// Capture del pago que subió el cliente (privado: solo lo ve caja)
+  comprobante     Comprobante?
   createdAt       DateTime          @default(now())
 
   @@index([shiftId])
@@ -672,4 +674,17 @@ model DeliveryZone {
   sortOrder Int     @default(0)
 
   @@index([tenantId])
+}
+
+/// Capture de un pago (imagen comprimida). Se guarda en la base de datos y NO en una URL pública,
+/// porque trae datos bancarios del cliente. Se borra solo a los 60 días.
+model Comprobante {
+  id        String   @id @default(cuid())
+  paymentId String   @unique
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

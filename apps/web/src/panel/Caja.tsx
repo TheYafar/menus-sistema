@@ -130,6 +130,7 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
   const [mov, setMov] = useState(false);
   const [arqueo, setArqueo] = useState(false);
   const [verifyCash, setVerifyCash] = useState<PaymentDTO | null>(null);
+  const [verCapture, setVerCapture] = useState<PaymentDTO | null>(null);
   useEffect(() => { history.reload(); }, [payments]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = data;
@@ -199,8 +200,16 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
                         {p.payerIdDoc && <Field k="Cédula" v={p.payerIdDoc} />}
                         {p.payerName && <Field k="Titular" v={p.payerName} />}
                       </div>
+                    ) : p.payerName?.startsWith('Repartidor:') ? (
+                      <div className="sm muted" style={{ margin: '10px 0' }}>Lo cobró <b>{p.payerName.slice(11).trim()}</b> en la entrega ({m.label.toLowerCase()}). Confírmalo cuando entregue el dinero.</div>
                     ) : (
                       <div className="sm muted" style={{ margin: '10px 0' }}>El cliente pagará con <b>{m.label.toLowerCase()}</b>. Llévale {p.kind === 'PUNTO' ? 'el punto' : 'la cuenta'} a la mesa.</div>
+                    )}
+                    {p.comprobante && (
+                      <button className="capture-mini" onClick={() => setVerCapture(p)} aria-label="Ver el capture del pago">
+                        <img src={`/api/payments/${p.id}/comprobante`} alt="" loading="lazy" />
+                        <span><b>🧾 Ver capture</b><span className="xs dim">Toca para ampliar</span></span>
+                      </button>
                     )}
                     <div className="row" style={{ gap: 8 }}>
                       {p.kind === 'EFECTIVO_USD' || p.kind === 'EFECTIVO_BS'
@@ -288,6 +297,16 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
       {verifyCash && (
         <CashVerifySheet payment={verifyCash} onClose={() => setVerifyCash(null)}
           onConfirm={(received) => { act(verifyCash, 'verify', received != null ? { receivedCents: received } : {}); setVerifyCash(null); }} />
+      )}
+      {verCapture && (
+        <Sheet title={`Capture · ${verCapture.tableName ?? ''}`} onClose={() => setVerCapture(null)}
+          footer={<div className="row" style={{ gap: 8 }}>
+            <a className="btn lg" href={`/api/payments/${verCapture.id}/comprobante`} target="_blank" rel="noreferrer">Abrir aparte</a>
+            <button className="btn primary lg" style={{ flex: 1 }} onClick={() => setVerCapture(null)}>Listo</button>
+          </div>}>
+          <div className="sm muted" style={{ marginBottom: 8 }}>Referencia que escribió: <b className="num">{verCapture.reference ?? '—'}</b> · {fmtMoney(verCapture.amountCents + verCapture.igtfCents, verCapture.currency)}</div>
+          <img src={`/api/payments/${verCapture.id}/comprobante`} alt="Capture del pago" style={{ width: '100%', borderRadius: 12, background: 'var(--s2)' }} />
+        </Sheet>
       )}
       {arqueo && <ArqueoSheet data={s} onClose={() => setArqueo(false)} onClosed={(r) => { setArqueo(false); onClosed(r); }} />}
     </>

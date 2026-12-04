@@ -6,6 +6,8 @@ import { Sheet } from '../components/ui';
 import { confirmar } from '../components/dialogo';
 import { linkSeguimiento, mapsLink, telLink, waLink } from '../lib/externo';
 import { useAuth } from '../auth/AuthContext';
+import { AdjuntarCapture } from '../customer/PaySheet';
+import { captureComoDataUrl } from '../lib/image';
 import { usePanel } from './PanelContext';
 
 const COBROS: PaymentMethodKind[] = ['EFECTIVO_USD', 'EFECTIVO_BS', 'PUNTO', 'PAGO_MOVIL'];
@@ -152,6 +154,8 @@ function Cobrado({ x, onClose, onDone }: { x: ExternoDTO; onClose: () => void; o
   const { tenant } = useAuth();
   const [kind, setKind] = useState<PaymentMethodKind>('EFECTIVO_USD');
   const [reference, setReference] = useState('');
+  const [capture, setCapture] = useState<string | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const falta = Math.max(0, x.remainingCents - x.pendingCents);
@@ -161,7 +165,7 @@ function Cobrado({ x, onClose, onDone }: { x: ExternoDTO; onClose: () => void; o
   async function enviar() {
     setBusy(true); setError(null);
     try {
-      await api(`/externos/${x.order.id}/cobrado`, { body: { kind, reference: reference.trim() || undefined } });
+      await api(`/externos/${x.order.id}/cobrado`, { body: { kind, reference: reference.trim() || undefined, comprobante: kind === 'PAGO_MOVIL' && capture ? capture : undefined } });
       onDone();
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
@@ -182,6 +186,13 @@ function Cobrado({ x, onClose, onDone }: { x: ExternoDTO; onClose: () => void; o
         <>
           <label className="label" htmlFor="cb-ref" style={{ marginTop: 12 }}>{kind === 'PAGO_MOVIL' ? 'Referencia del pago móvil' : 'Número de aprobación (opcional)'}</label>
           <input id="cb-ref" className="input" inputMode="numeric" maxLength={40} value={reference} onChange={(e) => setReference(e.target.value)} />
+          {kind === 'PAGO_MOVIL' && (
+            <AdjuntarCapture value={capture} leyendo={leyendo} onClear={() => setCapture(null)}
+              onFile={async (file) => {
+                setLeyendo(true); setError(null);
+                try { setCapture(await captureComoDataUrl(file)); } catch (e) { setError((e as Error).message); } finally { setLeyendo(false); }
+              }} />
+          )}
         </>
       )}
       <p className="sm muted" style={{ marginTop: 12 }}>Queda anotado a tu nombre. Al volver, entrega el dinero en caja y ahí lo confirman.</p>

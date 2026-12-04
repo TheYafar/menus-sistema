@@ -5,6 +5,7 @@ import { attachRealtime, noopRealtime, type Realtime } from './realtime.js';
 import { iniciarRefresco } from './services/rates.js';
 import { storage } from './services/storage.js';
 import { limpiarDemos } from './demo/crear.js';
+import { limpiarComprobantes } from './services/comprobante.js';
 
 const realtime: { current: Realtime } = { current: noopRealtime };
 const app = await buildApp({ logger: { level: env.isProd ? 'info' : 'warn' }, realtime });
@@ -14,7 +15,10 @@ realtime.current = io;
 
 await app.listen({ port: env.port, host: '0.0.0.0' });
 // las demos de "Probar la demo" se borran solas a las 24 horas
-const limpieza = setInterval(() => { limpiarDemos().catch((e) => console.warn('[demo] limpieza:', (e as Error).message)); }, 3600_000);
+const limpieza = setInterval(() => {
+  limpiarDemos().catch((e) => console.warn('[demo] limpieza:', (e as Error).message));
+  limpiarComprobantes().catch((e) => console.warn('[comprobantes] limpieza:', (e as Error).message));
+}, 3600_000);
 limpieza.unref();
 const timer = process.env.BCV_AUTO !== '0' ? iniciarRefresco(realtime.current) : null;
 console.log(`KiosFood escuchando en http://localhost:${env.port} · web: ${env.webDist ? 'sí' : 'no'} · fotos: ${storage.kind}`);

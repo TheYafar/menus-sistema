@@ -34,3 +34,25 @@ export async function compressImage(file: File, maxSide = 1200, quality = 0.82):
   if (blob.size >= file.size && scale === 1) return file;
   return new File([blob], `foto.${ext}`, { type: blob.type });
 }
+
+/**
+ * Capture de un pago, listo para mandar (data URL JPEG/WEBP, < 900 KB).
+ * Siempre re-codifica: así una foto HEIC del iPhone o un PNG pesado llegan como JPEG liviano,
+ * y se mantiene legible la referencia (lado largo hasta 1600 px).
+ */
+export async function captureComoDataUrl(file: File): Promise<string> {
+  if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) throw new Error('Elige una imagen (foto o captura de pantalla)');
+  for (const [lado, q] of [[1600, 0.8], [1300, 0.7], [1000, 0.6]] as const) {
+    const f = await compressImage(new File([file], 'x', { type: file.type || 'image/jpeg' }), lado, q).catch(() => null);
+    if (!f) throw new Error('No se pudo leer la imagen');
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) continue;
+    if (f.size > 900 * 1024) continue;
+    return await new Promise<string>((ok, mal) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result));
+      r.onerror = () => mal(new Error('No se pudo leer la imagen'));
+      r.readAsDataURL(f);
+    });
+  }
+  throw new Error('La imagen es muy pesada; prueba con una captura de pantalla');
+}

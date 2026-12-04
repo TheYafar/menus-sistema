@@ -232,6 +232,8 @@ export interface PaymentDTO {
   payerPhone: string | null; payerIdDoc: string | null; payerName: string | null;
   receivedCents: number | null; changeCents: number | null; status: PaymentStatus; source: OrderSource;
   rejectReason: string | null; tableId: string; tableName: string; sessionId: string; createdAt: string; verifiedAt: string | null;
+  /** el cliente adjuntó el capture del pago (se ve en /payments/:id/comprobante) */
+  comprobante?: boolean;
 }
 
 export interface BillDTO {
