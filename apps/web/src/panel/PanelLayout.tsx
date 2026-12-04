@@ -10,6 +10,8 @@ import { PanelProvider, usePanel } from './PanelContext';
 import { useImpresionAutomatica } from './Impresora';
 import { Llamados, useRecibeLlamados } from './Llamados';
 import { probarPush, renovarPush, usePush, type EstadoPush } from '../lib/push';
+import { useSyncExternalStore } from 'react';
+import { red$ } from '../lib/api';
 import './panel.css';
 
 const ADMIN: Role[] = ['OWNER', 'MANAGER'];
@@ -178,6 +180,8 @@ const Badge = ({ n }: { n?: number }) => (n ? <i className="nbadge">{n > 99 ? '9
 function Shell() {
   const { user, tenant, signOut } = useAuth();
   const { orders, calls, payments, lowStock, connected, soundOn, setSoundOn, toast } = usePanel();
+  const { sinRed } = useSyncExternalStore(red$.subscribe, red$.get);
+  const enLinea = connected && !sinRed;
   // si este equipo tiene la impresora de comandas en automático, imprime cada pedido nuevo
   useImpresionAutomatica(orders);
   const { pathname } = useLocation();
@@ -221,7 +225,7 @@ function Shell() {
           <span className="ps-logo">K</span>
           <div style={{ minWidth: 0 }}>
             <div className="ps-local">{tenant?.name}</div>
-            <div className="ps-conn"><span className="conn" style={{ background: connected ? 'var(--teal)' : 'var(--red)' }} />{connected ? 'En línea' : 'Reconectando…'}</div>
+            <div className="ps-conn"><span className="conn" style={{ background: enLinea ? 'var(--teal)' : 'var(--red)' }} />{enLinea ? 'En línea' : 'Sin conexión…'}</div>
           </div>
         </div>
         <nav className="ps-nav">
@@ -258,12 +262,11 @@ function Shell() {
           <span className="pt-logo">K</span>
           <div className="pt-title">
             <div className="pt-h">{actual?.label ?? 'Panel'}</div>
-            <div className="pt-sub"><span className="conn" style={{ background: connected ? 'var(--teal)' : 'var(--red)' }} />{tenant?.name}</div>
+            <div className="pt-sub"><span className="conn" style={{ background: enLinea ? 'var(--teal)' : 'var(--red)' }} />{tenant?.name}</div>
           </div>
           {tasa}
           <span className="pt-only-m">{sonido}</span>
         </header>
-        {!connected && <div className="noprint pt-off" role="status">Sin conexión en tiempo real · reconectando…</div>}
         <main className="pbody">
           {user && current === HOME_TAB[user.role] && <RoleBanner />}
           <Suspense fallback={<div className="empty" style={{ border: 0 }}>Cargando…</div>}>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import './styles.css';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { BannerRed } from './components/BannerRed';
 import { CustomerPage } from './customer/CustomerPage';
 
 // El panel y el login se cargan aparte: el teléfono del cliente solo descarga el menú.
@@ -51,10 +52,16 @@ function Landing() {
 
 const gate = (tab: string, el: React.ReactNode) => <RoleGate tab={tab}>{el}</RoleGate>;
 
+// el service worker guarda la app para abrirla aunque se caiga el internet (y recibe los avisos push)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}); });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <BrowserRouter>
+        <BannerRed />
         <Suspense fallback={<div className="empty" style={{ margin: 20, border: 0 }}>Cargando…</div>}>
         <Routes>
           <Route path="/" element={<Landing />} />

@@ -21,19 +21,79 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+// ---------------------------------------------------------------- estado de la conexión
+// Si se cae el internet, las acciones (marcar listo, cobrar, pedir…) se reintentan solas un rato
+// con la misma "Idempotency-Key": si el servidor ya la había recibido, no se hace dos veces.
+export interface EstadoRed { sinRed: boolean; pendientes: number }
+let red: EstadoRed = { sinRed: typeof navigator !== 'undefined' && navigator.onLine === false, pendientes: 0 };
+const oyentes = new Set<() => void>();
+export function setRed(c: Partial<EstadoRed>) {
+  const n = { ...red, ...c };
+  if (n.sinRed === red.sinRed && n.pendientes === red.pendientes) return;
+  red = n; oyentes.forEach((f) => f());
+}
+export const red$ = {
+  get: () => red,
+  subscribe: (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f); }; },
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => setRed({ sinRed: true }));
+  window.addEventListener('online', () => window.dispatchEvent(new Event('kf:reintentar')));
+}
+
+/** Tiempo máximo que una acción se sigue reintentando sin internet. */
+const REINTENTAR_MS = 90_000;
+
+function clave(): string {
+  try { return crypto.randomUUID(); } catch {
+    return Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+  }
+}
+
+/** Espera `ms` o hasta que vuelva el internet (lo que pase primero). */
+function pausa(ms: number) {
+  return new Promise<void>((r) => {
+    const fin = () => { clearTimeout(t); window.removeEventListener('kf:reintentar', fin); r(); };
+    const t = setTimeout(fin, ms);
+    window.addEventListener('kf:reintentar', fin);
+  });
+}
+
 /** Llama a la API (la cookie de sesión va sola). Lanza ApiError con el mensaje del servidor. */
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   let body: BodyInit | undefined;
   if (opts.body instanceof FormData) body = opts.body;
   else if (opts.body !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(opts.body); }
+  const method = opts.method ?? (body ? 'POST' : 'GET');
+  // las lecturas no se reintentan aquí (se recargan solas al volver la conexión)
+  const reintenta = method !== 'GET';
+  if (reintenta) headers['idempotency-key'] = clave();
 
-  let res: Response;
+  const inicio = Date.now();
+  let res: Response | null = null;
+  let esperando = false;
   try {
-    res = await fetch(`/api${path}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, credentials: 'same-origin' });
-  } catch {
+    for (let intento = 0; ; intento++) {
+      try {
+        res = await fetch(`/api${path}`, { method, headers, body, credentials: 'same-origin' });
+        // 502/503/504: el servidor se está reiniciando (actualización) o el proxy no lo alcanza
+        if (![502, 503, 504].includes(res.status)) break;
+      } catch {
+        res = null;
+      }
+      setRed({ sinRed: true });
+      if (!reintenta || Date.now() - inicio > REINTENTAR_MS) break;
+      if (!esperando) { esperando = true; setRed({ pendientes: red.pendientes + 1 }); }
+      await pausa(Math.min(1000 * 2 ** intento, 8000));
+    }
+  } finally {
+    if (esperando) setRed({ pendientes: Math.max(0, red.pendientes - 1) });
+  }
+  if (!res || [502, 503, 504].includes(res.status)) {
     throw new ApiError(0, 'Sin conexión. Revisa tu internet e intenta de nuevo.');
   }
+  setRed({ sinRed: false });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

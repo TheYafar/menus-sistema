@@ -1,9 +1,59 @@
 /*
- * Service worker de KiosFood: muestra las notificaciones push (llamados de las mesas) aunque
- * la página esté cerrada o el teléfono bloqueado. No guarda nada en caché.
+ * Service worker de KiosFood:
+ *  - muestra las notificaciones push (llamados de las mesas) aunque la página esté cerrada o el
+ *    teléfono bloqueado;
+ *  - guarda la "cáscara" de la app (la página y sus archivos JS/CSS) para que, si se va el internet
+ *    y alguien recarga, el panel abra igual. Nunca guarda datos (/api), fotos ni el tiempo real.
  */
+const CACHE = 'kf-app-v1';
+const SHELL = '/__shell';
+
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+async function recortar(c) {
+  const ks = await c.keys();
+  // los archivos de la app llevan un hash en el nombre: los de versiones viejas se van borrando
+  for (const k of ks.slice(0, Math.max(0, ks.length - 120))) if (!k.url.endsWith(SHELL)) await c.delete(k);
+}
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (/^\/(api|socket\.io|uploads)\//.test(url.pathname)) return;
+
+  // la página: siempre la más nueva si hay internet; sin internet, la última guardada
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const r = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error('lento')), 8000))]);
+        if (r.ok) { const copia = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(SHELL, copia))); }
+        return r;
+      } catch (err) {
+        const guardada = await caches.match(SHELL);
+        if (guardada) return guardada;
+        return fetch(req);
+      }
+    })());
+    return;
+  }
+
+  // archivos de la app (con hash) e íconos: de la caché, y si no está, de internet
+  if (url.pathname.startsWith('/assets/') || /\.(png|svg|webmanifest|woff2?)$/.test(url.pathname)) {
+    e.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      const r = await fetch(req);
+      if (r.ok) { const copia = r.clone(); e.waitUntil(caches.open(CACHE).then(async (c) => { await c.put(req, copia); await recortar(c); })); }
+      return r;
+    })());
+  }
+});
 
 self.addEventListener('push', (event) => {
   let d = {};

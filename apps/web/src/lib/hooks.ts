@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { setRed } from './api';
 
 /** Carga datos y permite recargarlos (al llegar un evento en tiempo real, por ejemplo). */
 export function useData<T>(loader: () => Promise<T>, deps: unknown[] = []) {
@@ -50,12 +51,17 @@ export function useRealtime(auth: { staff?: boolean; qrToken?: string } | null, 
   useEffect(() => {
     if (!auth || (!auth.staff && !auth.qrToken)) return;
     const socket: Socket = io({ path: '/socket.io', auth: auth.qrToken ? { qrToken: auth.qrToken } : {}, withCredentials: true, transports: ['websocket', 'polling'] });
-    socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
+    // si el tiempo real se corta unos segundos, se avisa en pantalla que no hay conexión
+    let aviso: ReturnType<typeof setTimeout> | undefined;
+    socket.on('connect', () => { clearTimeout(aviso); setConnected(true); setRed({ sinRed: false }); });
+    socket.on('disconnect', (motivo) => {
+      setConnected(false);
+      if (motivo !== 'io client disconnect') aviso = setTimeout(() => setRed({ sinRed: true }), 4000);
+    });
     // al reconectar después de un corte, recargar todo
     socket.io.on('reconnect', () => handler.current('reconnect', null));
     socket.onAny((event, payload) => handler.current(event, payload));
-    return () => { socket.disconnect(); };
+    return () => { clearTimeout(aviso); socket.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

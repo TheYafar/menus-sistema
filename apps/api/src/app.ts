@@ -11,6 +11,7 @@ import { prisma } from './db.js';
 import { env } from './env.js';
 import { HttpError, errorHandler } from './http.js';
 import { registerAuth } from './session.js';
+import { registrarIdempotencia } from './idempotencia.js';
 import { noopRealtime, type Realtime } from './realtime.js';
 import { authRoutes } from './routes/auth.js';
 import { menuRoutes } from './routes/menu.js';
@@ -86,6 +87,7 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   }
 
   registerAuth(app);
+  registrarIdempotencia(app);
 
   // Parámetros de la URL: solo el formato esperado. Lo demás se rechaza antes de tocar la base de datos.
   //  - qrToken: el código del QR (base64url de 12 caracteres)
