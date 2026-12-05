@@ -227,7 +227,7 @@ export function LoginPage() {
 export function RegisterPage() {
   const { signIn, user } = useAuth();
   const nav = useNavigate();
-  const [f, setF] = useState({ businessName: '', name: '', email: '', password: '' });
+  const [f, setF] = useState({ businessName: '', name: '', email: '', password: '', password2: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const whatsapp = useWhatsapp();
@@ -237,9 +237,11 @@ export function RegisterPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (f.password !== f.password2) { setError('Las contraseñas no coinciden. Escríbela igual en los dos campos.'); return; }
     setBusy(true); setError(null);
+    const { password2: _, ...datos } = f;
     try {
-      signIn(await authApi.register({ ...f, email: f.email.trim(), businessName: f.businessName.trim(), name: f.name.trim() }));
+      signIn(await authApi.register({ ...datos, email: f.email.trim(), businessName: f.businessName.trim(), name: f.name.trim() }));
       nav('/panel/ajustes?bienvenida=1', { replace: true });
     } catch (err) {
       setError(mensaje(err));
@@ -265,6 +267,10 @@ export function RegisterPage() {
           hint={<span className={`ak-hint ${f.password && !faltan ? 'ok' : ''}`}>
             {f.password && !faltan ? <><Ic d="check" size={14} /> Lista</> : faltan === 8 ? 'Mínimo 8 caracteres.' : `Faltan ${faltan} caracteres.`}
           </span>} />
+        <Clave id="p2" label="Repite la contraseña" nueva value={f.password2} onChange={set('password2')}
+          hint={f.password2 ? <span className={`ak-hint ${f.password2 === f.password ? 'ok' : ''}`}>
+            {f.password2 === f.password ? <><Ic d="check" size={14} /> Coinciden</> : 'Todavía no coinciden.'}
+          </span> : undefined} />
         {error && <div className="ak-error" role="alert">{error}</div>}
         <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Creando tu cuenta…' : <>Crear mi cuenta <Ic d="arrow" /></>}</button>
       </form>

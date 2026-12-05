@@ -1,6 +1,6 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import './styles.css';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { BannerRed } from './components/BannerRed';
@@ -34,20 +34,10 @@ function PanelHome() {
   return <Navigate to={home} replace />;
 }
 
-function Landing() {
-  return (
-    <div className="auth-wrap">
-      <div className="auth-card" style={{ maxWidth: 520 }}>
-        <div className="brand" style={{ marginBottom: 18 }}><span className="brand-mark">K</span>KiosFood</div>
-        <h1 style={{ fontSize: 28, letterSpacing: '-.03em', lineHeight: 1.15 }}>Todo tu local, <span style={{ color: 'var(--accent)' }}>en una sola pantalla.</span></h1>
-        <p className="muted" style={{ marginTop: 10 }}>Tus clientes escanean el QR de la mesa, piden desde el celular quitando o agregando lo que quieran, y la cocina lo recibe al instante. Precios en $ y Bs con la tasa del día.</p>
-        <div className="row" style={{ marginTop: 20, gap: 10 }}>
-          <Link className="btn primary lg" to="/registro">Registrar mi negocio</Link>
-          <Link className="btn lg" to="/login">Entrar</Link>
-        </div>
-      </div>
-    </div>
-  );
+// "/" no tiene portada: el que ya entró va a su panel y el que no, al login
+function Inicio() {
+  const { user } = useAuth();
+  return <Navigate to={user ? '/panel' : '/login'} replace />;
 }
 
 const gate = (tab: string, el: React.ReactNode) => <RoleGate tab={tab}>{el}</RoleGate>;
@@ -64,7 +54,7 @@ createRoot(document.getElementById('root')!).render(
         <BannerRed />
         <Suspense fallback={<div className="empty" style={{ margin: 20, border: 0 }}>Cargando…</div>}>
         <Routes>
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<Inicio />} />
           <Route path="/m/:qrToken" element={<CustomerPage />} />
           <Route path="/p/:slug" element={<PedidoOnline />} />
           <Route path="/pedido/:token" element={<Seguimiento />} />
