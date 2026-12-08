@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { BannerRed } from './components/BannerRed';
 import { CustomerPage } from './customer/CustomerPage';
 import { rutaEntrada } from './lib/api';
+import { Cargando, SinPantallaEnBlanco, recargarPorVersion } from './components/Cargando';
 
 // El panel y el login se cargan aparte: el teléfono del cliente solo descarga el menú.
 const PedidoOnline = lazy(() => import('./customer/PedidoOnline').then((m) => ({ default: m.PedidoOnline })));
@@ -49,6 +50,9 @@ function Inicio() {
 
 const gate = (tab: string, el: React.ReactNode) => <RoleGate tab={tab}>{el}</RoleGate>;
 
+// se actualizó el sistema con la página abierta y falta una parte de la versión vieja: recargar
+window.addEventListener('vite:preloadError', (e) => { if (recargarPorVersion()) e.preventDefault(); });
+
 // el service worker guarda la app para abrirla aunque se caiga el internet (y recibe los avisos push)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}); });
@@ -59,7 +63,8 @@ createRoot(document.getElementById('root')!).render(
     <AuthProvider>
       <BrowserRouter>
         <BannerRed />
-        <Suspense fallback={<div className="empty" style={{ margin: 20, border: 0 }}>Cargando…</div>}>
+        <SinPantallaEnBlanco>
+        <Suspense fallback={<Cargando pantalla />}>
         <Routes>
           <Route path="/" element={<Inicio />} />
           <Route path="/m/:qrToken" element={<CustomerPage />} />
@@ -91,6 +96,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="*" element={<NoEncontrada />} />
         </Routes>
         </Suspense>
+        </SinPantallaEnBlanco>
       </BrowserRouter>
     </AuthProvider>
   </StrictMode>,

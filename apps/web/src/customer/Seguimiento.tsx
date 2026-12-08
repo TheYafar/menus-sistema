@@ -6,6 +6,7 @@ import { useData, useRealtime, useToast } from '../lib/hooks';
 import { Toast } from '../components/ui';
 import { resumenWhatsapp, waLink } from '../lib/externo';
 import { Resena, TarjetaCliente } from './Fidelidad';
+import { Cargando } from '../components/Cargando';
 import { PaySheet } from './PaySheet';
 
 const PASOS: Record<'RETIRO' | 'DELIVERY', { status: OrderStatus; label: string }[]> = {
@@ -53,7 +54,7 @@ export function Seguimiento() {
     if (d) document.title = `${d.tenant.name} · Tu pedido`;
   }, [d]);
 
-  if (s.loading) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando tu pedido…</div>;
+  if (s.loading) return <Cargando pantalla texto="Cargando tu pedido…" />;
   const o = d?.orders[0];
   if (!d || !o) {
     return (

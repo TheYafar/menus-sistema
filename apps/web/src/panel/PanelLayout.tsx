@@ -5,6 +5,7 @@ import { Ic, type IconName } from '../components/icons';
 import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
 import { Toast } from '../components/ui';
+import { Cargando } from '../components/Cargando';
 import { Dialogos } from '../components/dialogo';
 import { PanelProvider, usePanel } from './PanelContext';
 import { useImpresionAutomatica } from './Impresora';
@@ -75,7 +76,7 @@ export function RoleGate({ tab, children }: { tab: string; children: React.React
 
 export function PanelLayout() {
   const { user, ready } = useAuth();
-  if (!ready) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando…</div>;
+  if (!ready) return <Cargando pantalla />;
   if (!user) return <Navigate to={rutaEntrada()} replace />;
   return (
     <PanelProvider>
@@ -292,7 +293,7 @@ function Shell() {
         </header>
         <main className="pbody">
           {user && current === HOME_TAB[user.role] && <RoleBanner />}
-          <Suspense fallback={<div className="empty" style={{ border: 0 }}>Cargando…</div>}>
+          <Suspense fallback={<Cargando />}>
             <Outlet />
           </Suspense>
         </main>

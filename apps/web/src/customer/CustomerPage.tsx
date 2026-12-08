@@ -9,6 +9,7 @@ import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
 import { Resena, TarjetaCliente } from './Fidelidad';
+import { Cargando } from '../components/Cargando';
 import { PaySheet } from './PaySheet';
 
 interface SessionSummary { id: string | null; status: 'OPEN' | 'BILL_REQUESTED' | null; totalCents: number; discountCents?: number; orders: OrderDTO[] }
@@ -70,7 +71,7 @@ export function CustomerPage() {
     if (tenant) document.title = `${tenant.name} · Menú`;
   }, [tenant]);
 
-  if (menu.loading) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando menú…</div>;
+  if (menu.loading) return <Cargando pantalla texto="Cargando menú…" />;
   if (menu.error || !menu.data || !tenant) {
     // el local existe pero no está recibiendo pedidos por QR (suspendido)
     const pausado = !!menu.error?.includes('no está recibiendo');

@@ -8,6 +8,7 @@ import { MenuBrowser } from '../ordering/MenuBrowser';
 import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
+import { Cargando } from '../components/Cargando';
 import { waLink } from '../lib/externo';
 
 type Tipo = 'RETIRO' | 'DELIVERY';
@@ -36,7 +37,7 @@ export function PedidoOnline() {
     if (tenant && tenant.slug !== slug) nav(`/p/${tenant.slug}`, { replace: true });
   }, [tenant, slug, nav]);
 
-  if (menu.loading) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando menú…</div>;
+  if (menu.loading) return <Cargando pantalla texto="Cargando menú…" />;
   if (!m || !tenant) {
     return (
       <div className="auth-wrap">

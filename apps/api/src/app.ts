@@ -185,7 +185,9 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
     // cualquier otra ruta de la web (/m/:qr, /panel/...) devuelve la app
     app.setNotFoundHandler(async (req, reply) => {
       const [p, q] = req.url.split('?');
-      if (req.method === 'GET' && !p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/socket.io')) {
+      // un archivo de la app que no existe (de una versión anterior) es un 404 de verdad: si se
+      // devolviera la página, el navegador no sabría que tiene que recargar y quedaría en blanco
+      if (req.method === 'GET' && !p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/socket.io') && !p.startsWith('/assets/')) {
         // catálogo y entrada del equipo: con la vista previa del local (logo, frase) para WhatsApp y redes
         const vista = await paginaConVistaPrevia(p, q ? `?${q}` : '').catch(() => null);
         if (vista && 'redirigir' in vista) return reply.redirect(vista.redirigir, 302);
