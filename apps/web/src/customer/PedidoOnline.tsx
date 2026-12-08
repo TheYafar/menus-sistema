@@ -260,6 +260,7 @@ function Checkout({ menu, slug, lines, note, onClose, onDone }: {
           <div className="row" style={{ marginTop: 6, fontWeight: 800 }}><span style={{ flex: 1 }}>Total</span><span className="num">{fmtUsd(total)}</span></div>
           {rate > 0 && <div className="xs dim num" style={{ textAlign: 'right' }}>{fmtBsFromUsd(total, rate)}</div>}
         </div>
+        <p className="xs dim" style={{ textAlign: 'center' }}>Tus datos solo se usan para atender tu pedido. <a href="/privacidad" target="_blank" rel="noreferrer">Privacidad</a></p>
       </div>
     </Sheet>
   );

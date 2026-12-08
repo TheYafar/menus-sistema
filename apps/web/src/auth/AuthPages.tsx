@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { problemaClave } from '@mesaqr/shared';
 import { ApiError, api, authApi, storage } from '../lib/api';
 import { Ic, P } from '../components/icons';
 import { Arepa, Hamburguesa, Jugo, Papas, Pizza } from '../components/comidas';
@@ -13,11 +14,17 @@ const VENTAJAS: { icon: keyof typeof P; titulo: string; texto: string }[] = [
 ];
 
 /** WhatsApp de soporte de la plataforma (se configura en el servidor con SUPPORT_WHATSAPP). */
-function useWhatsapp() {
-  const [n, setN] = useState<string | null>(null);
-  useEffect(() => { api<{ whatsapp: string | null }>('/public/plataforma', { auth: false }).then((r) => setN(r.whatsapp)).catch(() => {}); }, []);
-  return n;
+interface Plataforma { whatsapp: string | null; email: string | null; correo: boolean }
+let plataforma: Promise<Plataforma> | null = null;
+function usePlataforma() {
+  const [p, setP] = useState<Plataforma | null>(null);
+  useEffect(() => {
+    plataforma ??= api<Plataforma>('/public/plataforma', { auth: false }).catch(() => { plataforma = null; return { whatsapp: null, email: null, correo: false }; });
+    plataforma.then(setP);
+  }, []);
+  return p;
 }
+function useWhatsapp() { return usePlataforma()?.whatsapp ?? null; }
 const linkWs = (n: string, texto: string) => `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
 /** 584121234567 → +58 412-123-4567 */
 const verNumero = (n: string) => (n.startsWith('58') && n.length === 12 ? `+58 ${n.slice(2, 5)}-${n.slice(5, 8)}-${n.slice(8)}` : `+${n}`);
@@ -173,6 +180,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const whatsapp = useWhatsapp();
+  const [params] = useSearchParams();
   if (user) return <Navigate to="/panel" replace />;
 
   async function submit(e: FormEvent) {
@@ -200,6 +208,7 @@ export function LoginPage() {
         <Ic d="arrow" />
       </Link>
 
+      {params.get('clave') === 'nueva' && <div className="ak-ok-box" style={{ marginTop: 16 }}><Ic d="check" size={22} /><div><b>Contraseña cambiada</b><span>Entra con tu contraseña nueva.</span></div></div>}
       <form className="ak-stack" onSubmit={submit} noValidate={false}>
         <Campo id="email" label="Correo" icon="mail">
           <input id="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
@@ -214,7 +223,7 @@ export function LoginPage() {
         <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Entrando…' : <>Entrar <Ic d="arrow" /></>}</button>
       </form>
 
-      <p className="ak-help">¿Olvidaste la contraseña? Escríbenos y te ayudamos a recuperarla.</p>
+      <p className="ak-help"><Link to={`/olvide${email ? `?e=${encodeURIComponent(email.trim())}` : ''}`}>¿Olvidaste tu contraseña?</Link></p>
       {whatsapp && <BotonWhatsapp numero={whatsapp} texto="Hola, necesito ayuda para entrar a KiosFood">¿Problemas para entrar? Escríbenos</BotonWhatsapp>}
 
       <div className="ak-divider"><span>¿Tienes un restaurante?</span></div>
@@ -227,6 +236,7 @@ export function LoginPage() {
       </div>
 
       <p className="ak-foot"><Ic d="shield" size={14} /> Conexión segura. Tu sesión se cierra sola a los 7 días.</p>
+      <div className="legal-links"><Link to="/terminos">Términos</Link><Link to="/privacidad">Privacidad</Link></div>
     </AuthShell>
   );
 }
@@ -241,10 +251,14 @@ export function RegisterPage() {
   if (user) return <Navigate to="/panel" replace />;
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const faltan = Math.max(0, 8 - f.password.length);
+  const debil = f.password.length >= 8 ? problemaClave(f.password, { email: f.email, negocio: f.businessName }) : null;
+  const [acepta, setAcepta] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (f.password !== f.password2) { setError('Las contraseñas no coinciden. Escríbela igual en los dos campos.'); return; }
+    if (debil) { setError(debil); return; }
+    if (!acepta) { setError('Para crear tu cuenta, acepta los Términos y la Política de privacidad.'); return; }
     setBusy(true); setError(null);
     const { password2: _, ...datos } = f;
     try {
@@ -274,13 +288,17 @@ export function RegisterPage() {
           <input id="e" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} required autoComplete="email" placeholder="tucorreo@ejemplo.com" value={f.email} onChange={(e) => set('email')(e.target.value)} />
         </Campo>
         <Clave id="p" label="Contraseña" nueva value={f.password} onChange={set('password')}
-          hint={<span className={`ak-hint ${f.password && !faltan ? 'ok' : ''}`}>
-            {f.password && !faltan ? <><Ic d="check" size={14} /> Lista</> : faltan === 8 ? 'Mínimo 8 caracteres.' : `Faltan ${faltan} caracteres.`}
+          hint={<span className={`ak-hint ${f.password && !faltan && !debil ? 'ok' : ''}`} style={debil ? { color: 'var(--red)' } : undefined}>
+            {debil ?? (f.password && !faltan ? <><Ic d="check" size={14} /> Lista</> : faltan === 8 ? 'Mínimo 8 caracteres.' : `Faltan ${faltan} caracteres.`)}
           </span>} />
         <Clave id="p2" label="Repite la contraseña" nueva value={f.password2} onChange={set('password2')}
           hint={f.password2 ? <span className={`ak-hint ${f.password2 === f.password ? 'ok' : ''}`}>
             {f.password2 === f.password ? <><Ic d="check" size={14} /> Coinciden</> : 'Todavía no coinciden.'}
           </span> : undefined} />
+        <label className="ak-check" style={{ alignItems: 'flex-start' }}>
+          <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} style={{ marginTop: 3 }} />
+          <span>Acepto los <Link to="/terminos" target="_blank">Términos de uso</Link> y la <Link to="/privacidad" target="_blank">Política de privacidad</Link>.</span>
+        </label>
         {error && <div className="ak-error" role="alert">{error}</div>}
         <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Creando tu cuenta…' : <>Crear mi cuenta <Ic d="arrow" /></>}</button>
       </form>
@@ -457,5 +475,126 @@ export function EquipoPage() {
         </>
       )}
     </AuthShell>
+  );
+}
+
+// ---------------------------------------------------------------- olvidé mi contraseña
+
+export function OlvidePage() {
+  const [params] = useSearchParams();
+  const p = usePlataforma();
+  const [email, setEmail] = useState(params.get('e') ?? leerCorreo());
+  const [estado, setEstado] = useState<'form' | 'enviado' | 'sin-correo'>('form');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const whatsapp = p?.whatsapp ?? null;
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try { await api('/auth/olvide', { body: { email: email.trim() }, auth: false }); setEstado('enviado'); }
+    catch (err) {
+      if (err instanceof ApiError && err.status === 501) setEstado('sin-correo');
+      else setError(mensaje(err));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <AuthShell titulo="Recuperar contraseña" whatsapp={whatsapp}>
+      <h1 className="ak-h1">Recupera tu contraseña</h1>
+      {estado === 'form' && <>
+        <p className="ak-sub">Escribe el correo con el que entras y te mandamos un link para crear una contraseña nueva.</p>
+        <form className="ak-stack" onSubmit={enviar}>
+          <Campo id="oe" label="Correo" icon="mail">
+            <input id="oe" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required autoFocus placeholder="tucorreo@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Campo>
+          {error && <div className="ak-error" role="alert">{error}</div>}
+          <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Enviando…' : <>Mandarme el link <Ic d="arrow" /></>}</button>
+        </form>
+        <p className="ak-help">¿Eres del equipo y entras con PIN? Pídele al dueño o al encargado un PIN nuevo.</p>
+      </>}
+      {estado === 'enviado' && <>
+        <div className="ak-ok-box">
+          <Ic d="mail" size={22} />
+          <div><b>Revisa tu correo</b><span>Si <b>{email.trim()}</b> tiene una cuenta, te llegó un link que sirve por 30 minutos. Si no lo ves, busca en <b>Spam</b> o <b>Promociones</b>.</span></div>
+        </div>
+        <button className="btn lg block ak-alt" style={{ marginTop: 14 }} onClick={() => setEstado('form')}>No me llegó: enviarlo otra vez</button>
+      </>}
+      {estado === 'sin-correo' && <>
+        <p className="ak-sub">La recuperación por correo todavía no está activa. Escríbenos y te ayudamos a entrar.</p>
+        {whatsapp && <BotonWhatsapp numero={whatsapp} texto={`Hola, olvidé la contraseña de KiosFood. Mi correo es ${email.trim()}`}>Escríbenos por WhatsApp</BotonWhatsapp>}
+      </>}
+      <div className="ak-divider"><span>¿La recordaste?</span></div>
+      <Link to="/login" className="btn lg block ak-alt">Volver a entrar</Link>
+    </AuthShell>
+  );
+}
+
+export function RestablecerPage() {
+  const [params] = useSearchParams();
+  const token = params.get('t') ?? '';
+  const nav = useNavigate();
+  const whatsapp = useWhatsapp();
+  const [info, setInfo] = useState<{ vale: boolean; email: string | null } | null>(null);
+  const [c1, setC1] = useState('');
+  const [c2, setC2] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!token) { setInfo({ vale: false, email: null }); return; }
+    api<{ vale: boolean; email: string | null }>(`/auth/restablecer?t=${encodeURIComponent(token)}`, { auth: false }).then(setInfo).catch(() => setInfo({ vale: false, email: null }));
+  }, [token]);
+  const debil = c1.length >= 8 ? problemaClave(c1, { email: info?.email ?? undefined }) : null;
+  const faltan = Math.max(0, 8 - c1.length);
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    if (c1 !== c2) { setError('Las contraseñas no coinciden.'); return; }
+    if (c1.length < 8 || debil) { setError(debil ?? 'Mínimo 8 caracteres.'); return; }
+    setBusy(true); setError(null);
+    try {
+      const r = await api<{ email: string | null }>('/auth/restablecer', { body: { token, password: c1 }, auth: false });
+      if (r.email) storage.set('kf.correo', r.email);
+      storage.set('kf.entrada', 'correo');
+      nav('/login?clave=nueva', { replace: true });
+    } catch (err) { setError(mensaje(err)); } finally { setBusy(false); }
+  }
+
+  return (
+    <AuthShell titulo="Contraseña nueva" whatsapp={whatsapp}>
+      <h1 className="ak-h1">Crea tu contraseña nueva</h1>
+      {!info ? <p className="ak-sub">Revisando el link…</p> : !info.vale ? <>
+        <p className="ak-sub">Este link ya no sirve: venció (dura 30 minutos) o ya se usó.</p>
+        <Link to="/olvide" className="btn primary lg block ak-submit" style={{ marginTop: 18 }}>Pedir un link nuevo</Link>
+      </> : <>
+        <p className="ak-sub">Para <b>{info.email}</b>. Al guardarla se cierran las sesiones abiertas en otros equipos.</p>
+        <form className="ak-stack" onSubmit={guardar}>
+          <Clave id="n1" label="Contraseña nueva" nueva value={c1} onChange={setC1}
+            hint={<span className={`ak-hint ${c1 && !faltan && !debil ? 'ok' : ''}`} style={debil ? { color: 'var(--red)' } : undefined}>
+              {debil ?? (c1 && !faltan ? <><Ic d="check" size={14} /> Lista</> : faltan === 8 ? 'Mínimo 8 caracteres.' : `Faltan ${faltan} caracteres.`)}
+            </span>} />
+          <Clave id="n2" label="Repite la contraseña" nueva value={c2} onChange={setC2}
+            hint={c2 ? <span className={`ak-hint ${c2 === c1 ? 'ok' : ''}`}>{c2 === c1 ? <><Ic d="check" size={14} /> Coinciden</> : 'Todavía no coinciden.'}</span> : undefined} />
+          {error && <div className="ak-error" role="alert">{error}</div>}
+          <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Guardando…' : <>Guardar y entrar <Ic d="arrow" /></>}</button>
+        </form>
+      </>}
+    </AuthShell>
+  );
+}
+
+// ---------------------------------------------------------------- página no encontrada
+
+export function NoEncontrada() {
+  useEffect(() => { document.title = 'Página no encontrada · KiosFood'; }, []);
+  return (
+    <div className="auth-wrap">
+      <div className="auth-card" style={{ textAlign: 'center', maxWidth: 420 }}>
+        <div style={{ fontSize: 44, fontWeight: 900, color: 'var(--accent)', letterSpacing: '-.04em' }}>404</div>
+        <h1 style={{ fontSize: 22, marginTop: 6 }}>Esta página no existe</h1>
+        <p className="muted" style={{ marginTop: 8 }}>Revisa que el link esté bien escrito. Si eres cliente de un restaurante, escanea otra vez el QR de tu mesa o pídele el link al local.</p>
+        <Link className="btn primary lg block" style={{ marginTop: 18 }} to="/">Ir al inicio</Link>
+      </div>
+    </div>
   );
 }

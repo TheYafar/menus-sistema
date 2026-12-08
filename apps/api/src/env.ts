@@ -33,6 +33,21 @@ export const env = {
   trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
   /** WhatsApp de soporte de la plataforma (se muestra en la entrada). Solo dígitos, con código de país: 584121234567 */
   soporteWhatsapp: (process.env.SUPPORT_WHATSAPP ?? '').replace(/\D/g, '') || null,
+  /** Correo de soporte (se muestra en las páginas legales y en los correos). */
+  soporteEmail: process.env.SUPPORT_EMAIL?.trim() || null,
+  /**
+   * Correo saliente por SMTP (recuperar contraseña, bienvenida). Sirve Gmail (con "contraseña de
+   * aplicación"), Zoho, Brevo, Resend o Amazon SES. Si falta SMTP_HOST, no se mandan correos.
+   */
+  smtp: process.env.SMTP_HOST
+    ? {
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT ?? 587),
+        user: process.env.SMTP_USER ?? '',
+        pass: process.env.SMTP_PASS ?? '',
+        from: process.env.MAIL_FROM || `KiosFood <${process.env.SMTP_USER ?? 'no-reply@localhost'}>`,
+      }
+    : null,
   /**
    * Correos de los administradores de KiosFood (separados por coma): ven el módulo
    * "Negocios y planes" con todos los negocios registrados. Ej: tucorreo@gmail.com

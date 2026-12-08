@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { EVENTS, type PublicMenuDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { env } from '../env.js';
+import { correoActivo } from '../services/correo.js';
 import { avisarLlamado } from '../services/push.js';
 import { HttpError, notFound, parse } from '../http.js';
 import { productInclude, toCategoryDTO, toCallDTO, toTenantDTO } from '../mappers.js';
@@ -45,7 +46,7 @@ export async function publicRoutes(app: FastifyInstance, rt: Realtime) {
   }
 
   /** Datos de la plataforma para la pantalla de entrada (sin login). */
-  app.get('/public/plataforma', async () => ({ whatsapp: env.soporteWhatsapp }));
+  app.get('/public/plataforma', async () => ({ whatsapp: env.soporteWhatsapp, email: env.soporteEmail, correo: correoActivo() }));
 
   app.get<{ Params: { qrToken: string } }>('/public/t/:qrToken', async (req): Promise<PublicMenuDTO> => {
     const table = await tableByToken(req.params.qrToken, true);

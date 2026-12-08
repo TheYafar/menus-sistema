@@ -12,6 +12,11 @@ const PedidoOnline = lazy(() => import('./customer/PedidoOnline').then((m) => ({
 const Seguimiento = lazy(() => import('./customer/Seguimiento').then((m) => ({ default: m.Seguimiento })));
 const LoginPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.LoginPage })));
 const EquipoPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.EquipoPage })));
+const OlvidePage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.OlvidePage })));
+const RestablecerPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.RestablecerPage })));
+const NoEncontrada = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.NoEncontrada })));
+const Terminos = lazy(() => import('./legal/Legal').then((m) => ({ default: m.Terminos })));
+const Privacidad = lazy(() => import('./legal/Legal').then((m) => ({ default: m.Privacidad })));
 const RegisterPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.RegisterPage })));
 const PanelLayout = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.PanelLayout })));
 const RoleGate = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.RoleGate })));
@@ -62,6 +67,10 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/pedido/:token" element={<Seguimiento />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/registro" element={<RegisterPage />} />
+          <Route path="/olvide" element={<OlvidePage />} />
+          <Route path="/restablecer" element={<RestablecerPage />} />
+          <Route path="/terminos" element={<Terminos />} />
+          <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/equipo" element={<EquipoPage />} />
           <Route path="/equipo/:slug" element={<EquipoPage />} />
           <Route path="/panel" element={<PanelLayout />}>
@@ -79,7 +88,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="ajustes" element={gate('ajustes', <Ajustes />)} />
             <Route path="plataforma" element={gate('plataforma', <Plataforma />)} />
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NoEncontrada />} />
         </Routes>
         </Suspense>
       </BrowserRouter>

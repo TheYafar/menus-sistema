@@ -51,6 +51,15 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       SUPPORT_WHATSAPP: ${SUPPORT_WHATSAPP:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      # correo saliente (recuperar contraseña, bienvenida)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # copia de los respaldos fuera del servidor (bucket PRIVADO, distinto al de las fotos)
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
       TRIAL_DAYS: ${TRIAL_DAYS:-14}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}

@@ -6,7 +6,9 @@ import { prisma } from '../db.js';
 import { HttpError, parse, type AuthUser } from '../http.js';
 import { PIN_BLOQUEO_CORTO, PIN_BLOQUEO_TOTAL, toTenantDTO, toUserDTO } from '../mappers.js';
 import { localPorLink } from '../services/locales.js';
-import { LINKS_RESERVADOS, USUARIO_RE } from '@mesaqr/shared';
+import { LINKS_RESERVADOS, USUARIO_RE, problemaClave } from '@mesaqr/shared';
+import { createHash, randomBytes } from 'node:crypto';
+import { correoActivo, enviarCorreo, plantilla } from '../services/correo.js';
 import { redondearTasa, vigente } from '../services/rates.js';
 import { clearSessionCookie, esAdminPlataforma, setSessionCookie, signSession } from '../session.js';
 import { env } from '../env.js';
@@ -23,6 +25,21 @@ export function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40) || 'negocio';
+}
+
+const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
+
+async function bienvenida(email: string, nombre: string, negocio: string) {
+  const base = env.publicWebUrl.replace(/\/$/, '');
+  const c = plantilla({
+    titulo: `¡Bienvenido a KiosFood, ${nombre.split(' ')[0]}!`,
+    parrafos: [
+      `Ya creaste ${negocio}. Para empezar: carga tu menú, crea tus mesas e imprime los QR, y agrega a tu equipo con su usuario y PIN.`,
+      `Entra cuando quieras en ${base}/login con este correo.`,
+    ],
+    boton: { texto: 'Ir a mi panel', url: `${base}/panel` },
+  });
+  await enviarCorreo({ to: email, subject: `Bienvenido a KiosFood · ${negocio}`, ...c });
 }
 
 async function uniqueSlug(base: string): Promise<string> {
@@ -54,6 +71,8 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/auth/register', limit(10, '1 hour'), async (req, reply): Promise<AuthResponse> => {
     const body = parse(registerSchema, req.body);
+    const mala = problemaClave(body.password, { email: body.email, negocio: body.businessName });
+    if (mala) throw new HttpError(400, mala);
     if (await prisma.user.findUnique({ where: { email: body.email } })) {
       throw new HttpError(409, 'Ya existe una cuenta con ese correo');
     }
@@ -73,6 +92,7 @@ export async function authRoutes(app: FastifyInstance) {
     const user = tenant.users[0];
     const token = sign(user);
     setSessionCookie(reply, token);
+    if (correoActivo()) void bienvenida(user.email!, user.name, tenant.name).catch((e) => req.log.warn({ err: e }, 'no se pudo mandar la bienvenida'));
     reply.status(201);
     return {
       token,
@@ -161,6 +181,66 @@ export async function authRoutes(app: FastifyInstance) {
     const token = sign(user);
     setSessionCookie(reply, token);
     return { token, user: toUserDTO({ ...user, pinFails: 0 }), tenant: toTenantDTO(user.tenant) };
+  });
+
+  // ---------------------------------------------------------------- olvidé mi contraseña
+  /**
+   * Pide un link para crear una contraseña nueva. Responde siempre lo mismo (exista o no el correo),
+   * para que nadie pueda averiguar qué correos tienen cuenta.
+   */
+  app.post('/auth/olvide', {
+    config: { rateLimit: { max: 5, timeWindow: '1 hour', hook: 'preValidation', keyGenerator: (req: FastifyRequest) => `olvide|${req.ip}|${String((req.body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase().slice(0, 120)}` } },
+  }, async (req) => {
+    const { email } = parse(z.object({ email: z.string().trim().toLowerCase().email('Escribe tu correo') }), req.body);
+    if (!correoActivo()) throw new HttpError(501, 'La recuperación por correo no está disponible todavía. Escríbenos por WhatsApp y te ayudamos.');
+    const user = await prisma.user.findUnique({ where: { email }, include: { tenant: { select: { name: true, demoExpiresAt: true } } } });
+    if (user && user.active && !user.tenant.demoExpiresAt) {
+      // como mucho 3 links por hora por cuenta (aunque cambien de IP)
+      const recientes = await prisma.passwordReset.count({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
+      if (recientes < 3) {
+        const token = randomBytes(32).toString('base64url');
+        await prisma.$transaction([
+          // un link nuevo anula los anteriores
+          prisma.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
+          prisma.passwordReset.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 30 * 60_000) } }),
+        ]);
+        const url = `${env.publicWebUrl.replace(/\/$/, '')}/restablecer?t=${token}`;
+        const c = plantilla({
+          titulo: 'Crea una contraseña nueva',
+          parrafos: [`Hola ${user.name.split(' ')[0]}, pediste cambiar la contraseña de tu cuenta de ${user.tenant.name} en KiosFood.`, 'Toca el botón para crear una nueva. El link sirve una sola vez y vence en 30 minutos.'],
+          boton: { texto: 'Crear contraseña nueva', url },
+          pie: 'Si no fuiste tú, ignora este correo: tu contraseña no cambia.',
+        });
+        // en segundo plano: así tarda lo mismo exista o no la cuenta
+        void enviarCorreo({ to: email, subject: 'Tu link para crear una contraseña nueva', ...c })
+          .catch((e) => req.log.error({ err: e }, 'no se pudo mandar el correo de recuperación'));
+      }
+    }
+    return { ok: true };
+  });
+
+  /** ¿Sirve todavía este link? (para avisar antes de que escriba la contraseña) */
+  app.get<{ Querystring: { t?: string } }>('/auth/restablecer', async (req) => {
+    const r = req.query.t ? await prisma.passwordReset.findUnique({ where: { tokenHash: hashToken(String(req.query.t)) }, include: { user: { select: { email: true } } } }) : null;
+    const vale = !!r && !r.usedAt && r.expiresAt > new Date();
+    return { vale, email: vale ? r!.user.email : null };
+  });
+
+  /** Crear la contraseña nueva con el link del correo. Cierra todas las sesiones abiertas de esa cuenta. */
+  app.post('/auth/restablecer', limit(10, '15 minutes'), async (req) => {
+    const body = parse(z.object({ token: z.string().min(20).max(200), password: z.string().max(200) }), req.body);
+    const r = await prisma.passwordReset.findUnique({ where: { tokenHash: hashToken(body.token) }, include: { user: { include: { tenant: { select: { name: true } } } } } });
+    if (!r || r.usedAt || r.expiresAt < new Date()) throw new HttpError(400, 'Este link ya no sirve (venció o ya se usó). Pide uno nuevo.');
+    const mala = problemaClave(body.password, { email: r.user.email ?? undefined, negocio: r.user.tenant.name });
+    if (mala) throw new HttpError(400, mala);
+    const passwordHash = await bcrypt.hash(body.password, BCRYPT_COST);
+    await prisma.$transaction(async (tx) => {
+      // sirve una sola vez, aunque lo usen dos veces al mismo tiempo
+      const usado = await tx.passwordReset.updateMany({ where: { id: r.id, usedAt: null }, data: { usedAt: new Date() } });
+      if (!usado.count) throw new HttpError(400, 'Este link ya se usó. Pide uno nuevo.');
+      await tx.user.update({ where: { id: r.userId }, data: { passwordHash, tokenVersion: { increment: 1 } } });
+    });
+    return { ok: true, email: r.user.email };
   });
 
   /** Cerrar sesión en este navegador. */

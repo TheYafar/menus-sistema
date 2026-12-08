@@ -353,3 +353,22 @@ img { display: block; max-width: 100%; }
 /* catálogo con portada */
 .po-portada { display: block; width: calc(100% + 32px); max-width: none; margin: 0 -16px; aspect-ratio: 1.91; object-fit: cover; max-height: 260px; }
 .hero.con-portada { border-radius: 0 0 26px 26px; margin-top: 0; }
+.ak-ok-box { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; padding: 14px; border-radius: 14px; background: var(--teal-bg, #E6F7F2); color: var(--tx); }
+.ak-ok-box > svg { color: var(--teal); flex: none; margin-top: 2px; }
+.ak-ok-box > div { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.ak-ok-box span { color: var(--tx2); }
+
+/* ---------- términos y privacidad ---------- */
+.legal { min-height: 100%; background: var(--bg2); }
+.legal-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); }
+.legal-marca { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 17px; color: var(--tx); text-decoration: none; }
+.legal-top nav { margin-left: auto; display: flex; gap: 14px; font-size: 14px; font-weight: 700; }
+.legal-doc { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; line-height: 1.6; font-size: 15.5px; color: var(--tx); }
+.legal-doc h1 { font-size: 28px; letter-spacing: -.02em; line-height: 1.15; }
+.legal-doc h2 { font-size: 18px; margin: 26px 0 8px; }
+.legal-doc p, .legal-doc li { color: var(--tx2); }
+.legal-doc b { color: var(--tx); }
+.legal-doc ul { padding-left: 20px; display: grid; gap: 6px; }
+.legal-fecha { font-size: 13px; color: var(--tx3) !important; margin: 4px 0 18px; }
+.legal-links { display: flex; justify-content: center; gap: 14px; margin-top: 10px; font-size: 12.5px; }
+.legal-links a { color: var(--tx3); }

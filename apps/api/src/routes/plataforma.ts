@@ -58,6 +58,16 @@ const pagoSchema = z.object({
 });
 
 export async function plataformaRoutes(app: FastifyInstance) {
+  /** Para el dueño: cómo está su suscripción (el panel le avisa antes de que se le venza). */
+  app.get('/tenant/suscripcion', { onRequest: [app.authenticate] }, async (req) => {
+    if (req.user.role !== 'OWNER') return { estado: null };
+    const t = await prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId }, include: { plan: { select: { name: true, priceCents: true } } } });
+    if (t.demoExpiresAt) return { estado: null };
+    const estado = estadoDe(t);
+    const vence = (t.paidUntil ?? finPrueba(t)).toISOString();
+    return { estado, vence, plan: t.plan, whatsapp: env.soporteWhatsapp };
+  });
+
   async function soloAdmin(req: FastifyRequest) {
     const u = await prisma.user.findUnique({ where: { id: req.user.sub }, select: { email: true } });
     // 404 y no 403: a los demás ni siquiera se les dice que esto existe

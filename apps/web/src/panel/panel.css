@@ -386,3 +386,9 @@ kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; 
 .lc-texto { padding: 6px 6px 0; font-size: 14px; line-height: 1.35; word-break: break-word; }
 .lc-url { color: #027EB5; }
 .lc-hora { text-align: right; font-size: 11px; color: #667781; padding: 0 6px; }
+.ll-cerrar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
+.ll:focus { outline: none; }
+.aviso-plan { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; font-size: 14px; font-weight: 600;
+  background: #FFF4D6; color: #6B4A00; border-bottom: 1px solid #F2D48A; }
+.aviso-plan.vencido { background: var(--red-bg); color: var(--red); border-color: transparent; }

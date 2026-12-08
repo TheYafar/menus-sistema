@@ -12,6 +12,7 @@ DIR="${BACKUP_DIR:-./backups}"
 mkdir -p "$DIR"
 STAMP="$(date +%Y%m%d-%H%M)"
 COMPOSE="docker compose -f ${COMPOSE_FILE:-docker-compose.prod.yml}"
+UP=""
 
 # 1) Base de datos
 DB="$DIR/mesaqr-db-$STAMP.sql.gz"
@@ -27,5 +28,16 @@ if $COMPOSE exec -T app sh -c '[ -z "$S3_BUCKET" ] && [ -d /data/uploads ]'; the
   echo "Fotos: $UP ($(du -h "$UP" | cut -f1))"
 fi
 
-# 3) Borra respaldos de más de 30 días
+# 3) Copia FUERA del servidor (si se configuró BACKUP_S3_BUCKET: un bucket privado en R2/S3).
+#    Sin esto, si el VPS se daña se pierden también los respaldos.
+if $COMPOSE exec -T app sh -c '[ -n "$BACKUP_S3_BUCKET" ]'; then
+  for F in "$DB" ${UP:-}; do
+    $COMPOSE exec -T app node apps/api/scripts/subir-respaldo.mjs "$(basename "$F")" < "$F" \
+      || echo "AVISO: no se pudo subir $F fuera del servidor (el respaldo local sí quedó)"
+  done
+else
+  echo "AVISO: los respaldos solo están en este servidor. Configura BACKUP_S3_BUCKET para tener una copia fuera."
+fi
+
+# 4) Borra respaldos locales de más de 30 días
 find "$DIR" -name 'mesaqr-*' -mtime +30 -delete

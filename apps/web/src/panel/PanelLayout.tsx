@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { authApi, rutaEntrada } from '../lib/api';
+import { api, authApi, rutaEntrada, storage } from '../lib/api';
 import { Ic, type IconName } from '../components/icons';
 import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
@@ -94,6 +94,28 @@ const DEMO_ROLES: [Role, string, string][] = [
 ];
 
 /** Barra de la demo: cambiar de rol y abrir el menú que ve el cliente al escanear el QR. */
+/** Para el dueño: avisa cuando la prueba o el plan están por vencer o ya vencieron. */
+function AvisoSuscripcion() {
+  const [s, setS] = useState<{ estado: string | null; vence?: string; whatsapp?: string | null } | null>(null);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const [oculto, setOculto] = useState(() => storage.get('kf.aviso-plan') === hoy);
+  useEffect(() => { api<typeof s>('/tenant/suscripcion').then(setS).catch(() => {}); }, []);
+  if (!s?.estado || !s.vence || oculto || s.estado === 'SUSPENDIDO') return null;
+  const dias = Math.ceil((new Date(s.vence).getTime() - Date.now()) / 86400_000);
+  if (s.estado !== 'VENCIDO' && dias > 5) return null;
+  const fecha = new Date(s.vence).toLocaleDateString('es-VE', { day: 'numeric', month: 'long' });
+  const texto = s.estado === 'VENCIDO'
+    ? `Tu servicio venció el ${fecha}. Renuévalo para no perder el acceso.`
+    : s.estado === 'PRUEBA' ? `Tu prueba gratis termina ${dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`} (${fecha}).` : `Tu plan vence ${dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`} (${fecha}).`;
+  return (
+    <div className={`aviso-plan ${s.estado === 'VENCIDO' ? 'vencido' : ''} noprint`} role="status">
+      <span style={{ flex: 1, minWidth: 0 }}>{texto}</span>
+      {s.whatsapp && <a className="btn sm ok" href={`https://wa.me/${s.whatsapp}?text=${encodeURIComponent('Hola, quiero pagar mi plan de KiosFood')}`} target="_blank" rel="noreferrer">Pagar por WhatsApp</a>}
+      <button className="btn sm ghost" aria-label="Ocultar por hoy" onClick={() => { storage.set('kf.aviso-plan', hoy); setOculto(true); }}>✕</button>
+    </div>
+  );
+}
+
 function BarraDemo() {
   const { user, tenant, signIn } = useAuth();
   const { tables, show } = usePanel();
@@ -258,6 +280,7 @@ function Shell() {
 
       <div className="pmain">
         {tenant?.demo && <BarraDemo />}
+        {user?.role === 'OWNER' && !tenant?.demo && <AvisoSuscripcion />}
         <header className="ptop noprint">
           <span className="pt-logo">K</span>
           <div className="pt-title">

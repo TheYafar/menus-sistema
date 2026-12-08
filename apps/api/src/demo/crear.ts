@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Role } from '@prisma/client';
 import { prisma } from '../db.js';
+import { redondearTasa, vigente } from '../services/rates.js';
 import { chamo, chamoInv, createTenant, historial, methods, paraLlevarDemo } from './datos.js';
 
 export const DEMO_HORAS = 24;
@@ -18,11 +19,13 @@ export const DEMO_ROLES: Role[] = ['OWNER', 'MANAGER', 'WAITER', 'KITCHEN', 'CAS
 export async function crearDemo() {
   await limpiarDemos();
   const id = randomBytes(4).toString('hex');
+  // con la tasa BCV real de hoy (si no, se vería saltar de golpe al actualizarse sola)
+  const bcv = await vigente().catch(() => null);
   const correo = (rol: string) => `${rol}.${id}@demo.kiosfood.local`;
   const tenant = await createTenant({
     slug: `demo-${id}`,
     name: 'Perros & Burgers El Chamo',
-    rate: 24550,
+    rate: bcv ? redondearTasa(bcv.rateBsCents) : 24550,
     color: '#FF5A1F',
     menu: chamo,
     inv: chamoInv,

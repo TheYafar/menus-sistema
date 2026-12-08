@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { EVENTS, LINKS_RESERVADOS, LINK_RE, PIN_RE, USUARIO_RE, pinDebil } from '@mesaqr/shared';
+import { EVENTS, problemaClave, LINKS_RESERVADOS, LINK_RE, PIN_RE, USUARIO_RE, pinDebil } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { ADMIN_ROLES, HttpError, badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { toTenantDTO, toUserDTO } from '../mappers.js';
@@ -139,6 +139,7 @@ export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
     if (!body.username && !email) throw badRequest('Ponle un usuario y un PIN para que entre por el link del equipo');
     if (body.username && !body.pin) throw badRequest('Ponle un PIN de 4 a 6 números');
     if (body.pin && !body.username) throw badRequest('Ponle un usuario para entrar con el PIN');
+    if (email && body.password) { const mala = problemaClave(body.password, { email }); if (mala) throw badRequest(mala); }
     if (email && !body.password) throw badRequest('Si le pones correo, ponle también una contraseña (o deja el correo vacío y que entre con su PIN)');
     if (email && (await prisma.user.findUnique({ where: { email } }))) throw new HttpError(409, 'Ya existe una cuenta con ese correo');
     if (body.username && (await prisma.user.findUnique({ where: { tenantId_username: { tenantId, username: body.username } } }))) {

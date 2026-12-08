@@ -262,6 +262,7 @@ model User {
   pushSubs PushSubscription[]
   entregas Order[]            @relation("Entregas")
   liquidaciones DriverPayout[] @relation("Liquidaciones")
+  recuperaciones PasswordReset[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -822,4 +823,18 @@ model TenantSlugAlias {
   createdAt DateTime @default(now())
 
   @@index([tenantId])
+}
+
+/// Link para crear una contraseña nueva (llega por correo). Se guarda solo el hash del token;
+/// sirve una sola vez y vence a los 30 minutos.
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }

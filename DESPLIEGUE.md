@@ -70,8 +70,17 @@ y agrega esta línea (cambia la ruta):
 ```
 30 3 * * * cd /root/menus-sistema && sh ops/backup.sh >> backups/backup.log 2>&1
 ```
-Guarda 30 días en `backups/`. **Copia esa carpeta fuera del servidor** de vez en cuando
-(a tu PC o a Google Drive): si el servidor se pierde, el respaldo también.
+Guarda 30 días en `backups/`. Si el servidor se pierde, esa carpeta se pierde con él, así que
+configura la **copia fuera del servidor**: crea en Cloudflare R2 un bucket **privado** (distinto al
+de las fotos, por ejemplo `kiosfood-respaldos`), ponlo en `BACKUP_S3_BUCKET` del `.env` y reinicia la
+app. Desde ese momento cada respaldo también se sube allí (con las mismas claves `S3_*`) y se
+borran los de más de 30 días.
+
+**Prueba que el respaldo sirve** (una vez al mes). Lo carga en una base de datos temporal, cuenta
+negocios, pedidos y pagos, y la borra. No toca tus datos reales:
+```bash
+COMPOSE_FILE=docker-compose.vps.yml sh ops/probar-respaldo.sh
+```
 
 Para restaurar un respaldo (reemplaza los datos actuales):
 ```bash

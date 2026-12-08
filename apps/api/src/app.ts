@@ -116,7 +116,9 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   app.setErrorHandler(errorHandler);
 
   /** Salud: la app responde y la base de datos también. */
-  app.get('/health', async (_req, reply) => {
+  // (también en /api/health, para monitores como UptimeRobot)
+  const salud = async (_req: unknown, reply: { status(n: number): unknown; header(k: string, v: string): unknown }) => {
+    reply.header('cache-control', 'no-store');
     try {
       await prisma.$queryRaw`SELECT 1`;
       return { ok: true, db: true };
@@ -124,6 +126,27 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       reply.status(503);
       return { ok: false, db: false };
     }
+  };
+  app.get('/health', salud);
+  app.get('/api/health', salud);
+
+  /** Buscadores: que indexen los catálogos (/p/…) y no el panel, los QR de mesa ni los pedidos. */
+  app.get('/robots.txt', async (_req, reply) => {
+    reply.type('text/plain').header('cache-control', 'public, max-age=3600');
+    const base = env.publicWebUrl.replace(/\/$/, '');
+    return ['User-agent: *', 'Allow: /p/', 'Disallow: /panel', 'Disallow: /api/', 'Disallow: /m/', 'Disallow: /pedido/', 'Disallow: /equipo', 'Disallow: /uploads/', `Sitemap: ${base}/sitemap.xml`, ''].join('\n');
+  });
+  app.get('/sitemap.xml', async (_req, reply) => {
+    const base = env.publicWebUrl.replace(/\/$/, '');
+    const locales = await prisma.tenant.findMany({
+      where: { suspended: false, demoExpiresAt: null, onlineEnabled: true },
+      select: { slug: true, rateUpdatedAt: true }, take: 5000,
+    });
+    const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const urls = [`${base}/login`, `${base}/registro`, `${base}/terminos`, `${base}/privacidad`].map((u) => `<url><loc>${esc(u)}</loc></url>`)
+      .concat(locales.map((l) => `<url><loc>${esc(`${base}/p/${l.slug}`)}</loc>${l.rateUpdatedAt ? `<lastmod>${l.rateUpdatedAt.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`));
+    reply.type('application/xml').header('cache-control', 'public, max-age=3600');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>\n`;
   });
 
   await app.register(
