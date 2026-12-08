@@ -4,7 +4,9 @@ import { z } from 'zod';
 import type { AuthResponse } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { HttpError, parse, type AuthUser } from '../http.js';
-import { toTenantDTO } from '../mappers.js';
+import { PIN_BLOQUEO_CORTO, PIN_BLOQUEO_TOTAL, toTenantDTO, toUserDTO } from '../mappers.js';
+import { localPorLink } from '../services/locales.js';
+import { LINKS_RESERVADOS, USUARIO_RE } from '@mesaqr/shared';
 import { redondearTasa, vigente } from '../services/rates.js';
 import { clearSessionCookie, esAdminPlataforma, setSessionCookie, signSession } from '../session.js';
 import { env } from '../env.js';
@@ -24,8 +26,10 @@ export function slugify(s: string): string {
 }
 
 async function uniqueSlug(base: string): Promise<string> {
-  let slug = base;
-  for (let i = 2; await prisma.tenant.findUnique({ where: { slug } }); i++) slug = `${base}-${i}`;
+  const raiz = base.length < 3 || LINKS_RESERVADOS.has(base) ? `${base}-local`.replace(/^-/, '') : base;
+  let slug = raiz;
+  // tampoco puede ser el link anterior de otro local (esos links siguen funcionando)
+  for (let i = 2; (await prisma.tenant.findUnique({ where: { slug } })) || (await prisma.tenantSlugAlias.findUnique({ where: { slug } })); i++) slug = `${raiz}-${i}`;
   return slug;
 }
 
@@ -72,7 +76,7 @@ export async function authRoutes(app: FastifyInstance) {
     reply.status(201);
     return {
       token,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: esAdminPlataforma(user.email) },
+      user: toUserDTO(user, esAdminPlataforma(user.email)),
       tenant: toTenantDTO(tenant),
     };
   });
@@ -96,9 +100,67 @@ export async function authRoutes(app: FastifyInstance) {
     setSessionCookie(reply, token);
     return {
       token,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: esAdminPlataforma(user.email) },
+      user: toUserDTO(user, esAdminPlataforma(user.email)),
       tenant: toTenantDTO(user.tenant),
     };
+  });
+
+  /**
+   * Link del equipo del local (/equipo/:link): datos para la pantalla de entrada con PIN.
+   * Solo el nombre, el logo y el color (no muestra a nadie del personal).
+   */
+  app.get<{ Params: { slug: string } }>('/auth/equipo/:slug', async (req) => {
+    const l = await localPorLink(req.params.slug);
+    if (!l) throw new HttpError(404, 'No encontramos ese local. Revisa el link que te pasaron.');
+    const t = await prisma.tenant.findUniqueOrThrow({ where: { id: l.id }, select: { name: true, slug: true, logoUrl: true, primaryColor: true, suspended: true } });
+    return { name: t.name, slug: t.slug, logoUrl: t.logoUrl, primaryColor: t.primaryColor, suspended: t.suspended };
+  });
+
+  /**
+   * Entrada del equipo: link del local + usuario + PIN (sin correo).
+   * Contra adivinar el PIN: 5 fallos seguidos lo bloquean 15 minutos y 10 fallos lo bloquean hasta
+   * que el dueño o el encargado le pongan uno nuevo. Además, un límite por IP y usuario.
+   */
+  const dummyHash = bcrypt.hashSync('no-existe', 10);
+  app.post('/auth/pin', {
+    config: { rateLimit: { max: 10, timeWindow: '5 minutes', hook: 'preValidation', keyGenerator: (req: FastifyRequest) => {
+      const b = (req.body ?? {}) as { slug?: unknown; username?: unknown };
+      return `pin|${req.ip}|${String(b.slug ?? '').toLowerCase().slice(0, 60)}|${String(b.username ?? '').trim().toLowerCase().slice(0, 30)}`;
+    } } },
+  }, async (req, reply): Promise<AuthResponse> => {
+    const body = parse(z.object({
+      slug: z.string().trim().toLowerCase().min(1).max(60),
+      username: z.string().trim().toLowerCase().max(30),
+      pin: z.string().trim().max(12),
+    }), req.body);
+    const incorrecto = () => new HttpError(401, 'Usuario o PIN incorrecto');
+    const l = await localPorLink(body.slug);
+    const user = l && USUARIO_RE.test(body.username)
+      ? await prisma.user.findUnique({ where: { tenantId_username: { tenantId: l.id, username: body.username } }, include: { tenant: true } })
+      : null;
+    if (!user || !user.active || !user.pinHash) {
+      await bcrypt.compare(body.pin, dummyHash); // mismo tiempo de respuesta exista o no el usuario
+      throw incorrecto();
+    }
+    if (user.pinFails >= PIN_BLOQUEO_TOTAL) {
+      throw new HttpError(423, 'Tu PIN quedó bloqueado por muchos intentos. Pídele al dueño o al encargado que te ponga uno nuevo.');
+    }
+    if (user.pinLockedUntil && user.pinLockedUntil > new Date()) {
+      const min = Math.ceil((user.pinLockedUntil.getTime() - Date.now()) / 60_000);
+      throw new HttpError(429, `Demasiados intentos. Espera ${min} minuto${min === 1 ? '' : 's'} o pídele al encargado que te ponga otro PIN.`);
+    }
+    if (!(await bcrypt.compare(body.pin, user.pinHash))) {
+      const u = await prisma.user.update({ where: { id: user.id }, data: { pinFails: { increment: 1 } }, select: { pinFails: true } });
+      if (u.pinFails % PIN_BLOQUEO_CORTO === 0 && u.pinFails < PIN_BLOQUEO_TOTAL) {
+        await prisma.user.update({ where: { id: user.id }, data: { pinLockedUntil: new Date(Date.now() + 15 * 60_000) } });
+      }
+      throw incorrecto();
+    }
+    if (user.tenant.suspended) throw new HttpError(403, 'Este negocio está suspendido. Habla con el dueño del local.');
+    if (user.pinFails || user.pinLockedUntil) await prisma.user.update({ where: { id: user.id }, data: { pinFails: 0, pinLockedUntil: null } });
+    const token = sign(user);
+    setSessionCookie(reply, token);
+    return { token, user: toUserDTO({ ...user, pinFails: 0 }), tenant: toTenantDTO(user.tenant) };
   });
 
   /** Cerrar sesión en este navegador. */
@@ -126,7 +188,7 @@ export async function authRoutes(app: FastifyInstance) {
     const token = sign(user);
     setSessionCookie(reply, token);
     reply.status(201);
-    return { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: false }, tenant: toTenantDTO(t) };
+    return { token, user: toUserDTO(user), tenant: toTenantDTO(t) };
   });
 
   /** En la demo: ver el sistema como otro rol (mesonero, cocina, caja…). */
@@ -138,7 +200,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!user) throw new HttpError(404, 'No hay un usuario con ese rol en la demo');
     const token = sign(user);
     setSessionCookie(reply, token);
-    return { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: false }, tenant: toTenantDTO(t) };
+    return { token, user: toUserDTO(user), tenant: toTenantDTO(t) };
   });
 
   app.get('/auth/me', { onRequest: [app.authenticate] }, async (req) => {
@@ -148,7 +210,7 @@ export async function authRoutes(app: FastifyInstance) {
     });
     if (!user) throw new HttpError(401, 'Sesión inválida');
     return {
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, platformAdmin: esAdminPlataforma(user.email) },
+      user: toUserDTO(user, esAdminPlataforma(user.email)),
       tenant: toTenantDTO(user.tenant),
     };
   });

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { CategoryDTO, OrderChannel, OrderDTO, ProductDTO, ServiceCallDTO, TenantPublicDTO } from '@mesaqr/shared';
+import type { CategoryDTO, OrderChannel, OrderDTO, ProductDTO, ServiceCallDTO, TenantPublicDTO, UserDTO } from '@mesaqr/shared';
 
 export const productInclude = {
   ingredients: { orderBy: { sortOrder: 'asc' } },
@@ -42,7 +42,10 @@ export function toCategoryDTO(c: { id: string; name: string; products: ProductRo
   return { id: c.id, name: c.name, products: c.products.map((p) => toProductDTO(p, internal)) };
 }
 
-export function toTenantDTO(t: { id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null; rateBsCents: number; rateUpdatedAt: Date | null; demoExpiresAt?: Date | null }): TenantPublicDTO {
+export function toTenantDTO(t: {
+  id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null; rateBsCents: number; rateUpdatedAt: Date | null; demoExpiresAt?: Date | null;
+  shareTitle?: string | null; shareDescription?: string | null; shareImageUrl?: string | null; shareMessage?: string | null;
+}): TenantPublicDTO {
   return {
     id: t.id,
     name: t.name,
@@ -51,6 +54,10 @@ export function toTenantDTO(t: { id: string; name: string; slug: string; logoUrl
     primaryColor: t.primaryColor,
     rateBsCents: t.rateBsCents,
     rateUpdatedAt: t.rateUpdatedAt?.toISOString() ?? null,
+    shareTitle: t.shareTitle ?? null,
+    shareDescription: t.shareDescription ?? null,
+    shareImageUrl: t.shareImageUrl ?? null,
+    shareMessage: t.shareMessage ?? null,
     ...(t.demoExpiresAt ? { demo: true } : {}),
   };
 }
@@ -127,3 +134,16 @@ export function toCallDTO(c: { id: string; kind: 'WAITER' | 'BILL'; message: str
     createdAt: c.createdAt.toISOString(),
   };
 }
+
+/** Usuario para el navegador (sin contraseña ni PIN). */
+export function toUserDTO(u: { id: string; name: string; email: string | null; role: UserDTO['role']; active: boolean; username?: string | null; pinHash?: string | null; pinFails?: number }, platformAdmin = false): UserDTO {
+  return {
+    id: u.id, name: u.name, email: u.email, role: u.role, active: u.active,
+    username: u.username ?? null, pinSet: !!u.pinHash, pinLocked: (u.pinFails ?? 0) >= PIN_BLOQUEO_TOTAL,
+    platformAdmin,
+  };
+}
+
+/** A los 5 fallos seguidos el PIN se bloquea 15 minutos; a los 10, hasta que el dueño ponga uno nuevo. */
+export const PIN_BLOQUEO_CORTO = 5;
+export const PIN_BLOQUEO_TOTAL = 10;

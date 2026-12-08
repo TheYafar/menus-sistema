@@ -5,11 +5,13 @@ import './styles.css';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { BannerRed } from './components/BannerRed';
 import { CustomerPage } from './customer/CustomerPage';
+import { rutaEntrada } from './lib/api';
 
 // El panel y el login se cargan aparte: el teléfono del cliente solo descarga el menú.
 const PedidoOnline = lazy(() => import('./customer/PedidoOnline').then((m) => ({ default: m.PedidoOnline })));
 const Seguimiento = lazy(() => import('./customer/Seguimiento').then((m) => ({ default: m.Seguimiento })));
 const LoginPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.LoginPage })));
+const EquipoPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.EquipoPage })));
 const RegisterPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.RegisterPage })));
 const PanelLayout = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.PanelLayout })));
 const RoleGate = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.RoleGate })));
@@ -28,7 +30,7 @@ const Ajustes = lazy(() => import('./panel/Ajustes').then((m) => ({ default: m.A
 
 function PanelHome() {
   const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={rutaEntrada()} replace />;
   // misma regla que HOME_TAB en PanelLayout (aquí para no cargar el panel antes de tiempo)
   const home = { OWNER: 'resumen', MANAGER: 'resumen', CASHIER: 'caja', WAITER: 'sala', KITCHEN: 'cocina', DRIVER: 'entregas' }[user.role];
   return <Navigate to={home} replace />;
@@ -37,7 +39,7 @@ function PanelHome() {
 // "/" no tiene portada: el que ya entró va a su panel y el que no, al login
 function Inicio() {
   const { user } = useAuth();
-  return <Navigate to={user ? '/panel' : '/login'} replace />;
+  return <Navigate to={user ? '/panel' : rutaEntrada()} replace />;
 }
 
 const gate = (tab: string, el: React.ReactNode) => <RoleGate tab={tab}>{el}</RoleGate>;
@@ -60,6 +62,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/pedido/:token" element={<Seguimiento />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/registro" element={<RegisterPage />} />
+          <Route path="/equipo" element={<EquipoPage />} />
+          <Route path="/equipo/:slug" element={<EquipoPage />} />
           <Route path="/panel" element={<PanelLayout />}>
             <Route index element={<PanelHome />} />
             <Route path="resumen" element={gate('resumen', <Resumen />)} />

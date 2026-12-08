@@ -105,11 +105,20 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   return data as T;
 }
 
+/** Adónde volver al salir: el link del equipo (si se entró con PIN en este equipo) o el login con correo. */
+export function rutaEntrada() {
+  const slug = storage.get('kf.equipo');
+  return slug && storage.get('kf.entrada') === 'equipo' ? `/equipo/${slug}` : '/login';
+}
+
 export const authApi = {
   login: (email: string, password: string) => api<AuthResponse>('/auth/login', { body: { email, password }, auth: false }),
   register: (b: { businessName: string; name: string; email: string; password: string }) =>
     api<AuthResponse>('/auth/register', { body: b, auth: false }),
   me: () => api<Omit<AuthResponse, 'token'>>('/auth/me'),
+  /** Equipo: entrar con el link del local, el usuario y el PIN */
+  pin: (slug: string, username: string, pin: string) => api<AuthResponse>('/auth/pin', { body: { slug, username, pin }, auth: false }),
+  equipo: (slug: string) => api<{ name: string; slug: string; logoUrl: string | null; primaryColor: string | null; suspended: boolean }>(`/auth/equipo/${encodeURIComponent(slug)}`, { auth: false }),
   logout: () => api('/auth/logout', { method: 'POST' }),
   logoutAll: () => api('/auth/logout-all', { method: 'POST' }),
   /** "Probar la demo": crea un restaurante de prueba solo para este visitante */

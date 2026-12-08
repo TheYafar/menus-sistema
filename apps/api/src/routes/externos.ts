@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { DeliveryZoneDTO, ExternoDTO, MenuOnlineDTO, PedidosOnlineDTO, SeguimientoDTO } from '@mesaqr/shared';
 import { prisma } from '../db.js';
+import { localPorLink } from '../services/locales.js';
 import { badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { orderInclude, productInclude, toCategoryDTO, toOrderDTO, toTenantDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
@@ -163,10 +164,12 @@ export async function externoRoutes(app: FastifyInstance, rt: Realtime) {
     return { onlineEnabled: t.onlineEnabled, pickupEnabled: t.pickupEnabled, deliveryEnabled: t.deliveryEnabled, whatsapp: t.whatsapp, zones: t.zones.map(toZona) };
   });
 
-  /** QR del link de pedidos (para imprimirlo o ponerlo en el mostrador). */
-  app.get('/externos/qr.svg', despacho, async (req, reply) => {
+  /** QR del link de pedidos (para imprimirlo o ponerlo en el mostrador), o del link del equipo (?para=equipo). */
+  app.get<{ Querystring: { para?: string } }>('/externos/qr.svg', despacho, async (req, reply) => {
     const t = await prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId }, select: { slug: true } });
-    const svg = await QRCode.toString(`${env.publicWebUrl.replace(/\/$/, '')}/p/${t.slug}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    const ruta = req.query.para === 'equipo' ? 'equipo' : 'p';
+    reply.header('cache-control', 'no-cache'); // cambia si el local cambia su link
+    const svg = await QRCode.toString(`${env.publicWebUrl.replace(/\/$/, '')}/${ruta}/${t.slug}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
     reply.type('image/svg+xml');
     return svg;
   });
@@ -209,7 +212,8 @@ export async function externoRoutes(app: FastifyInstance, rt: Realtime) {
   const limit = (max: number, timeWindow = '1 minute') => ({ config: { rateLimit: { max, timeWindow } } });
 
   async function negocio(slug: string) {
-    const t = await prisma.tenant.findUnique({ where: { slug }, include: { zones: { where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } } });
+    const l = await localPorLink(slug); // también acepta un link anterior del local
+    const t = l && await prisma.tenant.findUnique({ where: { id: l.id }, include: { zones: { where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } } });
     if (!t) throw notFound('Local');
     return t;
   }

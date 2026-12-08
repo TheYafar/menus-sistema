@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ApiError, api, authApi } from '../lib/api';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { ApiError, api, authApi, storage } from '../lib/api';
 import { Ic, P } from '../components/icons';
 import { Arepa, Hamburguesa, Jugo, Papas, Pizza } from '../components/comidas';
 import { useAuth } from './AuthContext';
@@ -180,6 +180,7 @@ export function LoginPage() {
     setBusy(true); setError(null);
     try {
       signIn(await authApi.login(email.trim(), password));
+      storage.set('kf.entrada', 'correo');
       try { if (recordar) localStorage.setItem('kf.correo', email.trim().toLowerCase()); else localStorage.removeItem('kf.correo'); } catch { /* sin almacenamiento */ }
       nav('/panel', { replace: true });
     } catch (err) {
@@ -191,7 +192,13 @@ export function LoginPage() {
   return (
     <AuthShell titulo="Entrar" whatsapp={whatsapp}>
       <h1 className="ak-h1">Entra a tu local</h1>
-      <p className="ak-sub">Con el correo y la contraseña que te dio el dueño.</p>
+      <p className="ak-sub">Dueños y encargados, con su correo y contraseña.</p>
+
+      <Link to={equipoGuardado() ? `/equipo/${equipoGuardado()}` : '/equipo'} className="ak-equipo">
+        <span className="ak-vic sm"><Ic d="user" /></span>
+        <span><b>¿Eres mesonero, caja, cocina o repartidor?</b><small>Entra con tu usuario y tu PIN</small></span>
+        <Ic d="arrow" />
+      </Link>
 
       <form className="ak-stack" onSubmit={submit} noValidate={false}>
         <Campo id="email" label="Correo" icon="mail">
@@ -207,7 +214,7 @@ export function LoginPage() {
         <button className="btn primary lg block ak-submit" disabled={busy}>{busy ? 'Entrando…' : <>Entrar <Ic d="arrow" /></>}</button>
       </form>
 
-      <p className="ak-help">¿Olvidaste la contraseña? Pídele al dueño que te la cambie en <b>Ajustes → Personal</b>.</p>
+      <p className="ak-help">¿Olvidaste la contraseña? Escríbenos y te ayudamos a recuperarla.</p>
       {whatsapp && <BotonWhatsapp numero={whatsapp} texto="Hola, necesito ayuda para entrar a KiosFood">¿Problemas para entrar? Escríbenos</BotonWhatsapp>}
 
       <div className="ak-divider"><span>¿Tienes un restaurante?</span></div>
@@ -252,6 +259,9 @@ export function RegisterPage() {
     <AuthShell titulo="Registra tu negocio" whatsapp={whatsapp}>
       <h1 className="ak-h1">Registra tu negocio</h1>
       <p className="ak-sub">En 1 minuto. Tú quedas como <b>propietario</b> y luego agregas a tu equipo.</p>
+      <div className="ak-aviso">
+        <b>¿Trabajas en un local?</b> No registres un negocio nuevo: el dueño te crea tu usuario y tu PIN, y entras por el <Link to="/equipo">link del equipo</Link>.
+      </div>
 
       <form className="ak-stack" onSubmit={submit}>
         <Campo id="b" label="Nombre del negocio" icon="store">
@@ -281,6 +291,171 @@ export function RegisterPage() {
       <Link to="/login" className="btn lg block ak-alt">Entrar a mi local</Link>
 
       <p className="ak-foot"><Ic d="shield" size={14} /> Tus datos y los de tu negocio no se comparten con nadie.</p>
+    </AuthShell>
+  );
+}
+
+// ---------------------------------------------------------------- entrada del equipo
+
+interface Reciente { username: string; name: string }
+/** Local de este equipo (tablet o teléfono) y quiénes entraron aquí, para entrar con un toque. */
+export const equipoGuardado = () => storage.get('kf.equipo');
+function recientes(slug: string): Reciente[] {
+  try { return (JSON.parse(storage.get(`kf.equipo.${slug}`) ?? '[]') as Reciente[]).slice(0, 8); } catch { return []; }
+}
+function recordar(slug: string, r: Reciente) {
+  storage.set('kf.equipo', slug);
+  storage.set('kf.entrada', 'equipo');
+  storage.set(`kf.equipo.${slug}`, JSON.stringify([r, ...recientes(slug).filter((x) => x.username !== r.username)].slice(0, 8)));
+}
+function olvidar(slug: string, username: string) {
+  storage.set(`kf.equipo.${slug}`, JSON.stringify(recientes(slug).filter((x) => x.username !== username)));
+}
+
+/** Saca el link del local de lo que pegue la persona ("https://…/equipo/el-chamo", "/p/el-chamo" o "el-chamo"). */
+function linkDe(texto: string) {
+  const t = texto.trim().toLowerCase();
+  const m = /\/(?:equipo|p)\/([a-z0-9-]+)/.exec(t);
+  return m ? m[1] : t.replace(/[^a-z0-9-]/g, '');
+}
+
+/**
+ * /equipo/:slug — el mesonero, la caja, la cocina y el repartidor entran aquí con su usuario y su PIN.
+ * No hace falta correo, y el mismo nombre de usuario puede existir en otro local sin chocar.
+ */
+export function EquipoPage() {
+  const { slug: slugUrl } = useParams();
+  const { signIn, user } = useAuth();
+  const nav = useNavigate();
+  const whatsapp = useWhatsapp();
+  const slug = slugUrl ?? '';
+  const [local, setLocal] = useState<{ name: string; slug: string; logoUrl: string | null; primaryColor: string | null; suspended: boolean } | null>(null);
+  const [noExiste, setNoExiste] = useState(false);
+  const [codigo, setCodigo] = useState('');
+  const [lista, setLista] = useState<Reciente[]>(() => (slug ? recientes(slug) : []));
+  const [username, setUsername] = useState(() => (slug ? recientes(slug)[0]?.username ?? '' : ''));
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+    setNoExiste(false); setLocal(null);
+    authApi.equipo(slug).then((l) => {
+      setLocal(l);
+      // si el local cambió su link, se queda el nuevo
+      if (l.slug !== slug) nav(`/equipo/${l.slug}`, { replace: true });
+    }).catch((e) => { if (e instanceof ApiError && e.status === 404) setNoExiste(true); });
+  }, [slug, nav]);
+  useEffect(() => { if (slug) { const r = recientes(slug); setLista(r); setUsername((u) => u || r[0]?.username || ''); } }, [slug]);
+
+  // escribir el PIN con el teclado físico también
+  useEffect(() => {
+    const k = (e: globalThis.KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (/^\d$/.test(e.key)) setPin((p) => (p.length < 6 ? p + e.key : p));
+      else if (e.key === 'Backspace') setPin((p) => p.slice(0, -1));
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+
+  if (user) return <Navigate to="/panel" replace />;
+
+  // sin link: pedir el del local
+  if (!slug) {
+    const guardado = equipoGuardado();
+    if (guardado) return <Navigate to={`/equipo/${guardado}`} replace />;
+    return (
+      <AuthShell titulo="Entrada del equipo" whatsapp={whatsapp}>
+        <h1 className="ak-h1">Entrada del equipo</h1>
+        <p className="ak-sub">Para mesoneros, caja, cocina y repartidores. Pídele al dueño el <b>link del equipo</b> de tu local y ábrelo, o pégalo aquí.</p>
+        <form className="ak-stack" onSubmit={(e) => { e.preventDefault(); const l = linkDe(codigo); if (l) nav(`/equipo/${l}`); }}>
+          <Campo id="cod" label="Link o nombre del local" icon="store">
+            <input id="cod" autoCapitalize="none" spellCheck={false} required placeholder="Ej: kiosfood…/equipo/el-chamo" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoFocus />
+          </Campo>
+          <button className="btn primary lg block ak-submit">Continuar <Ic d="arrow" /></button>
+        </form>
+        <div className="ak-divider"><span>¿Eres el dueño o encargado?</span></div>
+        <Link to="/login" className="btn lg block ak-alt"><Ic d="mail" /> Entrar con mi correo</Link>
+      </AuthShell>
+    );
+  }
+
+  async function entrar(e?: FormEvent) {
+    e?.preventDefault();
+    if (!username.trim()) { setError('Escribe tu usuario'); return; }
+    if (pin.length < 4) { setError('El PIN tiene de 4 a 6 números'); return; }
+    setBusy(true); setError(null);
+    try {
+      const r = await authApi.pin(local?.slug ?? slug, username.trim().toLowerCase(), pin);
+      recordar(r.tenant.slug, { username: username.trim().toLowerCase(), name: r.user.name });
+      nav('/panel', { replace: true });
+      signIn(r);
+    } catch (err) {
+      setPin('');
+      setError(err instanceof ApiError && (err.status === 423 || err.status === 429 || err.status === 401 || err.status === 403) ? err.message : mensaje(err));
+    } finally { setBusy(false); }
+  }
+  const tecla = (d: string) => { setError(null); setPin((p) => (p.length < 6 ? p + d : p)); };
+
+  return (
+    <AuthShell titulo={local ? `Equipo · ${local.name}` : 'Entrada del equipo'} whatsapp={whatsapp}>
+      {noExiste ? (
+        <>
+          <h1 className="ak-h1">No encontramos ese local</h1>
+          <p className="ak-sub">Revisa el link que te pasó el dueño. Tiene que verse así: <b>…/equipo/nombre-del-local</b></p>
+          <button className="btn lg block ak-alt" style={{ marginTop: 18 }} onClick={() => { storage.remove('kf.equipo'); nav('/equipo', { replace: true }); }}>Escribir otro link</button>
+        </>
+      ) : (
+        <>
+          <div className="eq-local">
+            {local?.logoUrl ? <img src={local.logoUrl} alt="" /> : <span className="eq-ini" style={local?.primaryColor ? { background: local.primaryColor } : undefined}>{local?.name?.[0] ?? '·'}</span>}
+            <div><div className="eq-de">Equipo de</div><div className="eq-nombre">{local?.name ?? 'Cargando…'}</div></div>
+          </div>
+
+          <form className="ak-stack" onSubmit={entrar} style={{ marginTop: 18 }}>
+            {lista.length > 0 && (
+              <div>
+                <div className="eq-label">¿Quién eres?</div>
+                <div className="eq-chips">
+                  {lista.map((r) => (
+                    <span key={r.username} className={`eq-chip ${r.username === username ? 'on' : ''}`}>
+                      <button type="button" onClick={() => { setUsername(r.username); setPin(''); setError(null); }}>
+                        <span className="eq-av">{r.name[0]}</span>{r.name.split(' ')[0]}
+                      </button>
+                      <button type="button" className="eq-x" aria-label={`Quitar a ${r.name} de este equipo`} onClick={() => { olvidar(slug, r.username); setLista(recientes(slug)); if (username === r.username) setUsername(''); }}>×</button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Campo id="usr" label="Usuario" icon="user">
+              <input id="usr" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required placeholder="Ej: maria" value={username}
+                onChange={(e) => { setUsername(e.target.value.toLowerCase().replace(/\s/g, '')); setError(null); }} />
+            </Campo>
+            <div>
+              <div className="eq-label">PIN</div>
+              <div className="eq-dots" aria-live="polite" aria-label={`${pin.length} números escritos`}>
+                {Array.from({ length: Math.max(4, pin.length) }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}
+              </div>
+              <div className="eq-keys">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button type="button" key={d} onClick={() => tecla(d)}>{d}</button>)}
+                <button type="button" className="eq-k-alt" onClick={() => setPin('')} aria-label="Borrar todo">Borrar</button>
+                <button type="button" onClick={() => tecla('0')}>0</button>
+                <button type="button" className="eq-k-alt" onClick={() => setPin((p) => p.slice(0, -1))} aria-label="Borrar un número">⌫</button>
+              </div>
+            </div>
+            {local?.suspended && <div className="ak-error" role="alert">Este local está suspendido. Habla con el dueño.</div>}
+            {error && <div className="ak-error" role="alert">{error}</div>}
+            <button className="btn primary lg block ak-submit" disabled={busy || pin.length < 4}>{busy ? 'Entrando…' : <>Entrar <Ic d="arrow" /></>}</button>
+          </form>
+
+          <p className="ak-help">¿Olvidaste tu PIN o tu usuario? Pídele al dueño o al encargado que te lo cambie en <b>Ajustes → Personal</b>.</p>
+          <div className="ak-divider"><span>¿Eres el dueño o encargado?</span></div>
+          <Link to="/login" className="btn lg block ak-alt"><Ic d="mail" /> Entrar con mi correo</Link>
+        </>
+      )}
     </AuthShell>
   );
 }

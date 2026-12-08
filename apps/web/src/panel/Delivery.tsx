@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CHANNEL_LABEL, ORDER_STATUS_LABEL, fmtUsd, nextStatus,
-  type ExternoDTO, type OrderDTO, type PedidosOnlineDTO, type ProductDTO,
+  type ExternoDTO, type OrderDTO, type PedidosOnlineDTO, type ProductDTO, type TenantPublicDTO,
 } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData, useTick } from '../lib/hooks';
@@ -11,7 +11,7 @@ import { MenuBrowser } from '../ordering/MenuBrowser';
 import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
-import { linkPedidos, linkSeguimiento, mapsLink, telLink, waLink } from '../lib/externo';
+import { linkPedidos, linkSeguimiento, mapsLink, telLink, textoCompartir, waLink } from '../lib/externo';
 import { useAuth } from '../auth/AuthContext';
 import { usePanel } from './PanelContext';
 import { CobroScreen } from './Cobro';
@@ -67,7 +67,7 @@ export function Delivery() {
           <button type="button" aria-pressed={scope === 'pagos'} className={scope === 'pagos' ? 'active' : ''} onClick={() => setScope('pagos')}>Repartidores</button>
         </nav>
         <div className="spacer" />
-        {tenant && config.data?.onlineEnabled && <CompartirLink slug={tenant.slug} />}
+        {tenant && config.data?.onlineEnabled && <CompartirLink tenant={tenant} />}
         <BotonImpresora />
         <button className="btn primary" onClick={() => setNuevo(true)}>+ Nuevo pedido</button>
       </div>
@@ -104,10 +104,10 @@ export function Delivery() {
   );
 }
 
-function CompartirLink({ slug }: { slug: string }) {
+function CompartirLink({ tenant }: { tenant: TenantPublicDTO }) {
   const { show } = usePanel();
   const [abierto, setAbierto] = useState(false);
-  const url = linkPedidos(slug);
+  const url = linkPedidos(tenant.slug);
   return (
     <>
       <button className="btn" onClick={() => setAbierto(true)}>🔗 Link de pedidos</button>
@@ -117,9 +117,10 @@ function CompartirLink({ slug }: { slug: string }) {
           <div className="card num" style={{ marginTop: 10, wordBreak: 'break-all', fontWeight: 700 }}>{url}</div>
           <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
             <button className="btn primary" onClick={() => { navigator.clipboard?.writeText(url).then(() => show('Link copiado', 'ok')).catch(() => {}); }}>Copiar</button>
-            <a className="btn ok" href={waLink(null, `¡Haz tu pedido aquí! 👉 ${url}`)} target="_blank" rel="noreferrer">Compartir por WhatsApp</a>
+            <a className="btn ok" href={waLink(null, textoCompartir(tenant))} target="_blank" rel="noreferrer">Compartir por WhatsApp</a>
             <a className="btn" href={url} target="_blank" rel="noreferrer">Abrir</a>
           </div>
+          <p className="xs dim" style={{ marginTop: 8 }}>Cambia el link, la frase y la imagen que aparecen al compartirlo en <a href="/panel/ajustes#link">Ajustes → Tu link</a>.</p>
           <img alt="QR del link de pedidos" style={{ display: 'block', margin: '16px auto 0', width: 180, height: 180, background: '#fff', borderRadius: 12, padding: 8 }}
             src={`/api/externos/qr.svg`} />
         </Sheet>

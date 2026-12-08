@@ -31,8 +31,10 @@ export function PedidoOnline() {
   const tenant = m?.tenant;
   useEffect(() => {
     if (tenant?.primaryColor) document.documentElement.style.setProperty('--accent', tenant.primaryColor);
-    if (tenant) document.title = `${tenant.name} · Pedidos`;
-  }, [tenant]);
+    if (tenant) document.title = tenant.shareTitle || `${tenant.name} · Pedidos`;
+    // el local cambió su link: se muestra el actual (el viejo sigue funcionando)
+    if (tenant && tenant.slug !== slug) nav(`/p/${tenant.slug}`, { replace: true });
+  }, [tenant, slug, nav]);
 
   if (menu.loading) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando menú…</div>;
   if (!m || !tenant) {
@@ -49,7 +51,8 @@ export function PedidoOnline() {
 
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 16px 120px' }}>
-      <header className="hero">
+      {tenant.shareImageUrl && <img className="po-portada" src={tenant.shareImageUrl} alt="" />}
+      <header className={`hero ${tenant.shareImageUrl ? 'con-portada' : ''}`}>
         <div className="row" style={{ gap: 12 }}>
           {tenant.logoUrl ? (
             <img src={tenant.logoUrl} alt="" style={{ width: 50, height: 50, borderRadius: 14, objectFit: 'cover', border: '2px solid rgba(255,255,255,.7)' }} />
@@ -58,11 +61,13 @@ export function PedidoOnline() {
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: '-.02em', lineHeight: 1.15 }}>{tenant.name}</div>
+            {tenant.shareTitle && tenant.shareTitle !== tenant.name && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 3, lineHeight: 1.25 }}>{tenant.shareTitle}</div>}
             <div style={{ fontSize: 12, opacity: .9, marginTop: 2 }}>
               {m.abierto ? [m.pickupEnabled && 'Retiro en el local', m.deliveryEnabled && 'Delivery'].filter(Boolean).join(' · ') : 'Menú'}
             </div>
           </div>
         </div>
+        {tenant.shareDescription && <p style={{ fontSize: 13.5, opacity: .95, marginTop: 10, lineHeight: 1.4 }}>{tenant.shareDescription}</p>}
         <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
           {rate > 0 && <span className="chip-w num">Tasa: Bs {formatCents(rate)} por $1</span>}
           {m.abierto && m.deliveryEnabled && m.zones.length > 0 && <span className="chip-w">🛵 Delivery desde {fmtUsd(Math.min(...m.zones.map((z) => z.feeCents)))}</span>}

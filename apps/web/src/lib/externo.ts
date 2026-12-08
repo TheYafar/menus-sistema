@@ -17,6 +17,11 @@ export const mapsLink = (direccion: string) => `https://www.google.com/maps/sear
 
 export const linkSeguimiento = (token: string) => `${location.origin}/pedido/${token}`;
 export const linkPedidos = (slug: string) => `${location.origin}/p/${slug}`;
+/** Link para que el equipo del local entre con su usuario y PIN. */
+export const linkEquipo = (slug: string) => `${location.origin}/equipo/${slug}`;
+export const MENSAJE_COMPARTIR = '¡Haz tu pedido aquí! 👉';
+/** Texto con el que el local comparte su catálogo (su mensaje personalizado + el link). */
+export const textoCompartir = (t: { slug: string; shareMessage?: string | null }) => `${t.shareMessage || MENSAJE_COMPARTIR} ${linkPedidos(t.slug)}`;
 
 /** Resumen del pedido para mandarlo por WhatsApp al local. */
 export function resumenWhatsapp(o: OrderDTO, local: string, rate: number, token: string) {

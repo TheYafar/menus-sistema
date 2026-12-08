@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { authApi } from '../lib/api';
+import { authApi, rutaEntrada } from '../lib/api';
 import { Ic, type IconName } from '../components/icons';
 import { formatCents, ROLE_LABEL, type Role } from '@mesaqr/shared';
 import { useAuth } from '../auth/AuthContext';
@@ -76,7 +76,7 @@ export function RoleGate({ tab, children }: { tab: string; children: React.React
 export function PanelLayout() {
   const { user, ready } = useAuth();
   if (!ready) return <div className="empty" style={{ margin: 20, border: 0 }}>Cargando…</div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={rutaEntrada()} replace />;
   return (
     <PanelProvider>
       <Shell />

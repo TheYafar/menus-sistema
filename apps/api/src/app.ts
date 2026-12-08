@@ -6,6 +6,7 @@ import jwt from '@fastify/jwt';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
+import { paginaConVistaPrevia } from './services/vistaPrevia.js';
 import { mkdirSync } from 'node:fs';
 import { prisma } from './db.js';
 import { env } from './env.js';
@@ -159,9 +160,13 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       },
     });
     // cualquier otra ruta de la web (/m/:qr, /panel/...) devuelve la app
-    app.setNotFoundHandler((req, reply) => {
-      const p = req.url.split('?')[0];
+    app.setNotFoundHandler(async (req, reply) => {
+      const [p, q] = req.url.split('?');
       if (req.method === 'GET' && !p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/socket.io')) {
+        // catálogo y entrada del equipo: con la vista previa del local (logo, frase) para WhatsApp y redes
+        const vista = await paginaConVistaPrevia(p, q ? `?${q}` : '').catch(() => null);
+        if (vista && 'redirigir' in vista) return reply.redirect(vista.redirigir, 302);
+        if (vista) return reply.type('text/html').header('cache-control', 'no-cache').send(vista.html);
         return reply.type('text/html').header('cache-control', 'no-cache').sendFile('index.html');
       }
       return reply.status(404).send({ error: 'No encontrado' });

@@ -16,7 +16,11 @@ type P = { name: string; desc: string; price: number; station: string; tags?: st
 /** clave -> [nombre, unidad, stock (milésimas), mínimo, costo centavos por unidad, categoría] */
 type Inv = Record<string, [string, Unit, number, number, number, string]>;
 
+/** PIN de todo el equipo en los datos de ejemplo y la demo. */
+export const PIN_DEMO = '2580';
+
 // ---------------- El Chamo ----------------
+
 export const chamoInv: Inv = {
   panPerro: ['Pan de perro', 'UNIT', 36_000, 80_000, 18, 'Panadería'],
   salchicha: ['Salchicha', 'UNIT', 142_000, 60_000, 32, 'Proteínas'],
@@ -122,6 +126,8 @@ export async function createTenant(opts: {
 }) {
   await prisma.tenant.deleteMany({ where: { slug: opts.slug } });
   const passwordHash = await bcrypt.hash(opts.password ?? 'demo1234', 10);
+  // el equipo también puede entrar por /equipo/<link> con su usuario (lo de antes de la @) y el PIN 2580
+  const pinHash = await bcrypt.hash(PIN_DEMO, 10);
   const tenant = await prisma.tenant.create({
     data: {
       slug: opts.slug,
@@ -130,7 +136,7 @@ export async function createTenant(opts: {
       rateBsCents: opts.rate,
       rateUpdatedAt: new Date(),
       demoExpiresAt: opts.demoExpiresAt,
-      users: { create: opts.users.map(([name, email, role]) => ({ name, email, role, passwordHash })) },
+      users: { create: opts.users.map(([name, email, role]) => ({ name, email, role, passwordHash, ...(role === 'OWNER' ? {} : { username: email.split('@')[0].replace(/[^a-z0-9._]/g, ''), pinHash }) })) },
       tables: {
         create: Array.from({ length: opts.tables }, (_, i) => ({
           name: `Mesa ${i + 1}`,

@@ -72,6 +72,8 @@ export interface CategoryDTO { id: string; name: string; products: ProductDTO[] 
 export interface TenantPublicDTO {
   id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null;
   rateBsCents: number; rateUpdatedAt: string | null;
+  /** cómo se ve el link del catálogo al compartirlo (vacío = nombre del local y texto por defecto) */
+  shareTitle?: string | null; shareDescription?: string | null; shareImageUrl?: string | null; shareMessage?: string | null;
   /** restaurante de prueba del botón "Probar la demo" (se borra solo) */
   demo?: boolean;
 }
@@ -145,14 +147,19 @@ export interface TableDTO {
   id: string; name: string; zone: string | null; qrToken: string; active: boolean; sortOrder: number;
   session: { id: string; status: 'OPEN' | 'BILL_REQUESTED'; openedAt: string; totalCents: number } | null;
 }
-export interface UserDTO { id: string; name: string; email: string; role: Role; active: boolean; /** administrador de KiosFood (ve todos los negocios) */ platformAdmin?: boolean }
+export interface UserDTO {
+  id: string; name: string; email: string | null; role: Role; active: boolean;
+  /** usuario para entrar con PIN en el link del equipo */
+  username?: string | null; pinSet?: boolean;
+  /** bloqueado por intentos fallidos con el PIN (el dueño le pone uno nuevo) */
+  pinLocked?: boolean; /** administrador de KiosFood (ve todos los negocios) */ platformAdmin?: boolean }
 
 /** Módulo de la plataforma: planes y negocios registrados. */
 export interface PlanDTO { id: string; name: string; priceCents: number; description: string | null; maxTables: number | null; active: boolean; sortOrder: number; tenants: number }
 export type EstadoNegocio = 'PRUEBA' | 'AL_DIA' | 'VENCIDO' | 'SUSPENDIDO';
 export interface NegocioDTO {
   id: string; name: string; slug: string; createdAt: string;
-  owner: { name: string; email: string } | null;
+  owner: { name: string; email: string | null } | null;
   plan: { id: string; name: string; priceCents: number } | null;
   estado: EstadoNegocio;
   paidUntil: string | null; trialEndsAt: string; suspended: boolean; adminNote: string | null;

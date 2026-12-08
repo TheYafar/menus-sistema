@@ -19,7 +19,7 @@ import { prisma } from './db.js';
 import { env } from './env.js';
 
 /** ¿Este correo es de un administrador de KiosFood? */
-export const esAdminPlataforma = (email: string) => env.platformAdmins.includes(email.toLowerCase());
+export const esAdminPlataforma = (email: string | null | undefined) => !!email && env.platformAdmins.includes(email.toLowerCase());
 import { HttpError, type AuthUser } from './http.js';
 
 export const SESSION_COOKIE = env.isProd ? '__Host-kf_session' : 'kf_session';

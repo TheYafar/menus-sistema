@@ -1,40 +1,27 @@
 import { useEffect, useState } from 'react';
 import { confirmar, preguntar } from '../components/dialogo';
 import { useSearchParams, Link } from 'react-router-dom';
-import { PAYMENT_METHODS, ROLE_LABEL, fmtUsd, formatCents, parseAmountToCents, type DeliveryZoneDTO, type PedidosOnlineDTO, type PaymentMethodDTO, type Role, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
+import { PAYMENT_METHODS, fmtUsd, formatCents, parseAmountToCents, type DeliveryZoneDTO, type PedidosOnlineDTO, type PaymentMethodDTO, type TenantPublicDTO, type UserDTO } from '@mesaqr/shared';
 import { MethodBadge } from './Caja';
-import { api, authApi } from '../lib/api';
+import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { usePanel } from './PanelContext';
 import { FidelidadBox } from './FidelidadAjustes';
 import { WhatsappBox } from './WhatsappAjustes';
-import { linkPedidos, waLink } from '../lib/externo';
+import { linkPedidos, textoCompartir, waLink } from '../lib/externo';
+import { PersonalBox } from './Personal';
+import { LinkCatalogoBox } from './LinkCatalogo';
 
 export function Ajustes() {
   const { tenant, setTenant } = useAuth();
   const { show, menu, tables } = usePanel();
   const [params] = useSearchParams();
   const [name, setName] = useState(tenant?.name ?? '');
-  const [color, setColor] = useState(tenant?.primaryColor ?? '#FF5A1F');
   const users = useData(() => api<UserDTO[]>('/users'), []);
-  const [nu, setNu] = useState({ name: '', email: '', password: '', role: 'WAITER' as Role });
 
   async function saveBusiness() {
-    try { setTenant(await api<TenantPublicDTO>('/tenant', { method: 'PATCH', body: { name, primaryColor: color } })); show('Datos guardados', 'ok'); }
-    catch (e) { show((e as Error).message, 'err'); }
-  }
-  async function uploadLogo(file: File) {
-    const fd = new FormData();
-    fd.append('file', file);
-    try {
-      const { url } = await api<{ url: string }>('/uploads', { body: fd });
-      setTenant(await api<TenantPublicDTO>('/tenant', { method: 'PATCH', body: { logoUrl: url } }));
-      show('Logo actualizado', 'ok');
-    } catch (e) { show((e as Error).message, 'err'); }
-  }
-  async function addUser() {
-    try { await api('/users', { body: nu }); setNu({ name: '', email: '', password: '', role: 'WAITER' }); users.reload(); show('Usuario creado', 'ok'); }
+    try { setTenant(await api<TenantPublicDTO>('/tenant', { method: 'PATCH', body: { name } })); show('Datos guardados', 'ok'); }
     catch (e) { show((e as Error).message, 'err'); }
   }
 
@@ -67,15 +54,11 @@ export function Ajustes() {
         <b style={{ fontSize: 16 }}>Tu negocio</b>
         <label className="label">Nombre</label>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="label">Color principal del menú</label>
-        <div className="row"><input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: 48, height: 38, border: 0, background: 'none' }} /><span className="num dim">{color}</span></div>
-        <label className="label">Logo</label>
-        <div className="row">
-          {tenant?.logoUrl && <img src={tenant.logoUrl} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover' }} />}
-          <label className="btn sm">Subir logo<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && uploadLogo(e.target.files[0])} /></label>
-        </div>
+        <p className="xs dim" style={{ marginTop: 6 }}>El logo, el color y cómo se ve tu link están en <a href="#link">Tu link</a>.</p>
         <button className="btn primary" style={{ marginTop: 14 }} onClick={saveBusiness}>Guardar</button>
       </div>
+
+      <LinkCatalogoBox />
 
       <PaymentMethodsBox />
 
@@ -85,37 +68,7 @@ export function Ajustes() {
 
       <WhatsappBox />
 
-      <div className="panelbox" style={{ gridColumn: '1 / -1' }}>
-        <div className="row" style={{ flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>Personal</b><div className="spacer" />
-          <button className="btn sm" style={{ whiteSpace: 'normal', textAlign: 'left' }} title="Si perdiste un teléfono o una tablet con la sesión abierta" onClick={async () => {
-            if (!(await confirmar({ titulo: '¿Cerrar sesión en todos los equipos?', texto: 'Incluido este. Tendrás que volver a entrar en cada uno.', aceptar: 'Cerrar sesiones', peligro: true }))) return;
-            await authApi.logoutAll().catch(() => {}); window.location.href = '/login';
-          }}>🔒 Cerrar mi sesión en todos los dispositivos</button></div>
-        <p className="xs dim" style={{ marginTop: 4 }}>Cada persona entra con su correo. El <b>encargado</b> maneja menú, precios, inventario y caja; el <b>cajero</b> verifica pagos; el <b>mesonero</b> atiende la sala; <b>cocina</b> ve sus comandas; el <b>repartidor</b> ve sus entregas de delivery. Si desactivas a alguien o le cambias el rol, su sesión se cierra al instante.</p>
-        <div className="tscroll"><table className="t" style={{ marginTop: 10 }}>
-          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th /></tr></thead>
-          <tbody>
-            {users.data?.map((u) => (
-              <tr key={u.id}>
-                <td className="sb">{u.name}</td><td className="muted">{u.email}</td><td>{ROLE_LABEL[u.role]}</td>
-                <td>{u.active ? <span className="tag t-teal">Activo</span> : <span className="tag t-gray">Inactivo</span>}</td>
-                <td style={{ textAlign: 'right' }}>{u.role !== 'OWNER' && (
-                  <button className="btn sm" onClick={async () => { try { await api(`/users/${u.id}`, { method: 'PATCH', body: { active: !u.active } }); users.reload(); } catch (e) { show((e as Error).message, 'err'); } }}>{u.active ? 'Desactivar' : 'Activar'}</button>
-                )}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
-        <div className="row" style={{ marginTop: 14, flexWrap: 'wrap', gap: 8 }}>
-          <input className="input" style={{ flex: 1, minWidth: 150 }} placeholder="Nombre" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} />
-          <input className="input" style={{ flex: 1, minWidth: 180 }} type="email" placeholder="Correo" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
-          <input className="input" style={{ flex: 1, minWidth: 150 }} type="password" placeholder="Contraseña (mín. 8)" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
-          <select className="select" style={{ width: 150 }} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as Role })}>
-            {(['MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'DRIVER'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </select>
-          <button className="btn primary" onClick={addUser}>Agregar</button>
-        </div>
-      </div>
+      <PersonalBox />
     </div>
   );
 }
@@ -281,7 +234,7 @@ function PedidosOnlineBox() {
               <div className="num b" style={{ wordBreak: 'break-all' }}>{url}</div>
               <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                 <button className="btn sm" onClick={() => navigator.clipboard?.writeText(url).then(() => show('Link copiado', 'ok')).catch(() => {})}>Copiar</button>
-                <a className="btn sm ok" href={waLink(null, `¡Haz tu pedido aquí! 👉 ${url}`)} target="_blank" rel="noreferrer">Compartir</a>
+                <a className="btn sm ok" href={waLink(null, textoCompartir(tenant))} target="_blank" rel="noreferrer">Compartir</a>
                 <a className="btn sm" href="/api/externos/qr.svg" target="_blank" rel="noreferrer">QR para imprimir</a>
               </div>
             </div>

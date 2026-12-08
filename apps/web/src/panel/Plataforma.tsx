@@ -90,7 +90,7 @@ export function Plataforma() {
             <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="pf-nombre">{n.name}</div>
-                <div className="xs muted pf-corta">{n.owner ? `${n.owner.name} · ${n.owner.email}` : 'Sin dueño'}</div>
+                <div className="xs muted pf-corta">{n.owner ? [n.owner.name, n.owner.email].filter(Boolean).join(" · ") : "Sin dueño"}</div>
               </div>
               <span className={`tag ${ESTADO[n.estado].tag}`}>{ESTADO[n.estado].txt}</span>
             </div>
@@ -169,7 +169,7 @@ function FichaNegocio({ n, planes, onClose, onCambio }: { n: NegocioDTO; planes:
         <span className="xs muted">{vence(n)}</span>
       </div>
       <div className="pf-ficha">
-        <div><span className="xs muted">Dueño</span><b>{n.owner?.name ?? '—'}</b>{n.owner && <a className="xs" href={`mailto:${n.owner.email}`}>{n.owner.email}</a>}</div>
+        <div><span className="xs muted">Dueño</span><b>{n.owner?.name ?? '—'}</b>{n.owner?.email && <a className="xs" href={`mailto:${n.owner.email}`}>{n.owner.email}</a>}</div>
         <div><span className="xs muted">Registrado</span><b>{fecha(n.createdAt)}</b><span className="xs muted">/{n.slug}</span></div>
         <div><span className="xs muted">Pagado hasta</span><b>{fecha(n.paidUntil)}</b><span className="xs muted">Prueba hasta {fecha(n.trialEndsAt)}</span></div>
         <div><span className="xs muted">Uso (30 días)</span><b>{n.orders30d} pedidos</b><span className="xs muted">{fmtUsd(n.sales30dCents)} vendidos · {n.tables} mesas · {n.users} usuarios</span></div>
