@@ -1,11 +1,42 @@
 # Arquitectura — Sistema de Menús QR, Pedidos, Pagos e Inventario
 
-Nombre de trabajo: **MesaQR** (provisional).
+Nombre: **KiosFood** (familia de KiosPOS).
 
 Plataforma SaaS multi-negocio para restaurantes, cafés, food trucks y comida rápida
 del mercado venezolano. Cada negocio tiene su menú digital accesible por QR en las mesas,
 recibe pedidos, cobra en bolívares o divisas (pago móvil, transferencia, efectivo, punto,
 Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
+
+## Estado actual y decisiones tomadas
+
+**Decisiones del dueño del producto (dic. 2026):**
+- **Pedido directo a cocina:** el cliente arma su pedido y lo envía sin aprobación del mesonero. En cada plato
+  puede **quitar ingredientes**, **agregar extras** (con precio) y **elegir opciones** (término, tamaño, sabor),
+  y dejar un **comentario para el chef**; además hay un comentario general "para el chef o el mesonero".
+  Para evitar abusos: máximo 5 pedidos por minuto por mesa, precios recalculados en el servidor y QR regenerable.
+- **El mesonero también toma pedidos** desde el panel con la misma ficha del cliente.
+- **Ingredientes:** el encargado define lo que lleva cada producto y si se puede quitar; el cliente desmarca lo que no quiere.
+- **Roles al entrar:** Propietario y Encargado (todo), Cajero (caja), Mesonero (sala), Cocina (comandas e inventario).
+- **Multi-negocio desde el día 1:** cada negocio se registra con su login; menú, mesas, QR, pedidos y personal
+  están aislados por `tenantId` (verificado con pruebas automáticas).
+
+**Stack implementado** (versión simplificada del propuesto en la sección 3, para avanzar más rápido con menos piezas):
+- API: **Fastify** (en vez de NestJS) + Prisma + PostgreSQL + Socket.IO.
+- Web: **React + Vite** en una sola app (menú del cliente + panel). El panel se carga aparte para que el
+  teléfono del cliente descargue solo el menú.
+- Fotos: Cloudflare R2 / S3 compatible (o disco con volumen si no se configura). Se validan por su contenido real.
+
+| Fase | Estado |
+|---|---|
+| 0. Diseño | ✅ Arquitectura + mockups v1 y v2 |
+| 1. Menú | ✅ Registro/login de negocios, editor de menú con fotos y opciones, mesas y QR, tasa manual |
+| 2. Pedidos | ✅ Pedido del cliente con opciones y notas, tiempo real, Resumen, Sala, Cocina, llamar mesonero, pedir cuenta, mesonero toma pedidos |
+| 3. Pagos y caja | ✅ 7 métodos (pago móvil, transferencia, Zelle, Binance, efectivo $/Bs, punto), pagos parciales, IGTF, verificación en caja, vuelto, cierre automático de mesa, apertura/cierre de caja |
+| 4. Inventario | ✅ Insumos por und/kg/L, ingredientes enlazados con cantidad, descuento por venta, devolución al cancelar, compras con costo promedio, mermas, conteo, agotado automático, costo y margen por plato |
+| UX | ✅ Paleta "Sabor" (cálidos + verde complementario + violeta), cocina en tema oscuro, entrada por rol, foto con cámara o galería comprimida |
+| 5. Reportes | ✅ Ventas, cobrado por método, por día y por hora, más vendidos con ganancia (costo al vender), origen QR/mesonero, cancelaciones, caja; exportar a Excel |
+| Producción | ✅ Un solo contenedor (API + web + tiempo real), migraciones al arrancar, Docker + Caddy (HTTPS), fotos en R2/S3 o disco, límites de intentos, cabeceras de seguridad, CORS cerrado, respaldos y restauración, instalable en tablet (PWA). Ver `DESPLIEGUE.md` |
+| 6. Automatización | 🟡 Tasa BCV automática hecha; faltan lector de notificaciones bancarias, WhatsApp, impresoras, facturación fiscal |
 
 ---
 
@@ -42,6 +73,24 @@ Zelle, etc.), verifica pagos desde caja y lleva el inventario de sus insumos.
 └──────────────┘ │ usuarios     │ └──────────────┘ └──────────────────┘
                  └──────────────┘
 ```
+
+### 2.0 Panel de Operaciones unificado (eje del producto)
+Inspirado en el concepto "todo el local en una sola pantalla": el personal trabaja en **un solo panel**
+con pestañas, y cada acción del cliente aparece al instante (WebSocket) en la pestaña correspondiente.
+
+| Pestaña | Qué muestra | Evento en vivo que la alimenta |
+|---|---|---|
+| **Resumen** | Ventas del turno ($ y Bs), pedidos activos, mesas ocupadas, pagos por verificar, alertas y tablero Nuevos → En cocina → Listos → Por cobrar | `order.created`, `order.status`, `waiter.called`, `bill.requested`, `payment.reported`, `stock.low` |
+| **Sala** | Mapa de mesas por zona con estado (libre, ocupada, llamó, pidió cuenta, pagando) y la cuenta de cada mesa | `table.session.*`, `waiter.called`, `bill.requested` |
+| **Cocina** | Comandas por estación con temporizador | `order.confirmed` |
+| **Caja** | Ventas por método y moneda, IGTF, pagos por verificar (Llegó / No llegó), cierre de caja | `payment.reported`, `payment.verified` |
+| **Inventario** | Insumos, alertas de mínimo, recetas y costos | `stock.movement`, `stock.low` |
+| **Menú** | Editor de productos, fotos, precios y QR de mesas | — |
+
+Cada rol ve solo las pestañas que le corresponden (el mesonero: Resumen y Sala; cocina: Cocina; cajero: Resumen, Sala y Caja).
+El cliente, desde su teléfono, tiene 3 acciones siempre visibles: **pedir**, **llamar al mesonero** y **pedir la cuenta / pagar**.
+
+Mockups de este concepto: `docs/mockups/v2/` (flujo paso a paso `f0`–`f5`, pestañas `p-*` y pantallas del cliente).
 
 ### 2.1 Menú digital QR (cliente)
 - URL por mesa: `https://mesaqr.app/{negocio}/m/{tokenMesa}` (el token identifica negocio, sucursal y mesa).
@@ -255,7 +304,7 @@ Cliente            Menú/API              Mesonero        Cocina        Caja
 
 | Fase | Contenido |
 |---|---|
-| **0. Diseño** | Esta arquitectura + mockups de pantallas (carpeta `docs/mockups`). |
+| **0. Diseño** | Esta arquitectura + mockups de pantallas (`docs/mockups`, versión 2 = panel unificado). |
 | **1. MVP Menú** | Monorepo, auth, negocios, editor de menú con fotos, QR por mesa, menú público USD/Bs, tasa BCV. |
 | **2. Pedidos** | Sesiones de mesa, carrito, pedidos en tiempo real, panel de mesonero, KDS de cocina. |
 | **3. Pagos y caja** | Cuenta, métodos de pago, reporte de pago móvil/transferencia, verificación en caja, efectivo y vuelto, pagos divididos, cierre de caja, IGTF. |

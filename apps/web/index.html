@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#FF5A1F" />
+    <meta name="description" content="Menú QR, pedidos, cocina, caja e inventario para tu local." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="KiosFood" />
+    <title>KiosFood</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <style>
+      /* pantalla de carga: se ve apenas abre la página, antes de que llegue el JavaScript */
+      .kf-carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        background: #FFF7EE; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; z-index: 1; animation: kf-aparece .3s ease .15s both; }
+      .kf-carga.en-linea { position: static; min-height: 50vh; background: none; animation-delay: .2s; }
+      .kf-logo { width: 68px; height: 68px; border-radius: 22px; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 34px;
+        background: linear-gradient(135deg, #FF8A3D, #FF5A1F 55%, #E8401A); box-shadow: 0 10px 30px rgba(255, 90, 31, .35); animation: kf-late 1.2s ease-in-out infinite; }
+      .kf-barra { width: 140px; height: 5px; border-radius: 99px; background: rgba(255, 90, 31, .16); overflow: hidden; }
+      .kf-barra::after { content: ''; display: block; width: 40%; height: 100%; border-radius: inherit; background: #FF5A1F; animation: kf-corre 1s ease-in-out infinite; }
+      .kf-texto { font-size: 14px; font-weight: 600; color: #8A7565; }
+      @keyframes kf-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+      @keyframes kf-corre { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+      @keyframes kf-aparece { from { opacity: 0; } to { opacity: 1; } }
+      @media (prefers-color-scheme: dark) { .kf-carga:not(.en-linea) { background: #0F0B14; } .kf-texto { color: #A898B5; } }
+      @media (prefers-reduced-motion: reduce) { .kf-logo, .kf-barra::after { animation-duration: 3s; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"><div class="kf-carga" role="status" aria-label="Cargando"><div class="kf-logo">K</div><div class="kf-barra"></div></div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

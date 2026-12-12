@@ -1,0 +1,86 @@
+# =============================================================================
+# KiosFood en un VPS que YA tiene otras apps con su propio Caddy (ej. KiosPOS Web).
+#
+# A diferencia de docker-compose.prod.yml, aquí NO se levanta otro Caddy (los puertos
+# 80/443 ya los usa el de KiosPOS). KiosFood se une a la red de ese Caddy y se le agrega
+# un bloque con su dominio. Ver DESPLIEGUE.md → "VPS compartido".
+#
+#   cp .env.production.example .env      (completa las claves y CADDY_NETWORK)
+#   docker compose -f docker-compose.vps.yml up -d --build
+# =============================================================================
+name: mesaqr
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mesaqr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: mesaqr
+    volumes: [pgdata:/var/lib/postgresql/data]
+    # tope de memoria para no quitarle recursos a las otras apps del VPS
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesaqr -d mesaqr"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # nombre único: en la red del Caddy, KiosPOS también tiene un servicio llamado "postgres",
+    # y la app (que está en las dos redes) podía terminar hablando con la base de datos de KiosPOS
+    networks:
+      interna:
+        aliases: [kiosfood-db]
+
+  app:
+    build: .
+    image: mesaqr:latest
+    container_name: mesaqr-app
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://mesaqr:${POSTGRES_PASSWORD}@kiosfood-db:5432/mesaqr
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+      PUBLIC_WEB_URL: https://${DOMAIN:?Falta DOMAIN en .env}
+      TRUST_PROXY: "1"
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      SUPPORT_WHATSAPP: ${SUPPORT_WHATSAPP:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      # correo saliente (recuperar contraseña, bienvenida)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # copia de los respaldos fuera del servidor (bucket PRIVADO, distinto al de las fotos)
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      TRIAL_DAYS: ${TRIAL_DAYS:-14}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes: [uploads:/data/uploads]
+    mem_limit: 768m
+    # solo accesible desde el propio VPS (para probar con curl); el público entra por Caddy
+    ports: ["127.0.0.1:4100:4000"]
+    networks:
+      interna: {}
+      proxy:
+        aliases: [mesaqr]
+
+networks:
+  interna: {}
+  # la red del Caddy que ya existe (el diagnóstico te dice su nombre, ej. "kiospos-web_default")
+  proxy:
+    external: true
+    name: ${CADDY_NETWORK:?Falta CADDY_NETWORK en .env (red del Caddy existente)}
+
+volumes:
+  pgdata:
+  uploads:

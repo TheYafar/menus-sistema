@@ -1,0 +1,10 @@
+# HTTPS automático (Let's Encrypt) para KiosFood.
+# Caddy termina TLS y reenvía todo (web, API y tiempo real) al contenedor "app".
+# Requiere que el DNS del dominio (variable DOMAIN del .env) apunte a este servidor
+# y que los puertos 80 y 443 estén abiertos.
+{$DOMAIN} {
+	encode gzip zstd
+	# el navegador solo usará HTTPS con este dominio durante un año
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy app:4000
+}

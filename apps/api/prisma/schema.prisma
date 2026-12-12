@@ -1,0 +1,846 @@
+// Modelo de datos de MesaQR.
+// Regla multi-negocio: toda tabla de negocio lleva tenantId y toda consulta
+// del personal se filtra por el tenantId del usuario autenticado.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  CASHIER
+  WAITER
+  KITCHEN
+  /// Repartidor (delivery)
+  DRIVER
+}
+
+enum ModifierKind {
+  REMOVE // "sin cebolla" (sin costo)
+  ADD // extras: "extra queso +$0,50" (varios)
+  CHOOSE // elegir una: tamaño, término, sabor
+}
+
+enum OrderStatus {
+  RECEIVED
+  PREPARING
+  READY
+  /// delivery: el repartidor salió con el pedido
+  ON_THE_WAY
+  DELIVERED
+  CANCELLED
+}
+
+/// MESA: pedido en el local · RETIRO: el cliente lo busca · DELIVERY: se lo llevan
+enum OrderType {
+  MESA
+  RETIRO
+  DELIVERY
+}
+
+enum OrderSource {
+  CUSTOMER
+  WAITER
+}
+
+enum SessionStatus {
+  OPEN
+  BILL_REQUESTED
+  CLOSED
+}
+
+enum CallKind {
+  WAITER
+  BILL
+}
+
+enum CallStatus {
+  PENDING
+  ATTENDED
+}
+
+/// Unidad base de un insumo. Las cantidades se guardan en MILÉSIMAS:
+/// KG -> gramos, L -> mililitros, UNIT -> milésimas de unidad.
+enum RateMode {
+  BCV
+  MANUAL
+}
+
+/// Tasa oficial del BCV por fecha valor (portado de KiosPOS tasas_bcv). Es global, no por negocio.
+model BcvRate {
+  fechaValor  DateTime @id @db.Date
+  /// Céntimos de Bs por 1 USD, exacta (ej. 24557)
+  rateBsCents Int
+  source      String
+  updatedAt   DateTime @updatedAt
+}
+
+enum Unit {
+  UNIT
+  KG
+  L
+}
+
+enum StockMovementType {
+  PURCHASE // compra
+  SALE // consumo por pedido
+  RETURN // devolución por pedido cancelado
+  WASTE // merma / desperdicio
+  ADJUST // ajuste por conteo
+}
+
+enum PaymentMethodKind {
+  PAGO_MOVIL
+  TRANSFERENCIA
+  ZELLE
+  BINANCE
+  EFECTIVO_USD
+  EFECTIVO_BS
+  PUNTO
+}
+
+enum Currency {
+  USD
+  VES
+}
+
+enum PaymentStatus {
+  REPORTED // el cliente dice que pagó, falta verificar
+  VERIFIED // caja confirmó
+  REJECTED // no llegó
+}
+
+/// Planes que vende KiosFood (los crea el administrador de la plataforma).
+model Plan {
+  id          String   @id @default(cuid())
+  name        String
+  /// Precio mensual en centavos de USD
+  priceCents  Int      @default(0)
+  description String?
+  /// Máximo de mesas (vacío = sin límite). Informativo.
+  maxTables   Int?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  tenants  Tenant[]
+  payments PlanPayment[]
+}
+
+/// Pagos de suscripción registrados por el administrador de la plataforma.
+model PlanPayment {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  planId      String?
+  plan        Plan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  amountCents Int
+  months      Int
+  /// Hasta cuándo quedó pagado con este pago
+  paidUntil   DateTime
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model Tenant {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  name          String
+  logoUrl       String?
+  primaryColor  String?
+  /// Céntimos de Bs por 1 USD (24550 = Bs 245,50)
+  rateBsCents   Int       @default(0)
+  rateUpdatedAt DateTime?
+  /// Contador para numerar pedidos por negocio (#1, #2, ...)
+  orderSeq      Int       @default(0)
+  /// BCV = la tasa se actualiza sola con el BCV; MANUAL = el propietario la fijó a mano
+  rateMode      RateMode  @default(BCV)
+  /// IGTF en puntos básicos (300 = 3%)
+  igtfBps       Int       @default(300)
+  createdAt     DateTime  @default(now())
+
+  /// Suscripción a KiosFood (la maneja el administrador de la plataforma)
+  planId          String?
+  plan            Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+  /// Hasta cuándo está pagado. Vacío = todavía no ha pagado (está en prueba hasta trialEndsAt)
+  paidUntil       DateTime?
+  trialEndsAt     DateTime?
+  /// Suspendido: el personal no puede entrar y el QR muestra "no disponible"
+  suspended       Boolean   @default(false)
+  /// Nota interna del administrador de la plataforma (teléfono, acuerdos…)
+  adminNote       String?
+  /// Pedidos por link (delivery y para llevar)
+  onlineEnabled   Boolean   @default(false)
+  pickupEnabled   Boolean   @default(true)
+  deliveryEnabled Boolean   @default(false)
+  /// WhatsApp del local (solo dígitos, con código de país: 584121234567)
+  whatsapp        String?
+  /// Tarjeta de sellos: cada visita pagada (desde un mínimo) suma un sello; al completar, un premio
+  loyaltyEnabled     Boolean @default(false)
+  loyaltyStamps      Int     @default(8)
+  loyaltyMinCents    Int     @default(500)
+  loyaltyRewardCents Int     @default(500)
+  loyaltyRewardText  String?
+  /// link para dejar la reseña en Google (se muestra al terminar)
+  googleReviewUrl    String?
+  /// WhatsApp automático (API oficial de WhatsApp Business / Meta): avisos al cliente de los
+  /// pedidos para llevar. El token se guarda cifrado y nunca vuelve al navegador.
+  waEnabled       Boolean @default(false)
+  waPhoneNumberId String?
+  waTokenEnc      String?
+  waTemplate      String?
+  waTemplateLang  String  @default("es")
+  /// qué avisos manda (RECIBIDO, LISTO, EN_CAMINO, ENTREGADO), separados por coma
+  waEventos       String  @default("RECIBIDO,LISTO,EN_CAMINO,ENTREGADO")
+  /// Link del catálogo personalizado: cómo se ve al compartirlo (WhatsApp, Instagram, Facebook…)
+  shareTitle       String?
+  shareDescription String?
+  /// imagen grande de la vista previa y portada del catálogo (si no hay, se usa el logo)
+  shareImageUrl    String?
+  /// texto que acompaña al link al compartirlo desde el panel
+  shareMessage     String?
+  /// diseño del catálogo: estilo, letra, vista de productos, horario, redes… (ver temaCatalogo en shared)
+  catalogo         Json?
+  /// links viejos (si el local cambia su link, los anteriores siguen funcionando)
+  slugAliases      TenantSlugAlias[]
+  /// Demo del botón "Probar la demo": se borra sola en esta fecha (vacío = negocio real)
+  demoExpiresAt   DateTime?
+
+  inventory      InventoryItem[]
+  movements      StockMovement[]
+  paymentMethods PaymentMethod[]
+  payments       Payment[]
+  shifts         CashShift[]
+
+  users        User[]
+  tables       DiningTable[]
+  categories   Category[]
+  products     Product[]
+  sessions     TableSession[]
+  orders       Order[]
+  calls        ServiceCall[]
+  pushSubs     PushSubscription[]
+  planPayments PlanPayment[]
+  zones        DeliveryZone[]
+  driverPayouts DriverPayout[]
+  loyaltyCards LoyaltyCard[]
+  waMensajes   WhatsappMensaje[]
+  reviews      Review[]
+
+  @@index([planId])
+  @@index([demoExpiresAt])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// el dueño entra con correo y contraseña; el equipo puede no tener correo (entra con usuario y PIN)
+  email        String?  @unique
+  passwordHash String
+  name         String
+  /// usuario corto para entrar con PIN en el link del equipo del local (único dentro del local)
+  username     String?
+  pinHash      String?
+  /// intentos fallidos seguidos con el PIN; a los 10 queda bloqueado hasta que el dueño le ponga otro PIN
+  pinFails       Int       @default(0)
+  pinLockedUntil DateTime?
+  role         Role
+  active       Boolean  @default(true)
+  /// Se incrementa al desactivar, cambiar rol o contraseña, o cerrar todas las sesiones:
+  /// invalida al instante todas las sesiones abiertas de ese usuario.
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  orders   Order[]
+  pushSubs PushSubscription[]
+  entregas Order[]            @relation("Entregas")
+  liquidaciones DriverPayout[] @relation("Liquidaciones")
+  recuperaciones PasswordReset[]
+
+  @@unique([tenantId, username])
+  @@index([tenantId])
+}
+
+enum TableKind {
+  MESA
+  RETIRO
+  DELIVERY
+}
+
+model DiningTable {
+  id        String    @id @default(cuid())
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  zone      String?
+  /// Token aleatorio que va dentro del QR. Se puede regenerar.
+  qrToken   String    @unique
+  /// MESA: mesa del local. RETIRO/DELIVERY: "mesa" interna de un pedido para llevar (no se muestra)
+  kind      TableKind @default(MESA)
+  active    Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  sessions TableSession[]
+  orders   Order[]
+  calls    ServiceCall[]
+  payments Payment[]
+
+  @@index([tenantId])
+}
+
+model Category {
+  id        String  @id @default(cuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+
+  products Product[]
+
+  @@index([tenantId])
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  categoryId   String
+  category     Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  /// Precio en centavos de USD
+  priceCents   Int
+  imageUrl     String?
+  /// Estación de cocina: "Plancha", "Barra", ...
+  station      String?
+  available    Boolean  @default(true)
+  /// true si el sistema lo marcó agotado por falta de inventario (se reactiva solo al reponer)
+  autoDisabled Boolean  @default(false)
+  tags         String[] @default([])
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  groups      ModifierGroup[]
+  ingredients ProductIngredient[]
+
+  @@index([tenantId])
+  @@index([categoryId])
+}
+
+/// Lo que lleva el producto. El cliente puede quitar los que sean "removable".
+/// Si está enlazado a un insumo, cada unidad vendida descuenta qtyMilli del inventario.
+model ProductIngredient {
+  id              String         @id @default(cuid())
+  productId       String
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name            String
+  removable       Boolean        @default(true)
+  inventoryItemId String?
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  qtyMilli        Int            @default(0)
+  sortOrder       Int            @default(0)
+
+  @@index([productId])
+  @@index([inventoryItemId])
+}
+
+/// Insumo del inventario (pan de perro, papas, aceite...)
+model InventoryItem {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name          String
+  unit          Unit
+  category      String?
+  stockMilli    Int      @default(0)
+  minStockMilli Int      @default(0)
+  /// Costo en centavos de USD por 1 unidad (1 und, 1 kg o 1 L)
+  costCents     Int      @default(0)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  ingredients ProductIngredient[]
+  movements   StockMovement[]
+
+  @@index([tenantId])
+}
+
+/// Kárdex: cada entrada o salida de inventario.
+model StockMovement {
+  id        String            @id @default(cuid())
+  tenantId  String
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type      StockMovementType
+  /// Positivo = entra, negativo = sale (en milésimas)
+  qtyMilli  Int
+  /// Costo total de la compra en centavos USD (solo compras)
+  costCents Int?
+  note      String?
+  orderId   String?
+  userId    String?
+  createdAt DateTime          @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([itemId])
+  @@index([orderId])
+}
+
+/// Métodos de pago que acepta el negocio y sus datos (banco, teléfono, correo Zelle...)
+model PaymentMethod {
+  id        String            @id @default(cuid())
+  tenantId  String
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  kind      PaymentMethodKind
+  enabled   Boolean           @default(true)
+  details   Json              @default("{}")
+  sortOrder Int               @default(0)
+
+  @@unique([tenantId, kind])
+}
+
+model Payment {
+  id              String            @id @default(cuid())
+  tenantId        String
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionId       String
+  session         TableSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tableId         String
+  table           DiningTable       @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  kind            PaymentMethodKind
+  currency        Currency
+  /// Monto en la moneda del pago (centavos), sin IGTF
+  amountCents     Int
+  /// IGTF en la moneda del pago (centavos)
+  igtfCents       Int               @default(0)
+  /// Cuánto de la cuenta (en centavos USD) cubre este pago
+  appliedUsdCents Int
+  rateBsCents     Int
+  reference       String?
+  payerBank       String?
+  payerPhone      String?
+  payerIdDoc      String?
+  payerName       String?
+  /// Efectivo: lo que entregó el cliente y el vuelto (moneda del pago)
+  receivedCents   Int?
+  changeCents     Int?
+  status          PaymentStatus     @default(REPORTED)
+  source          OrderSource
+  rejectReason    String?
+  createdById     String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  /// Turno de caja en el que entró el dinero (al verificar o cobrar)
+  shiftId         String?
+  shift           CashShift?        @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  /// Cobro en caja del que forma parte (varias formas de pago a la vez)
+  cobroId         String?
+  cobro           Cobro?            @relation(fields: [cobroId], references: [id], onDelete: SetNull)
+  /// Capture del pago que subió el cliente (privado: solo lo ve caja)
+  comprobante     Comprobante?
+  createdAt       DateTime          @default(now())
+
+  @@index([shiftId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@index([sessionId])
+}
+
+/// Turno de caja: apertura con fondo y cierre con lo contado.
+model CashShift {
+  id               String    @id @default(cuid())
+  tenantId         String
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  openedById       String
+  openedAt         DateTime  @default(now())
+  openingUsdCents  Int       @default(0)
+  openingBsCents   Int       @default(0)
+  closedById       String?
+  closedAt         DateTime?
+  countedUsdCents  Int?
+  countedBsCents   Int?
+  expectedUsdCents Int?
+  expectedBsCents  Int?
+  note             String?
+  /// Arqueo del cierre: por forma de pago, esperado / contado / diferencia
+  arqueo           Json?
+
+  payments  Payment[]
+  cobros    Cobro[]
+  movements CashMovement[]
+
+  @@index([tenantId, closedAt])
+}
+
+/// Cobro hecho en caja (portado de KiosPOS): una cuenta pagada con una o varias formas
+/// de pago a la vez. El vuelto sale del efectivo de la gaveta.
+model Cobro {
+  id             String    @id @default(cuid())
+  tenantId       String
+  sessionId      String
+  tableId        String
+  shiftId        String
+  shift          CashShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  /// Lo cobrado de la cuenta (sin IGTF) y el IGTF, en centavos USD
+  cuentaUsdCents Int
+  igtfUsdCents   Int
+  rateBsCents    Int
+  vueltoUsdCents Int       @default(0)
+  vueltoBsCents  Int       @default(0)
+  createdById    String
+  createdAt      DateTime  @default(now())
+
+  payments Payment[]
+
+  @@index([shiftId])
+}
+
+enum CashMovementType {
+  GASTO // sale de la gaveta: compras menores, pagos
+  RETIRO // sale de la gaveta: el dueño se lleva efectivo
+  INGRESO // entra a la gaveta: más sencillo, préstamo
+}
+
+/// Gastos, retiros e ingresos de efectivo del turno (portado de KiosPOS MovimientoCaja).
+model CashMovement {
+  id          String           @id @default(cuid())
+  tenantId    String
+  shiftId     String
+  shift       CashShift        @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  type        CashMovementType
+  currency    Currency
+  amountCents Int
+  concept     String
+  userId      String
+  voided      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  @@index([shiftId])
+}
+
+model ModifierGroup {
+  id        String       @id @default(cuid())
+  productId String
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  kind      ModifierKind
+  required  Boolean      @default(false)
+  /// Máximo de opciones a elegir (null = sin límite). CHOOSE siempre es 1.
+  maxSelect Int?
+  sortOrder Int          @default(0)
+
+  modifiers Modifier[]
+
+  @@index([productId])
+}
+
+model Modifier {
+  id         String        @id @default(cuid())
+  groupId    String
+  group      ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name       String
+  priceCents Int           @default(0)
+  sortOrder  Int           @default(0)
+
+  @@index([groupId])
+}
+
+/// Cuenta abierta de una mesa: acumula pedidos hasta que se cierra.
+model TableSession {
+  id       String        @id @default(cuid())
+  tenantId String
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tableId  String
+  table    DiningTable   @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  status   SessionStatus @default(OPEN)
+  openedAt DateTime      @default(now())
+  closedAt DateTime?
+  /// teléfono para la tarjeta de sellos (lo da el cliente o la caja)
+  loyaltyPhone  String?
+  /// ya sumó su sello (no se suma dos veces)
+  stampedAt     DateTime?
+  /// descuento de la cuenta (premio de la tarjeta de sellos)
+  discountCents Int       @default(0)
+  discountNote  String?
+
+  orders   Order[]
+  calls    ServiceCall[]
+  payments Payment[]
+  review   Review?
+
+  @@index([tenantId, status])
+  @@index([tableId, status])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  tenantId        String
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number          Int
+  sessionId       String?
+  session         TableSession? @relation(fields: [sessionId], references: [id])
+  tableId         String?
+  table           DiningTable?  @relation(fields: [tableId], references: [id])
+  source          OrderSource
+  status          OrderStatus   @default(RECEIVED)
+  /// Comentario general para el chef / mesonero
+  note            String?
+  totalCents      Int
+  /// Tasa congelada al momento del pedido
+  rateBsCents     Int
+  createdByUserId String?
+  createdBy       User?         @relation(fields: [createdByUserId], references: [id])
+  /// Cancelación: motivo y quién canceló (queda registrado)
+  cancelReason    String?
+  cancelledById   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  /// Delivery y para llevar
+  type             OrderType @default(MESA)
+  /// por dónde llegó: LINK (el cliente desde el link del menú), WHATSAPP, LLAMADA, MOSTRADOR
+  channel          String?
+  customerName     String?
+  customerPhone    String?
+  address          String?
+  addressRef       String?
+  zoneName         String?
+  /// costo del envío (ya incluido en totalCents)
+  deliveryFeeCents Int       @default(0)
+  /// cómo va a pagar: "Efectivo $ (paga con 20)", "Pago móvil"…
+  payNote          String?
+  driverId         String?
+  driver           User?     @relation("Entregas", fields: [driverId], references: [id], onDelete: SetNull)
+  outAt            DateTime?
+  deliveredAt      DateTime?
+  /// lo que gana el repartidor por esta entrega (copiado de la zona al pedir)
+  driverPayCents   Int       @default(0)
+  payoutId         String?
+  payout           DriverPayout? @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+
+  items OrderItem[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([sessionId])
+  @@index([tenantId, type, status])
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  /// Copia del nombre y precio al momento del pedido
+  name           String
+  qty            Int
+  unitPriceCents Int
+  totalCents     Int
+  note           String?
+  station        String?
+  /// Costo (centavos USD) de los insumos al momento de vender, del total del renglón
+  costCents      Int     @default(0)
+
+  modifiers OrderItemModifier[]
+
+  @@index([orderId])
+}
+
+model OrderItemModifier {
+  id           String       @id @default(cuid())
+  orderItemId  String
+  orderItem    OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierId   String?
+  /// Si es un ingrediente quitado ("Sin cebolla")
+  ingredientId String?
+  groupName    String
+  name         String
+  kind         ModifierKind
+  priceCents   Int
+
+  @@index([orderItemId])
+}
+
+/// "Llamar al mesonero" / "Pedir la cuenta"
+model ServiceCall {
+  id         String        @id @default(cuid())
+  tenantId   String
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tableId    String
+  table      DiningTable   @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  sessionId  String?
+  session    TableSession? @relation(fields: [sessionId], references: [id])
+  kind       CallKind
+  message    String?
+  status     CallStatus    @default(PENDING)
+  createdAt  DateTime      @default(now())
+  attendedAt DateTime?
+
+  @@index([tenantId, status])
+}
+
+/// Teléfono o computadora de un empleado que aceptó recibir notificaciones push
+/// (llamados de las mesas aunque el teléfono esté bloqueado).
+model PushSubscription {
+  id        String    @id @default(cuid())
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// dirección del servicio de notificaciones del navegador (única por equipo y navegador)
+  endpoint  String    @unique
+  p256dh    String
+  auth      String
+  /// avisos del servicio (llamados de las mesas, pedidos listos, deliverys) en este equipo
+  llamados  Boolean   @default(true)
+  /// solo el propietario: un aviso por CADA pedido nuevo, con lo que pidieron
+  pedidos   Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  lastOkAt  DateTime?
+
+  @@index([tenantId])
+  @@index([userId])
+}
+
+/// Ajustes de la plataforma que se crean solos (ej. las claves VAPID de las notificaciones).
+model AppSetting {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now())
+}
+
+/// Zonas de delivery con su precio (Ej: Centro $1, Los Olivos $2).
+model DeliveryZone {
+  id        String  @id @default(cuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  feeCents  Int
+  /// lo que gana el repartidor por cada entrega en esta zona
+  driverPayCents Int @default(0)
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  @@index([tenantId])
+}
+
+/// Pago (liquidación) a un repartidor por sus entregas
+model DriverPayout {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  driverId    String?
+  driver      User?    @relation("Liquidaciones", fields: [driverId], references: [id], onDelete: SetNull)
+  driverName  String
+  entregas    Int
+  /// suma de lo ganado por entrega
+  ganadoCents Int
+  /// ajuste a mano (+ bono, − adelanto)
+  ajusteCents Int      @default(0)
+  totalCents  Int
+  note        String?
+  /// si salió de la gaveta: el gasto registrado en el turno
+  cashMovementId String?
+  byName      String
+  createdAt   DateTime @default(now())
+  orders      Order[]
+
+  @@index([tenantId, createdAt])
+}
+
+/// Capture de un pago (imagen comprimida). Se guarda en la base de datos y NO en una URL pública,
+/// porque trae datos bancarios del cliente. Se borra solo a los 60 días.
+model Comprobante {
+  id        String   @id @default(cuid())
+  paymentId String   @unique
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Tarjeta de sellos de un cliente (por su teléfono) en un local
+model LoyaltyCard {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phone       String
+  name        String?
+  stamps      Int      @default(0)
+  totalStamps Int      @default(0)
+  rewards     Int      @default(0)
+  lastVisitAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@unique([tenantId, phone])
+}
+
+/// Reseña privada del cliente al terminar (1 a 5 estrellas)
+model Review {
+  id        String       @id @default(cuid())
+  tenantId  String
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionId String       @unique
+  session   TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tableName String
+  rating    Int
+  comment   String?
+  createdAt DateTime     @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+/// Registro de los WhatsApp automáticos enviados (para ver si llegaron o por qué fallaron)
+model WhatsappMensaje {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderId   String?
+  to        String
+  evento    String
+  /// TEXTO (dentro de las 24 h) o PLANTILLA
+  via       String
+  ok        Boolean
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+/// Link anterior de un local: redirige al link actual para que no se rompan los links ya compartidos.
+model TenantSlugAlias {
+  slug      String   @id
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+/// Link para crear una contraseña nueva (llega por correo). Se guarda solo el hash del token;
+/// sirve una sola vez y vence a los 30 minutos.
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
