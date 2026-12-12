@@ -32,6 +32,22 @@ interface PanelData {
 }
 
 const Ctx = createContext<PanelData | null>(null);
+// siempre la MISMA lista vacía: una nueva en cada render hacía que las pantallas recargaran sin razón
+const VACIO: never[] = [];
+
+/**
+ * Llama a `recargar` cuando cambia alguno de estos datos del panel (llegó un pedido, un pago…),
+ * pero NO al abrir la pantalla ni cuando esos datos terminan de cargar por primera vez: la
+ * pantalla ya pidió lo suyo al abrirse y no hace falta pedirlo dos o tres veces.
+ */
+export function useAlCambiar(valores: unknown[], recargar: () => void) {
+  const antes = useRef(valores);
+  useEffect(() => {
+    const cambio = valores.some((v, i) => v !== antes.current[i] && antes.current[i] !== VACIO);
+    antes.current = valores;
+    if (cambio) recargar();
+  }, valores); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** Datos en vivo del local, compartidos por todas las pestañas del panel. */
 export function PanelProvider({ children }: { children: ReactNode }) {
@@ -150,9 +166,9 @@ export function PanelProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={{
-      orders: orders.data ?? [], calls: calls.data ?? [], tables: tables.data ?? [], menu: menu.data ?? [],
-      payments: payments.data ?? [], inventory: inventory.data ?? [],
-      lowStock: (inventory.data ?? []).filter((i) => i.active && i.stockMilli <= i.minStockMilli).length,
+      orders: orders.data ?? VACIO, calls: calls.data ?? VACIO, tables: tables.data ?? VACIO, menu: menu.data ?? VACIO,
+      payments: payments.data ?? VACIO, inventory: inventory.data ?? VACIO,
+      lowStock: (inventory.data ?? VACIO).filter((i) => i.active && i.stockMilli <= i.minStockMilli).length,
       reloadPayments: payments.reload, reloadInventory: inventory.reload,
       connected, soundOn, setSoundOn,
       reloadOrders: orders.reload, reloadCalls: calls.reload, reloadTables: tables.reload, reloadMenu: menu.reload,

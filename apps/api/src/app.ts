@@ -177,10 +177,13 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       root: env.webDist,
       prefix: '/',
       wildcard: false,
+      // la compilación deja .br y .gz de cada archivo: se entregan ya comprimidos (sin gastar CPU)
+      preCompressed: true,
       cacheControl: false, // lo ponemos nosotros abajo
       setHeaders: (res, path) => {
         // los archivos con huella en el nombre no cambian nunca; index.html siempre se revisa
         res.setHeader('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+        res.setHeader('vary', 'accept-encoding');
       },
     });
     // cualquier otra ruta de la web (/m/:qr, /panel/...) devuelve la app

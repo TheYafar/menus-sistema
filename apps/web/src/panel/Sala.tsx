@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { minutesSince, useData, useTick } from '../lib/hooks';
 import { Icon, Sheet } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
-import { usePanel } from './PanelContext';
+import { useAlCambiar, usePanel } from './PanelContext';
 import { MenuBrowser } from '../ordering/MenuBrowser';
 import { ProductSheet } from '../ordering/ProductSheet';
 import { CartSheet } from '../ordering/CartSheet';
@@ -93,7 +93,7 @@ export function Sala() {
 
   const session = useData<Session | null>(() => (selectedId ? api<Session>(`/tables/${selectedId}/session`) : Promise.resolve(null)), [selectedId]);
   // recargar la cuenta cuando cambian pedidos o mesas
-  useEffect(() => { if (selectedId) session.reload(); }, [orders, tables]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAlCambiar([orders, tables], () => { if (selectedId) session.reload(); });
 
   const select = (id: string | null) => setParams(id ? { mesa: id } : {});
   const tableCalls = calls.filter((c) => c.tableId === selectedId);

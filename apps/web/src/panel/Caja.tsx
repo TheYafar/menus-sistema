@@ -7,7 +7,7 @@ import {
 import { api } from '../lib/api';
 import { useData } from '../lib/hooks';
 import { Sheet } from '../components/ui';
-import { usePanel } from './PanelContext';
+import { useAlCambiar, usePanel } from './PanelContext';
 import { CobroScreen } from './Cobro';
 import { useAuth } from '../auth/AuthContext';
 
@@ -40,14 +40,16 @@ export function MethodBadge({ kind, size = 34 }: { kind: PaymentMethodKind; size
 
 export function Caja() {
   const { payments, show } = usePanel();
+  // la caja y los cobros de hoy se piden A LA VEZ (antes los cobros esperaban a la caja)
   const cur = useData(() => api<Current>('/cash/current'), []);
-  useEffect(() => { cur.reload(); }, [payments]); // eslint-disable-line react-hooks/exhaustive-deps
+  const history = useData(() => api<PaymentDTO[]>('/payments?status=today'), []);
+  useAlCambiar([payments], () => { cur.reload(); history.reload(); });
   const [result, setResult] = useState<CloseResult | null>(null);
 
   if (result) return <ShiftResult r={result} onDone={() => { setResult(null); cur.reload(); }} />;
   if (cur.loading && !cur.data) return <div className="empty" style={{ border: 0 }}>Cargando caja…</div>;
   if (!cur.data?.shift) return <OpenShift pending={cur.data?.pending ?? 0} onOpened={() => { cur.reload(); show('Caja abierta. ¡Buen turno!', 'ok'); }} />;
-  return <OpenView data={cur.data as Required<Current> & { shift: Shift }} reload={cur.reload} onClosed={setResult} />;
+  return <OpenView data={cur.data as Required<Current> & { shift: Shift }} history={history} reload={() => { cur.reload(); history.reload(); }} onClosed={setResult} />;
 }
 
 // ---------------------------------------------------------------- Caja cerrada
@@ -122,16 +124,14 @@ function OpenShift({ pending, onOpened }: { pending: number; onOpened: () => voi
 }
 
 // ---------------------------------------------------------------- Turno abierto
-function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shift: Shift }; reload: () => void; onClosed: (r: CloseResult) => void }) {
+function OpenView({ data, history, reload, onClosed }: { data: Required<Current> & { shift: Shift }; history: ReturnType<typeof useData<PaymentDTO[]>>; reload: () => void; onClosed: (r: CloseResult) => void }) {
   const { payments, tables, fresh, show, reloadPayments, reloadTables } = usePanel();
   const rate = useAuth().tenant?.rateBsCents || 1;
-  const history = useData(() => api<PaymentDTO[]>('/payments?status=today'), []);
   const [cobrando, setCobrando] = useState<{ id: string; name: string } | null>(null);
   const [mov, setMov] = useState(false);
   const [arqueo, setArqueo] = useState(false);
   const [verifyCash, setVerifyCash] = useState<PaymentDTO | null>(null);
   const [verCapture, setVerCapture] = useState<PaymentDTO | null>(null);
-  useEffect(() => { history.reload(); }, [payments]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = data;
   const opened = new Date(s.shift.openedAt);
@@ -143,13 +143,13 @@ function OpenView({ data, reload, onClosed }: { data: Required<Current> & { shif
     try {
       await api(`/payments/${p.id}/${status}`, { method: 'PATCH', body });
       show(status === 'verify' ? `Pago de ${p.tableName} verificado` : `Pago de ${p.tableName} rechazado`, status === 'verify' ? 'ok' : 'err');
-      reloadPayments(); reload(); history.reload();
+      reloadPayments(); // al cambiar los pagos se recargan la caja y los cobros de hoy
     } catch (e) { show((e as Error).message, 'err'); }
   }
 
   if (cobrando) {
     return <CobroScreen tableId={cobrando.id} tableName={cobrando.name} onBack={() => setCobrando(null)}
-      onDone={(msg) => { setCobrando(null); show(msg, 'ok'); reload(); reloadTables(); history.reload(); }} />;
+      onDone={(msg) => { setCobrando(null); show(msg, 'ok'); reload(); reloadTables(); }} />;
   }
 
   return (

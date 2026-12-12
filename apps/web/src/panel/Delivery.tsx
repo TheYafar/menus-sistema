@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CHANNEL_LABEL, ORDER_STATUS_LABEL, fmtUsd, nextStatus,
@@ -13,7 +13,7 @@ import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
 import { linkPedidos, linkSeguimiento, mapsLink, telLink, textoCompartir, waLink } from '../lib/externo';
 import { useAuth } from '../auth/AuthContext';
-import { usePanel } from './PanelContext';
+import { useAlCambiar, usePanel } from './PanelContext';
 import { CobroScreen } from './Cobro';
 import { cancelOrder } from './Cocina';
 import { nextLabel } from './Resumen';
@@ -41,7 +41,7 @@ export function Delivery() {
   const [cobrando, setCobrando] = useState<OrderDTO | null>(null);
 
   // se recarga con cada cambio en vivo (pedido nuevo, estado, pago)
-  useEffect(() => { lista.reload(); repartidores.reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [orders, payments]);
+  useAlCambiar([orders, payments], () => { lista.reload(); repartidores.reload(); });
 
   if (cobrando) {
     return <CobroScreen tableId={cobrando.tableId!} tableName={`#${cobrando.number} · ${cobrando.externo?.customerName ?? ''}`} onBack={() => setCobrando(null)}

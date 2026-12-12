@@ -174,6 +174,8 @@ export function BotonDemo() {
 export function LoginPage() {
   const { signIn, user } = useAuth();
   const nav = useNavigate();
+  // mientras escribe la clave, el panel ya va bajando (al entrar no hay que esperarlo)
+  useEffect(() => { const t = setTimeout(() => { void import('../panel/PanelLayout').catch(() => {}); }, 1500); return () => clearTimeout(t); }, []);
   const [email, setEmail] = useState(leerCorreo);
   const [recordar, setRecordar] = useState(() => !!leerCorreo());
   const [password, setPassword] = useState('');

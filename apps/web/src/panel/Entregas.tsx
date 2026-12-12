@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ORDER_STATUS_LABEL, PAYMENT_METHODS, fmtBsFromUsd, fmtUsd, type ExternoDTO, type LiquidacionDTO, type PaymentMethodKind } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData, useTick } from '../lib/hooks';
@@ -8,7 +8,7 @@ import { linkSeguimiento, mapsLink, telLink, waLink } from '../lib/externo';
 import { useAuth } from '../auth/AuthContext';
 import { AdjuntarCapture } from '../customer/PaySheet';
 import { captureComoDataUrl } from '../lib/image';
-import { usePanel } from './PanelContext';
+import { useAlCambiar, usePanel } from './PanelContext';
 
 const COBROS: PaymentMethodKind[] = ['EFECTIVO_USD', 'EFECTIVO_BS', 'PUNTO', 'PAGO_MOVIL'];
 
@@ -19,7 +19,7 @@ export function Entregas() {
   const { user } = useAuth();
   const [vista, setVista] = useState<'active' | 'today'>('active');
   const lista = useData(() => api<ExternoDTO[]>(`/externos?scope=${vista}`), [vista]);
-  useEffect(() => { lista.reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [orders]);
+  useAlCambiar([orders], () => { lista.reload(); });
   const [cobrando, setCobrando] = useState<ExternoDTO | null>(null);
 
   const xs = lista.data ?? [];

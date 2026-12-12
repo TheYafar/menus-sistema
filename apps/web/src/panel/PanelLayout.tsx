@@ -12,6 +12,7 @@ import { useImpresionAutomatica } from './Impresora';
 import { Llamados, useRecibeLlamados } from './Llamados';
 import { probarPush, renovarPush, usePush, TEXTO_PUSH } from '../lib/push';
 import { AvisoPedidos } from './AvisoPedidos';
+import { precargarPestanas } from './precarga';
 import { useSyncExternalStore } from 'react';
 import { red$ } from '../lib/api';
 import './panel.css';
@@ -223,6 +224,9 @@ function Shell() {
     inventario: lowStock,
   };
   const tabs = TABS.filter((t) => puedeVer(t, user));
+  // las otras pestañas bajan en segundo plano: cambiar de pantalla es inmediato
+  const claveTabs = tabs.map((t) => t.to).join(',');
+  useEffect(() => { if (claveTabs) precargarPestanas(claveTabs.split(',')); }, [claveTabs]);
   const current = pathname.split('/')[2] ?? '';
   const actual = tabs.find((t) => t.to === current);
   const dark = current === 'cocina';

@@ -5,4 +5,5 @@ cd /app/apps/api
 echo "Aplicando migraciones…"
 ./node_modules/.bin/prisma migrate deploy
 echo "Iniciando KiosFood…"
-exec ./node_modules/.bin/tsx src/server.ts
+# un solo proceso de Node (el comando tsx abre dos y gasta ~50 MB más de memoria)
+exec node --import tsx src/server.ts

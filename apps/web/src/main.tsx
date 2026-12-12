@@ -7,6 +7,10 @@ import { BannerRed } from './components/BannerRed';
 import { CustomerPage } from './customer/CustomerPage';
 import { rutaEntrada } from './lib/api';
 import { Cargando, SinPantallaEnBlanco, recargarPorVersion } from './components/Cargando';
+import { PANTALLAS, precargarRutaActual } from './panel/precarga';
+
+// la pantalla del panel que se abre empieza a bajar YA, junto con todo lo demás
+precargarRutaActual(window.location.pathname);
 
 // El panel y el login se cargan aparte: el teléfono del cliente solo descarga el menú.
 const PedidoOnline = lazy(() => import('./customer/PedidoOnline').then((m) => ({ default: m.PedidoOnline })));
@@ -21,18 +25,18 @@ const Privacidad = lazy(() => import('./legal/Legal').then((m) => ({ default: m.
 const RegisterPage = lazy(() => import('./auth/AuthPages').then((m) => ({ default: m.RegisterPage })));
 const PanelLayout = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.PanelLayout })));
 const RoleGate = lazy(() => import('./panel/PanelLayout').then((m) => ({ default: m.RoleGate })));
-const Resumen = lazy(() => import('./panel/Resumen').then((m) => ({ default: m.Resumen })));
-const Sala = lazy(() => import('./panel/Sala').then((m) => ({ default: m.Sala })));
-const Cocina = lazy(() => import('./panel/Cocina').then((m) => ({ default: m.Cocina })));
-const MenuEditor = lazy(() => import('./panel/MenuEditor').then((m) => ({ default: m.MenuEditor })));
-const Mesas = lazy(() => import('./panel/Mesas').then((m) => ({ default: m.Mesas })));
-const Caja = lazy(() => import('./panel/Caja').then((m) => ({ default: m.Caja })));
-const Inventario = lazy(() => import('./panel/Inventario').then((m) => ({ default: m.Inventario })));
-const Reportes = lazy(() => import('./panel/Reportes').then((m) => ({ default: m.Reportes })));
-const Plataforma = lazy(() => import('./panel/Plataforma').then((m) => ({ default: m.Plataforma })));
-const Delivery = lazy(() => import('./panel/Delivery').then((m) => ({ default: m.Delivery })));
-const Entregas = lazy(() => import('./panel/Entregas').then((m) => ({ default: m.Entregas })));
-const Ajustes = lazy(() => import('./panel/Ajustes').then((m) => ({ default: m.Ajustes })));
+const Resumen = lazy(() => PANTALLAS.resumen().then((m) => ({ default: m.Resumen })));
+const Sala = lazy(() => PANTALLAS.sala().then((m) => ({ default: m.Sala })));
+const Cocina = lazy(() => PANTALLAS.cocina().then((m) => ({ default: m.Cocina })));
+const MenuEditor = lazy(() => PANTALLAS.menu().then((m) => ({ default: m.MenuEditor })));
+const Mesas = lazy(() => PANTALLAS.mesas().then((m) => ({ default: m.Mesas })));
+const Caja = lazy(() => PANTALLAS.caja().then((m) => ({ default: m.Caja })));
+const Inventario = lazy(() => PANTALLAS.inventario().then((m) => ({ default: m.Inventario })));
+const Reportes = lazy(() => PANTALLAS.reportes().then((m) => ({ default: m.Reportes })));
+const Plataforma = lazy(() => PANTALLAS.plataforma().then((m) => ({ default: m.Plataforma })));
+const Delivery = lazy(() => PANTALLAS.delivery().then((m) => ({ default: m.Delivery })));
+const Entregas = lazy(() => PANTALLAS.entregas().then((m) => ({ default: m.Entregas })));
+const Ajustes = lazy(() => PANTALLAS.ajustes().then((m) => ({ default: m.Ajustes })));
 
 function PanelHome() {
   const { user } = useAuth();
