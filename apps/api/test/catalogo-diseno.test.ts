@@ -27,6 +27,18 @@ describe('diseño del catálogo', () => {
     expect(pub.json().tenant.primaryColor).toBe('#FFB020');
   });
 
+  it('guardar solo una cosa (el nombre, el logo) no borra la frase ni la descripción del link', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { businessName: `Frase ${uid}`, name: 'Dueña', email: `frase-${uid}@test.com`, password: 'secreta123' } });
+    const { token } = r.json() as { token: string };
+    await app.inject({ method: 'PATCH', url: '/api/tenant', headers: auth(token), payload: { shareTitle: 'Las burgers de la casa', shareDescription: 'Hechas al momento', shareMessage: 'Pide aquí' } });
+    const n = await app.inject({ method: 'PATCH', url: '/api/tenant', headers: auth(token), payload: { name: 'Otto Burger' } });
+    expect(n.json()).toMatchObject({ name: 'Otto Burger', shareTitle: 'Las burgers de la casa', shareDescription: 'Hechas al momento', shareMessage: 'Pide aquí' });
+    // y si lo deja vacío, sí se borra
+    const v = await app.inject({ method: 'PATCH', url: '/api/tenant', headers: auth(token), payload: { shareTitle: '' } });
+    expect(v.json().shareTitle).toBeNull();
+    expect(v.json().shareDescription).toBe('Hechas al momento');
+  });
+
   it('rechaza valores que no existen y links de mapa que no son https', async () => {
     const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { businessName: `Diseño2 ${uid}`, name: 'Dueña', email: `diseno2-${uid}@test.com`, password: 'secreta123' } });
     const { token } = r.json() as { token: string };

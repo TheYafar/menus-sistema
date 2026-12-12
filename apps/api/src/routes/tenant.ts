@@ -12,15 +12,18 @@ import { aplicarATenants, estadoTasa } from '../services/rates.js';
 import { sniffImage, storage } from '../services/storage.js';
 import { BCRYPT_COST } from './auth.js';
 
+/** "" → null (borrar), pero si el campo no vino se deja como está (undefined = no tocar). */
+const vacioANull = (v: string | null | undefined) => (v === undefined ? undefined : v || null);
+
 const tenantSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   logoUrl: z.string().trim().max(500).nullable().optional(),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   // cómo se ve el link del catálogo al compartirlo
-  shareTitle: z.string().trim().max(70, 'La frase puede tener hasta 70 letras').nullable().optional().transform((v) => v || null),
-  shareDescription: z.string().trim().max(160, 'La descripción puede tener hasta 160 letras').nullable().optional().transform((v) => v || null),
+  shareTitle: z.string().trim().max(70, 'La frase puede tener hasta 70 letras').nullable().optional().transform(vacioANull),
+  shareDescription: z.string().trim().max(160, 'La descripción puede tener hasta 160 letras').nullable().optional().transform(vacioANull),
   shareImageUrl: z.string().trim().max(500).regex(/^(https:\/\/|\/uploads\/)/, 'Imagen no válida').nullable().optional().or(z.literal('').transform(() => null)),
-  shareMessage: z.string().trim().max(300, 'El mensaje puede tener hasta 300 letras').nullable().optional().transform((v) => v || null),
+  shareMessage: z.string().trim().max(300, 'El mensaje puede tener hasta 300 letras').nullable().optional().transform(vacioANull),
   catalogo: z.object({
     estilo: z.enum(ESTILOS), letra: z.enum(LETRAS), vista: z.enum(VISTAS), portada: z.enum(PORTADAS), bordes: z.enum(BORDES),
     verBs: z.boolean(), buscador: z.boolean(),
