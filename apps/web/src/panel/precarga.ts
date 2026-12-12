@@ -12,6 +12,7 @@ export const PANTALLAS = {
   cocina: () => import('./Cocina'),
   caja: () => import('./Caja'),
   reportes: () => import('./Reportes'),
+  historial: () => import('./Historial'),
   menu: () => import('./MenuEditor'),
   inventario: () => import('./Inventario'),
   mesas: () => import('./Mesas'),

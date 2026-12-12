@@ -28,6 +28,7 @@ export const TABS: { to: string; label: string; short: string; icon: IconName; g
   { to: 'delivery', label: 'Delivery y para llevar', short: 'Delivery', icon: 'bag', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER'] },
   { to: 'entregas', label: 'Mis entregas', short: 'Entregas', icon: 'moto', grupo: 'Servicio', roles: ['DRIVER'] },
   { to: 'caja', label: 'Caja', short: 'Caja', icon: 'wallet', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER'] },
+  { to: 'historial', label: 'Historial de pedidos', short: 'Historial', icon: 'receipt', grupo: 'Servicio', roles: [...ADMIN, 'CASHIER'] },
   { to: 'reportes', label: 'Reportes', short: 'Reportes', icon: 'chart', grupo: 'Administración', roles: ADMIN },
   { to: 'menu', label: 'Menú y precios', short: 'Menú', icon: 'book', grupo: 'Administración', roles: ADMIN },
   { to: 'inventario', label: 'Inventario', short: 'Inventario', icon: 'box', grupo: 'Administración', roles: ADMIN },

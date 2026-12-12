@@ -26,6 +26,7 @@ import { paymentRoutes } from './routes/payments.js';
 import { pushRoutes } from './routes/push.js';
 import { plataformaRoutes } from './routes/plataforma.js';
 import { reportRoutes } from './routes/reports.js';
+import { historialRoutes } from './routes/historial.js';
 import { publicRoutes } from './routes/public.js';
 import { tableRoutes } from './routes/tables.js';
 import { tenantRoutes } from './routes/tenant.js';
@@ -165,6 +166,7 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
       await inventoryRoutes(api, rt);
       await paymentRoutes(api, rt);
       await reportRoutes(api);
+      await historialRoutes(api);
       await pushRoutes(api);
       await plataformaRoutes(api);
     },

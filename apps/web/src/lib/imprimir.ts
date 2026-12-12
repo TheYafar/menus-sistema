@@ -8,7 +8,7 @@
  * Para que salga sin el cuadro de "Imprimir": en Chrome de computadora, abrir KiosFood con
  * `--kiosk-printing`; en Android, usar una app de servicio de impresión (p. ej. RawBT) como impresora.
  */
-import { fmtUsd, type OrderDTO } from '@mesaqr/shared';
+import { PAYMENT_METHODS, fmtBs, fmtBsFromUsd, fmtUsd, type DetallePedidoDTO, type OrderDTO } from '@mesaqr/shared';
 import { storage } from './api';
 
 export interface AjustesImpresora {
@@ -135,4 +135,84 @@ export function imprimirPrueba(negocio: string, a: AjustesImpresora) {
   };
   const html = htmlComanda(prueba, negocio, { ...a, estacion: null });
   if (html) cola = cola.then(() => imprimirHtml(html));
+}
+
+const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const TIPO_RECIBO = { MESA: 'Consumo en el local', RETIRO: 'Para retirar', DELIVERY: 'Delivery' } as const;
+
+/** Recibo del pedido (no fiscal) para la impresora térmica o para guardar como PDF. */
+export function htmlRecibo(d: DetallePedidoDTO, ancho: 58 | 80 = leerImpresora().ancho): string {
+  const o = d.order; const e = o.externo; const c = d.cuenta;
+  const papel = ancho === 58 ? 48 : 72;
+  const fila = (izq: string, der: string, clase = '') => `<div class="f ${clase}"><span>${izq}</span><span>${der}</span></div>`;
+  const items = o.items.map((i) => `
+    ${fila(`${i.qty} × ${esc(i.name)}`, fmtUsd(i.totalCents))}
+    ${i.modifiers.map((m) => `<div class="mod">${m.kind === 'REMOVE' ? 'sin ' + esc(m.name.replace(/^sin /i, '')) : (m.kind === 'ADD' ? '+ ' : '') + esc(m.name)}${m.priceCents ? ' ' + fmtUsd(m.priceCents) : ''}</div>`).join('')}
+    ${i.note ? `<div class="mod">“${esc(i.note)}”</div>` : ''}`).join('');
+  const otros = c && c.pedidos.length > 1 ? c.pedidos.filter((x) => x.id !== o.id && x.status !== 'CANCELLED') : [];
+  const pagos = (c?.payments ?? []).filter((p) => p.status === 'VERIFIED').map((p) =>
+    fila(`${esc(PAYMENT_METHODS[p.kind].label)}${p.reference ? ' · ' + esc(p.reference) : ''}`, p.currency === 'USD' ? fmtUsd(p.amountCents + p.igtfCents) : fmtBs(p.amountCents + p.igtfCents))).join('');
+  const igtf = (c?.payments ?? []).filter((p) => p.status === 'VERIFIED' && p.igtfCents > 0);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Recibo #${o.number}</title><style>
+    @page { size: ${ancho}mm auto; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 3mm ${(ancho - papel) / 2}mm 8mm; width: ${ancho}mm; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #000; }
+    .c { text-align: center; } .neg { font-size: ${ancho === 58 ? 15 : 18}px; font-weight: 900; }
+    .sep { border-top: 1px dashed #000; margin: 6px 0; }
+    .f { display: flex; justify-content: space-between; gap: 8px; } .f span:last-child { white-space: nowrap; }
+    .mod { padding-left: 14px; font-size: 11px; }
+    .tot { font-weight: 900; font-size: ${ancho === 58 ? 14 : 16}px; }
+    .chico { font-size: 10px; }
+  </style></head><body>
+    <div class="c neg">${esc(d.local.name)}</div>
+    ${d.local.direccion ? `<div class="c chico">${esc(d.local.direccion)}</div>` : ''}
+    ${d.local.instagram ? `<div class="c chico">@${esc(d.local.instagram)}</div>` : ''}
+    <div class="sep"></div>
+    <div class="c"><b>RECIBO · PEDIDO #${o.number}</b></div>
+    <div class="c">${fechaHora(o.createdAt)}</div>
+    <div class="c">${TIPO_RECIBO[o.type]}${o.type === 'MESA' && o.tableName ? ' · ' + esc(o.tableName) : ''}</div>
+    ${e?.customerName ? `<div>Cliente: ${esc(e.customerName)}</div>` : ''}
+    ${e?.customerPhone ? `<div>Tel: ${esc(e.customerPhone)}</div>` : ''}
+    ${e?.address ? `<div>Dir: ${e.zoneName ? esc(e.zoneName) + ' · ' : ''}${esc(e.address)}</div>` : ''}
+    ${o.status === 'CANCELLED' ? '<div class="c"><b>*** PEDIDO CANCELADO ***</b></div>' : ''}
+    <div class="sep"></div>
+    ${items}
+    ${e && e.deliveryFeeCents > 0 ? fila(`Delivery${e.zoneName ? ' (' + esc(e.zoneName) + ')' : ''}`, fmtUsd(e.deliveryFeeCents)) : ''}
+    <div class="sep"></div>
+    ${fila('TOTAL PEDIDO', fmtUsd(o.totalCents), 'tot')}
+    ${o.rateBsCents ? fila(`Tasa ${fmtBs(o.rateBsCents)}`, fmtBsFromUsd(o.totalCents, o.rateBsCents)) : ''}
+    ${otros.length ? `<div class="sep"></div><div>Cuenta de la mesa (también pedidos ${otros.map((x) => '#' + x.number).join(', ')})</div>${fila('Total de la cuenta', fmtUsd(c!.subtotalCents))}` : ''}
+    ${c && c.discountCents ? fila(`Descuento${c.discountNote ? ' (' + esc(c.discountNote) + ')' : ''}`, '-' + fmtUsd(c.discountCents)) : ''}
+    ${c && (otros.length || c.discountCents) ? fila('A PAGAR', fmtUsd(c.totalCents), 'tot') : ''}
+    ${pagos ? `<div class="sep"></div><div><b>Pagos</b></div>${pagos}${igtf.length ? `<div class="chico">Incluye IGTF (3 %) de los pagos en divisas</div>` : ''}` : ''}
+    ${c ? fila(c.remainingCents > 0 ? 'FALTA POR PAGAR' : 'PAGADO', fmtUsd(c.remainingCents > 0 ? c.remainingCents : c.paidCents), 'tot') : ''}
+    <div class="sep"></div>
+    <div class="c chico">Documento no fiscal · ¡Gracias por tu compra!</div>
+  </body></html>`;
+}
+
+/** Imprime el recibo (o lo guarda como PDF desde el cuadro de imprimir). */
+export function imprimirRecibo(d: DetallePedidoDTO) {
+  const html = htmlRecibo(d);
+  cola = cola.then(() => imprimirHtml(html));
+}
+
+/** El mismo recibo en texto, para mandarlo por WhatsApp. */
+export function textoRecibo(d: DetallePedidoDTO): string {
+  const o = d.order; const e = o.externo; const c = d.cuenta;
+  const lineas = o.items.map((i) => `• ${i.qty} × ${i.name}${i.modifiers.length ? ` (${i.modifiers.map((m) => (m.kind === 'REMOVE' ? `sin ${m.name.replace(/^sin /i, '')}` : m.name)).join(', ')})` : ''} — ${fmtUsd(i.totalCents)}`);
+  return [
+    `*${d.local.name}*`,
+    `Recibo del pedido *#${o.number}* · ${fechaHora(o.createdAt)}`,
+    `${TIPO_RECIBO[o.type]}${o.type === 'MESA' && o.tableName ? ` · ${o.tableName}` : ''}`,
+    '',
+    ...lineas,
+    ...(e && e.deliveryFeeCents > 0 ? [`• Delivery${e.zoneName ? ` (${e.zoneName})` : ''} — ${fmtUsd(e.deliveryFeeCents)}`] : []),
+    '',
+    `*Total: ${fmtUsd(o.totalCents)}*${o.rateBsCents ? ` (${fmtBsFromUsd(o.totalCents, o.rateBsCents)})` : ''}`,
+    ...(c && c.discountCents ? [`Descuento: -${fmtUsd(c.discountCents)}`] : []),
+    ...(c ? [c.remainingCents > 0 ? `Falta por pagar: ${fmtUsd(c.remainingCents)}` : '✅ Pagado'] : []),
+    '',
+    '¡Gracias por tu compra! 🙌',
+  ].join('\n');
 }

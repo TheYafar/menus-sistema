@@ -15,10 +15,10 @@ import { badRequest } from '../http.js';
 export const MAX_DIAS = 366;
 const OFFSET = '-04:00'; // Venezuela no usa horario de verano
 
-const desdeDia = (d: string) => new Date(`${d}T00:00:00${OFFSET}`);
+export const desdeDia = (d: string) => new Date(`${d}T00:00:00${OFFSET}`);
 const diaDe = (date: Date) => new Date(date.getTime() - 4 * 3600_000).toISOString().slice(0, 10);
 const horaDe = (date: Date) => new Date(date.getTime() - 4 * 3600_000).getUTCHours();
-const sumarDias = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+export const sumarDias = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
 export function validarRango(desde?: string, hasta?: string) {
   const re = /^\d{4}-\d{2}-\d{2}$/;

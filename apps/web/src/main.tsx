@@ -32,6 +32,7 @@ const MenuEditor = lazy(() => PANTALLAS.menu().then((m) => ({ default: m.MenuEdi
 const Mesas = lazy(() => PANTALLAS.mesas().then((m) => ({ default: m.Mesas })));
 const Caja = lazy(() => PANTALLAS.caja().then((m) => ({ default: m.Caja })));
 const Inventario = lazy(() => PANTALLAS.inventario().then((m) => ({ default: m.Inventario })));
+const Historial = lazy(() => PANTALLAS.historial().then((m) => ({ default: m.Historial })));
 const Reportes = lazy(() => PANTALLAS.reportes().then((m) => ({ default: m.Reportes })));
 const Plataforma = lazy(() => PANTALLAS.plataforma().then((m) => ({ default: m.Plataforma })));
 const Delivery = lazy(() => PANTALLAS.delivery().then((m) => ({ default: m.Delivery })));
@@ -88,6 +89,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="sala" element={gate('sala', <Sala />)} />
             <Route path="cocina" element={gate('cocina', <Cocina />)} />
             <Route path="caja" element={gate('caja', <Caja />)} />
+            <Route path="historial" element={gate('historial', <Historial />)} />
             <Route path="reportes" element={gate('reportes', <Reportes />)} />
             <Route path="menu" element={gate('menu', <MenuEditor />)} />
             <Route path="inventario" element={gate('inventario', <Inventario />)} />

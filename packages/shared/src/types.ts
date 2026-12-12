@@ -348,3 +348,53 @@ export interface WhatsappConfigDTO {
   template: string | null; templateLang: string; eventos: EventoWhatsapp[];
   ultimos: WhatsappEnvioDTO[]; enviados30d: number; fallidos30d: number;
 }
+
+// ---------------------------------------------------------------- Historial de pedidos
+/** Cómo va el cobro de un pedido (es el de su cuenta: en una mesa, la cuenta incluye todos sus pedidos). */
+export type CobroPedido = 'PAGADO' | 'PARCIAL' | 'POR_COBRAR' | 'CANCELADO';
+export const COBRO_PEDIDO_LABEL: Record<CobroPedido, string> = {
+  PAGADO: 'Pagado', PARCIAL: 'Pagado en parte', POR_COBRAR: 'Por cobrar', CANCELADO: 'Cancelado',
+};
+
+/** Un renglón de la lista del historial. */
+export interface HistorialItemDTO {
+  id: string; number: number; createdAt: string; type: OrderType; status: OrderStatus;
+  source: OrderSource; channel: OrderChannel | null;
+  /** mesa (pedidos en el local) o cliente (para llevar) */
+  tableName: string | null; customerName: string | null; customerPhone: string | null; zoneName: string | null;
+  /** "2× Hamburguesa, 1× Papelón" */
+  resumen: string; unidades: number;
+  totalCents: number; rateBsCents: number;
+  cobro: CobroPedido;
+  /** formas de pago usadas en su cuenta (verificadas) */
+  metodos: PaymentMethodKind[];
+  createdByName: string | null; driverName: string | null;
+}
+
+export interface HistorialDTO {
+  desde: string; hasta: string;
+  /** totales de TODO lo filtrado (no solo de esta página) */
+  resumen: { pedidos: number; totalUsdCents: number; mesa: number; retiro: number; delivery: number; cancelados: number };
+  pedidos: HistorialItemDTO[];
+  hayMas: boolean;
+}
+
+/** Un momento en la vida del pedido (recibido, salió, entregado, pagos…). */
+export interface HitoPedidoDTO { at: string; texto: string; tipo: 'pedido' | 'cocina' | 'entrega' | 'pago' | 'cancelado' }
+
+/** Detalle completo: el pedido, su cuenta (con los pagos) y lo que pasó, para ver o imprimir el recibo. */
+export interface DetallePedidoDTO {
+  order: OrderDTO;
+  local: { name: string; logoUrl: string | null; direccion: string | null; instagram: string | null };
+  cobro: CobroPedido;
+  cuenta: {
+    /** pedidos de la misma cuenta (en una mesa pueden ser varios) */
+    pedidos: { id: string; number: number; totalCents: number; status: OrderStatus; createdAt: string }[];
+    subtotalCents: number; discountCents: number; discountNote: string | null; totalCents: number;
+    paidCents: number; pendingCents: number; remainingCents: number;
+    payments: (PaymentDTO & { verifiedByName: string | null; createdByName: string | null })[];
+    abiertaAt: string | null; cerradaAt: string | null;
+  } | null;
+  cancelledByName: string | null;
+  hitos: HitoPedidoDTO[];
+}
