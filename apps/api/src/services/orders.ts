@@ -7,6 +7,7 @@ import { HttpError } from '../http.js';
 import { orderInclude, toOrderDTO } from '../mappers.js';
 import type { Realtime } from '../realtime.js';
 import { afterStockChange, deductForOrder } from './inventory.js';
+import { avisarPedidoNuevo } from './push.js';
 
 export interface ExtraExterno {
   type: 'RETIRO' | 'DELIVERY';
@@ -145,6 +146,7 @@ export async function createOrder(opts: {
   rt.toTenant(tenantId, EVENTS.orderNew, dto);
   rt.toTable(tableId, EVENTS.orderNew, dto);
   rt.toTenant(tenantId, EVENTS.tableUpdated, { tableId });
+  void avisarPedidoNuevo(tenantId, dto, userId);
   return dto;
 }
 

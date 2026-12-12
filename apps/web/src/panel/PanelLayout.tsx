@@ -10,7 +10,8 @@ import { Dialogos } from '../components/dialogo';
 import { PanelProvider, usePanel } from './PanelContext';
 import { useImpresionAutomatica } from './Impresora';
 import { Llamados, useRecibeLlamados } from './Llamados';
-import { probarPush, renovarPush, usePush, type EstadoPush } from '../lib/push';
+import { probarPush, renovarPush, usePush, TEXTO_PUSH } from '../lib/push';
+import { AvisoPedidos } from './AvisoPedidos';
 import { useSyncExternalStore } from 'react';
 import { red$ } from '../lib/api';
 import './panel.css';
@@ -156,21 +157,15 @@ function BarraDemo() {
   );
 }
 
-const TEXTO_PUSH: Record<EstadoPush, string> = {
-  activo: 'También con el teléfono bloqueado',
-  inactivo: 'Con el teléfono bloqueado no llegan todavía',
-  bloqueado: 'Las notificaciones están bloqueadas: permítelas en los ajustes del navegador para este sitio',
-  'ios-instalar': 'En iPhone: toca Compartir → "Agregar a inicio" y abre KiosFood desde ese ícono para recibirlos con el teléfono bloqueado',
-  'no-soportado': 'Este navegador no permite avisos con el teléfono bloqueado (usa Chrome en Android)',
-};
 
 function InterruptorLlamados({ recibe, setRecibe }: { recibe: boolean; setRecibe: (v: boolean) => void }) {
+  const { user } = useAuth();
   const push = usePush();
   const { show } = usePanel();
   const [ocupado, setOcupado] = useState(false);
   const activar = async () => {
     try {
-      const e = await push.activar();
+      const e = await push.activar({ llamados: true });
       if (e === 'activo') show('Listo: los llamados llegan aunque el teléfono esté bloqueado');
     } catch (e) { show(`No se pudieron activar los avisos del teléfono bloqueado (${(e as Error).message})`, 'err'); }
   };
@@ -178,7 +173,12 @@ function InterruptorLlamados({ recibe, setRecibe }: { recibe: boolean; setRecibe
     const n = !recibe;
     setRecibe(n);
     setOcupado(true);
-    try { if (n) await activar(); else await push.desactivar(); } finally { setOcupado(false); }
+    try {
+      if (n) await activar();
+      // si el dueño tiene "cada pedido nuevo" en este teléfono, se apagan solo los llamados
+      else if (push.opciones?.pedidos) await push.ajustar({ llamados: false });
+      else await push.desactivar();
+    } finally { setOcupado(false); }
   };
   return (
     <div className="ll-toggle">
@@ -194,9 +194,11 @@ function InterruptorLlamados({ recibe, setRecibe }: { recibe: boolean; setRecibe
           {push.estado === 'activo' && <button className="btn sm ghost" onClick={() => probarPush().then(() => show('Enviado: debe llegar una notificación de prueba'), (e) => show((e as Error).message, 'err'))}>Probar</button>}
         </div>
       )}
+      {user?.role === 'OWNER' && <AvisoPedidos recibe={recibe} />}
     </div>
   );
 }
+
 
 const Badge = ({ n }: { n?: number }) => (n ? <i className="nbadge">{n > 99 ? '99+' : n}</i> : null);
 

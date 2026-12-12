@@ -703,6 +703,10 @@ model PushSubscription {
   endpoint  String    @unique
   p256dh    String
   auth      String
+  /// avisos del servicio (llamados de las mesas, pedidos listos, deliverys) en este equipo
+  llamados  Boolean   @default(true)
+  /// solo el propietario: un aviso por CADA pedido nuevo, con lo que pidieron
+  pedidos   Boolean   @default(false)
   createdAt DateTime  @default(now())
   lastOkAt  DateTime?
 

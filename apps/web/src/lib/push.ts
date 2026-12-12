@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 
 export type EstadoPush = 'no-soportado' | 'ios-instalar' | 'bloqueado' | 'activo' | 'inactivo';
+/** Qué avisos recibe este equipo: los del servicio (llamados) y, solo el dueño, cada pedido nuevo. */
+export interface OpcionesPush { llamados: boolean; pedidos: boolean }
 
 const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const instalada = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -32,7 +34,7 @@ export async function estadoPush(): Promise<EstadoPush> {
 }
 
 /** Pide permiso y activa los avisos (llamar desde un toque del usuario). */
-export async function activarPush(): Promise<EstadoPush> {
+export async function activarPush(opciones: Partial<OpcionesPush> = {}): Promise<EstadoPush> {
   if (!soporta()) return estadoPush();
   const permiso = await Notification.requestPermission();
   if (permiso !== 'granted') return permiso === 'denied' ? 'bloqueado' : 'inactivo';
@@ -47,8 +49,27 @@ export async function activarPush(): Promise<EstadoPush> {
       new Promise<never>((_, mal) => setTimeout(() => mal(new Error('el servicio de notificaciones del teléfono no respondió')), 20000)),
     ]);
   }
-  await api('/push/suscribir', { body: sub.toJSON() });
+  await api('/push/suscribir', { body: { ...sub.toJSON(), ...opciones } });
   return 'activo';
+}
+
+async function suscripcion() {
+  if (!soporta()) return null;
+  const reg = await navigator.serviceWorker.getRegistration('/');
+  return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+/** Qué avisos tiene este equipo según el servidor (null si no tiene ninguno). */
+export async function opcionesPush(): Promise<OpcionesPush | null> {
+  const sub = await suscripcion();
+  if (!sub || Notification.permission !== 'granted') return null;
+  return api<OpcionesPush>('/push/estado', { body: { endpoint: sub.endpoint } });
+}
+
+/** Enciende o apaga un tipo de aviso sin tocar el otro. */
+export async function ajustarPush(opciones: Partial<OpcionesPush>) {
+  const sub = await suscripcion();
+  if (sub) await api('/push/ajustar', { body: { endpoint: sub.endpoint, ...opciones } });
 }
 
 /** Quita los avisos de este equipo (al apagar el interruptor o cerrar sesión). */
@@ -74,7 +95,11 @@ export const probarPush = () => api<{ enviados: number }>('/push/probar', { meth
 /** Estado de los avisos en este equipo, actualizado en todas las pantallas a la vez. */
 export function usePush() {
   const [estado, setEstado] = useState<EstadoPush | null>(null);
-  const leer = useCallback(() => { void estadoPush().then(setEstado).catch(() => setEstado('no-soportado')); }, []);
+  const [opciones, setOpciones] = useState<OpcionesPush | null>(null);
+  const leer = useCallback(() => {
+    void estadoPush().then(setEstado).catch(() => setEstado('no-soportado'));
+    void opcionesPush().then(setOpciones).catch(() => setOpciones(null));
+  }, []);
   useEffect(() => {
     leer();
     window.addEventListener('kf:push', leer);
@@ -83,7 +108,18 @@ export function usePush() {
   const avisar = () => window.dispatchEvent(new Event('kf:push'));
   return {
     estado,
-    activar: async () => { try { return await activarPush(); } finally { avisar(); } },
+    opciones,
+    activar: async (o: Partial<OpcionesPush> = {}) => { try { return await activarPush(o); } finally { avisar(); } },
+    ajustar: async (o: Partial<OpcionesPush>) => { try { await ajustarPush(o); } finally { avisar(); } },
     desactivar: async () => { try { await desactivarPush(); } finally { avisar(); } },
   };
 }
+
+/** Qué decirle a la persona según el estado de los avisos en su equipo. */
+export const TEXTO_PUSH: Record<EstadoPush, string> = {
+  activo: 'También con el teléfono bloqueado',
+  inactivo: 'Con el teléfono bloqueado no llegan todavía',
+  bloqueado: 'Las notificaciones están bloqueadas: permítelas en los ajustes del navegador para este sitio',
+  'ios-instalar': 'En iPhone: toca Compartir → "Agregar a inicio" y abre KiosFood desde ese ícono para recibirlos con el teléfono bloqueado',
+  'no-soportado': 'Este navegador no permite avisos con el teléfono bloqueado (usa Chrome en Android)',
+};

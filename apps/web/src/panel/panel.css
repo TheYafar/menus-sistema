@@ -290,6 +290,11 @@ kbd { font: 700 10px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; 
 .ll-push span { flex: 1; }
 .ll-push.ok { color: var(--teal); font-weight: 700; }
 .ll-push .btn { flex: none; }
+/* aviso de cada pedido (solo el dueño) */
+.ap-fila { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ap-tarjeta { padding: 14px 16px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); margin-bottom: 14px; }
+.ap-tarjeta b { font-size: 15px; }
+.ap-cerrar { margin-top: 8px; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; font-weight: 700; color: var(--tx2); cursor: pointer; text-decoration: underline; }
 
 /* ---------- Negocios y planes (plataforma) ---------- */
 .pf-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }

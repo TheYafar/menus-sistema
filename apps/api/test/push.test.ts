@@ -142,4 +142,75 @@ describe('push', () => {
     const u = await prisma.pushSubscription.count({ where: { endpoint: { contains: `todos-${uid}` } } });
     expect(u).toBe(0);
   });
+  it('cada pedido nuevo: aviso solo al dueño que lo activó, con lo que pidieron (no los que toma él)', async () => {
+    const cat = (await app.inject({ method: 'POST', url: '/api/categories', headers: auth(A.token), payload: { name: 'Bebidas' } })).json();
+    const burger = (await app.inject({ method: 'POST', url: '/api/products', headers: auth(A.token), payload: { categoryId: cat.id, name: 'Hamburguesa doble', priceCents: 650 } })).json();
+    const papelon = (await app.inject({ method: 'POST', url: '/api/products', headers: auth(A.token), payload: { categoryId: cat.id, name: 'Papelón', priceCents: 150 } })).json();
+
+    // (el mesonero de A cerró sesión en todos lados en la prueba anterior: entra de nuevo)
+    const mesonero = (await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: `push-a-waiter-${uid}@test.com`.toLowerCase(), password: 'secreta123' } })).json().token as string;
+    // solo el propietario puede pedirlo
+    expect((await suscribir(mesonero, { ...sub('a-mes-ped'), pedidos: true } as any)).statusCode).toBe(403);
+    const dueno = { ...sub('a-dueno-pedidos'), pedidos: true, llamados: false };
+    expect((await suscribir(A.token, dueno as any)).statusCode).toBe(201);
+    expect((await app.inject({ method: 'POST', url: '/api/push/estado', headers: auth(A.token), payload: { endpoint: dueno.endpoint } })).json()).toEqual({ llamados: false, pedidos: true });
+    // el dueño del otro local también lo tiene: no le llegan los pedidos de A
+    await suscribir(B.token, { ...sub('b-dueno-pedidos'), pedidos: true } as any);
+
+    enviados.length = 0;
+    const desdeMesa = await app.inject({ method: 'POST', url: `/api/public/t/${A.mesa.qrToken}/orders`, payload: { items: [{ productId: burger.id, qty: 2 }, { productId: papelon.id, qty: 1 }], note: 'sin cebolla' } });
+    expect(desdeMesa.statusCode).toBe(201);
+    await hasta(() => enviados.length > 0); await esperar(100);
+    expect(enviados.map((e) => e.endpoint)).toEqual([dueno.endpoint]);
+    const d = enviados[0].datos;
+    expect(d.title).toBe(`🔔 Nuevo pedido · ${A.mesa.name}`);
+    expect(d.body).toBe(`#${desdeMesa.json().number}: 2× Hamburguesa doble, 1× Papelón · $14,50\nNota: sin cebolla`);
+    expect(d.kind).toBe('PEDIDO');
+    expect(d.url).toBe('/panel/cocina');
+
+    // un llamado de mesa no le llega a ese teléfono (apagó los llamados), sí al mesonero
+    enviados.length = 0;
+    await app.inject({ method: 'POST', url: `/api/public/t/${A.mesa.qrToken}/calls`, payload: { kind: 'BILL' } });
+    await hasta(() => enviados.length > 0); await esperar(100);
+    expect(enviados.map((e) => e.endpoint)).not.toContain(dueno.endpoint);
+
+    // el que toma el mesonero sí le avisa; el que toma él mismo, no
+    enviados.length = 0;
+    await app.inject({ method: 'POST', url: '/api/orders', headers: auth(mesonero), payload: { tableId: A.mesa.id, items: [{ productId: papelon.id, qty: 3 }] } });
+    await hasta(() => enviados.length > 0); await esperar(100);
+    expect(enviados.map((e) => e.endpoint)).toEqual([dueno.endpoint]);
+    expect(enviados[0].datos.body).toContain('3× Papelón · $4,50 (lo tomó WAITER)');
+    enviados.length = 0;
+    await app.inject({ method: 'POST', url: '/api/orders', headers: auth(A.token), payload: { tableId: A.mesa.id, items: [{ productId: papelon.id, qty: 1 }] } });
+    await esperar(200);
+    expect(enviados).toEqual([]);
+
+    // al apagarlo deja de llegar
+    expect((await app.inject({ method: 'POST', url: '/api/push/ajustar', headers: auth(A.token), payload: { endpoint: dueno.endpoint, pedidos: false } })).json()).toEqual({ ok: true });
+    expect((await app.inject({ method: 'POST', url: '/api/push/ajustar', headers: auth(mesonero), payload: { endpoint: dueno.endpoint, pedidos: true } })).statusCode).toBe(403);
+    enviados.length = 0;
+    await app.inject({ method: 'POST', url: `/api/public/t/${A.mesa.qrToken}/orders`, payload: { items: [{ productId: burger.id, qty: 1 }] } });
+    await esperar(200);
+    expect(enviados.map((e) => e.endpoint)).not.toContain(dueno.endpoint);
+
+    // si el teléfono pasa a otra cuenta, no hereda el aviso de cada pedido
+    await suscribir(mesonero, sub('a-dueno-pedidos'));
+    expect(await prisma.pushSubscription.findUnique({ where: { endpoint: dueno.endpoint }, select: { pedidos: true, llamados: true } })).toEqual({ pedidos: false, llamados: true });
+  });
+  it('pedido por el link: al dueño con "cada pedido" le suena UNA sola vez', async () => {
+    const t = await prisma.tenant.findUniqueOrThrow({ where: { id: A.tenantId }, select: { slug: true } });
+    await app.inject({ method: 'PUT', url: '/api/pedidos-online', headers: auth(A.token), payload: { onlineEnabled: true, pickupEnabled: true, deliveryEnabled: false } });
+    const prod = await prisma.product.findFirstOrThrow({ where: { tenantId: A.tenantId, name: 'Papelón' } });
+    const tel = { ...sub('a-dueno-todo'), pedidos: true, llamados: true };
+    await suscribir(A.token, tel as any);
+    enviados.length = 0;
+    const r = await app.inject({ method: 'POST', url: `/api/public/l/${t.slug}/orders`, payload: { items: [{ productId: prod.id, qty: 2, modifierIds: [] }], type: 'RETIRO', customerName: 'María', customerPhone: '04145551234' } });
+    expect(r.statusCode).toBe(201);
+    await hasta(() => enviados.length > 0); await esperar(150);
+    const alDueno = enviados.filter((e) => e.endpoint === tel.endpoint);
+    expect(alDueno).toHaveLength(1);
+    expect(alDueno[0].datos.title).toBe('🔔 Nuevo pedido · Para retirar · María');
+    expect(alDueno[0].datos.body).toContain('2× Papelón · $3,00');
+    expect(alDueno[0].datos.url).toBe('/panel/delivery');
+  });
 });

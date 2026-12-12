@@ -6,6 +6,8 @@ import { Icon } from '../components/ui';
 import { usePanel } from './PanelContext';
 import { OrderTicket } from './OrderTicket';
 import { useAuth } from '../auth/AuthContext';
+import { TarjetaAvisoPedidos } from './AvisoPedidos';
+import { useRecibeLlamados } from './Llamados';
 
 export const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
   RECEIVED: 'Empezar',
@@ -29,7 +31,8 @@ export async function advance(order: OrderDTO, show: (m: string, k?: 'ok' | 'err
 export function Resumen() {
   useTick(5000);
   const { orders, calls, tables, fresh, show, reloadCalls } = usePanel();
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
+  const [recibe] = useRecibeLlamados(user?.role);
   const nav = useNavigate();
   const occupied = tables.filter((t) => t.session).length;
   const openTotal = tables.reduce((s, t) => s + (t.session?.totalCents ?? 0), 0);
@@ -46,6 +49,7 @@ export function Resumen() {
 
   return (
     <>
+      {user?.role === 'OWNER' && <TarjetaAvisoPedidos recibe={recibe} />}
       <div className="kpis">
         <div className="kpi"><div className="l">Pedidos activos</div><div className="v num">{orders.length}</div><div className="s">{orders.filter((o) => o.status === 'RECEIVED').length} sin empezar</div></div>
         <div className="kpi"><div className="l">Mesas ocupadas</div><div className="v num">{occupied}<span className="dim" style={{ fontSize: 16 }}> / {tables.length}</span></div><div className="s">{tables.filter((t) => t.session?.status === 'BILL_REQUESTED').length} pidieron la cuenta</div></div>

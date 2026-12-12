@@ -12,7 +12,8 @@
  * - Nunca hace fallar la petición que la dispara: si algo sale mal, solo se registra.
  */
 import webpush from 'web-push';
-import type { OrderDTO, Role, ServiceCallDTO } from '@mesaqr/shared';
+import { fmtUsd, type OrderDTO, type Role, type ServiceCallDTO } from '@mesaqr/shared';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 
 interface Claves { publicKey: string; privateKey: string }
@@ -42,7 +43,7 @@ export interface Aviso {
   /** misma etiqueta = reemplaza a la notificación anterior (y permite cerrarla) */
   tag: string;
   url: string;
-  kind?: 'WAITER' | 'BILL' | 'READY';
+  kind?: 'WAITER' | 'BILL' | 'READY' | 'PEDIDO';
   /** si es true, el teléfono cierra la notificación con esa etiqueta en vez de mostrar una */
   cerrar?: boolean;
 }
@@ -54,11 +55,15 @@ export function usarEnviador(f: Enviar) { enviar = f; }
 
 const SUJETO = process.env.VAPID_SUBJECT || `mailto:soporte@${(process.env.PUBLIC_WEB_URL ?? 'http://localhost').replace(/^https?:\/\//, '').replace(/[:/].*$/, '') || 'localhost'}`;
 
-/** Envía un aviso a los equipos del personal de un negocio (menos cocina). */
-export async function avisarAlPersonal(tenantId: string, aviso: Aviso, soloUsuario?: string, soloRoles?: Role[]) {
+/**
+ * Envía un aviso a los equipos del personal de un negocio (menos cocina).
+ * Por defecto, solo a los equipos con los avisos del servicio encendidos; `filtro` lo cambia
+ * (p. ej. los avisos de cada pedido nuevo van a los equipos que pidieron ESOS).
+ */
+export async function avisarAlPersonal(tenantId: string, aviso: Aviso, soloUsuario?: string, soloRoles?: Role[], filtro: Prisma.PushSubscriptionWhereInput = { llamados: true }) {
   try {
     const subs = await prisma.pushSubscription.findMany({
-      where: { tenantId, ...(soloUsuario ? { userId: soloUsuario } : {}), user: { active: true, role: soloRoles ? { in: soloRoles } : { not: 'KITCHEN' } } },
+      where: { tenantId, ...filtro, ...(soloUsuario ? { userId: soloUsuario } : {}), user: { active: true, role: soloRoles ? { in: soloRoles } : { not: 'KITCHEN' } } },
       select: { id: true, endpoint: true, p256dh: true, auth: true },
     });
     if (!subs.length) return { enviados: 0 };
@@ -144,7 +149,33 @@ export function avisarPedidoExterno(tenantId: string, o: OrderDTO) {
     body: `#${o.number} ${o.externo?.customerName ?? ''}${o.externo?.zoneName ? ` (${o.externo.zoneName})` : ''}: ${resumen(o)}`,
     tag: `externo-${o.id}`,
     url: '/panel/delivery',
-  }, undefined, ['OWNER', 'MANAGER', 'CASHIER']);
+    // quien tiene "cada pedido nuevo" ya recibe el suyo (más completo): no le suena dos veces
+  }, undefined, ['OWNER', 'MANAGER', 'CASHIER'], { llamados: true, pedidos: false });
+}
+
+/** "2× Hamburguesa doble, 1× Papelón y 3 más" */
+function loQuePidieron(o: OrderDTO) {
+  const MAX = 4;
+  const lista = o.items.slice(0, MAX).map((i) => `${i.qty}× ${i.name}`).join(', ');
+  const resto = o.items.length - MAX;
+  return resto > 0 ? `${lista} y ${resto} más` : lista;
+}
+
+/**
+ * Entró un pedido (de una mesa, del mesonero, del link o de WhatsApp): aviso para el dueño que
+ * lo activó en su teléfono, con lo que pidieron y el total. No se le avisa de los que toma él.
+ */
+export function avisarPedidoNuevo(tenantId: string, o: OrderDTO, creadoPor?: string) {
+  const cliente = o.externo?.customerName ? ` · ${o.externo.customerName}` : '';
+  const donde = o.type === 'DELIVERY' ? `Delivery${cliente}` : o.type === 'RETIRO' ? `Para retirar${cliente}` : (o.tableName ?? 'Mesa');
+  const quien = o.source === 'WAITER' && o.createdByName ? ` (lo tomó ${o.createdByName})` : '';
+  return avisarAlPersonal(tenantId, {
+    title: `🔔 Nuevo pedido · ${donde}`,
+    body: `#${o.number}: ${loQuePidieron(o)} · ${fmtUsd(o.totalCents)}${quien}${o.note ? `\nNota: ${o.note}` : ''}`,
+    tag: `pedido-${o.id}`,
+    url: o.type === 'MESA' ? '/panel/cocina' : '/panel/delivery',
+    kind: 'PEDIDO',
+  }, undefined, ['OWNER'], { pedidos: true, ...(creadoPor ? { userId: { not: creadoPor } } : {}) });
 }
 
 /** Le asignaron una entrega al repartidor. */

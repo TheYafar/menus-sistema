@@ -70,17 +70,19 @@ self.addEventListener('push', (event) => {
       return;
     }
     const cuenta = d.kind === 'BILL';
+    // aviso al dueño de cada pedido nuevo: suena y queda en la bandeja, sin tapar la pantalla
+    const pedido = d.kind === 'PEDIDO';
     await self.registration.showNotification(d.title || 'KiosFood', {
       body: d.body || '',
       tag: d.tag,
       renotify: true,            // vuelve a sonar aunque reemplace a otra con la misma etiqueta
-      requireInteraction: true,  // se queda en pantalla hasta que la toquen
-      vibrate: cuenta ? [300, 120, 300, 120, 300, 120, 700] : [500, 200, 500, 200, 800],
+      requireInteraction: !pedido, // los llamados se quedan en pantalla hasta que los toquen
+      vibrate: pedido ? [200, 100, 200] : cuenta ? [300, 120, 300, 120, 300, 120, 700] : [500, 200, 500, 200, 800],
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       lang: 'es-VE',
       data: { url: d.url || '/panel' },
-      actions: d.kind ? [{ action: 'ver', title: 'Ver la mesa' }] : [],
+      actions: pedido ? [{ action: 'ver', title: 'Ver el pedido' }] : d.kind ? [{ action: 'ver', title: 'Ver la mesa' }] : [],
     });
   })());
 });
