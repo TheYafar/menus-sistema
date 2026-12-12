@@ -74,6 +74,8 @@ export interface TenantPublicDTO {
   rateBsCents: number; rateUpdatedAt: string | null;
   /** cómo se ve el link del catálogo al compartirlo (vacío = nombre del local y texto por defecto) */
   shareTitle?: string | null; shareDescription?: string | null; shareImageUrl?: string | null; shareMessage?: string | null;
+  /** diseño del catálogo (ver temaCatalogo) */
+  catalogo?: import('./catalogo').CatalogoTema;
   /** restaurante de prueba del botón "Probar la demo" (se borra solo) */
   demo?: boolean;
 }

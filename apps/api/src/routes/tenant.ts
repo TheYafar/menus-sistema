@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { EVENTS, problemaClave, LINKS_RESERVADOS, LINK_RE, PIN_RE, USUARIO_RE, pinDebil } from '@mesaqr/shared';
+import type { Prisma } from '@prisma/client';
+import { EVENTS, problemaClave, ESTILOS, LETRAS, VISTAS, PORTADAS, BORDES, temaCatalogo, LINKS_RESERVADOS, LINK_RE, PIN_RE, USUARIO_RE, pinDebil } from '@mesaqr/shared';
 import { prisma } from '../db.js';
 import { ADMIN_ROLES, HttpError, badRequest, forbidden, notFound, parse, requireRole } from '../http.js';
 import { toTenantDTO, toUserDTO } from '../mappers.js';
@@ -20,6 +21,16 @@ const tenantSchema = z.object({
   shareDescription: z.string().trim().max(160, 'La descripción puede tener hasta 160 letras').nullable().optional().transform((v) => v || null),
   shareImageUrl: z.string().trim().max(500).regex(/^(https:\/\/|\/uploads\/)/, 'Imagen no válida').nullable().optional().or(z.literal('').transform(() => null)),
   shareMessage: z.string().trim().max(300, 'El mensaje puede tener hasta 300 letras').nullable().optional().transform((v) => v || null),
+  catalogo: z.object({
+    estilo: z.enum(ESTILOS), letra: z.enum(LETRAS), vista: z.enum(VISTAS), portada: z.enum(PORTADAS), bordes: z.enum(BORDES),
+    verBs: z.boolean(), buscador: z.boolean(),
+    anuncio: z.string().trim().max(120, 'El anuncio puede tener hasta 120 letras').nullable(),
+    horario: z.string().trim().max(80, 'El horario puede tener hasta 80 letras').nullable(),
+    direccion: z.string().trim().max(120, 'La dirección puede tener hasta 120 letras').nullable(),
+    mapsUrl: z.string().trim().max(500).regex(/^https:\/\//, 'El link del mapa debe empezar con https://').nullable().or(z.literal('').transform(() => null)),
+    instagram: z.string().trim().max(60).nullable(),
+    cerradoTexto: z.string().trim().max(160, 'El aviso puede tener hasta 160 letras').nullable(),
+  }).partial().transform((c) => temaCatalogo(c)).optional(),
 });
 
 /** ¿Por qué no se puede usar este link? (null = se puede) */
@@ -59,7 +70,7 @@ export async function tenantRoutes(app: FastifyInstance, rt: Realtime) {
 
   app.patch('/tenant', admin, async (req) => {
     const body = parse(tenantSchema, req.body);
-    const t = await prisma.tenant.update({ where: { id: req.user.tenantId }, data: body });
+    const t = await prisma.tenant.update({ where: { id: req.user.tenantId }, data: { ...body, catalogo: body.catalogo as Prisma.InputJsonObject | undefined } });
     rt.toTenant(t.id, EVENTS.menuUpdated, {});
     return toTenantDTO(t);
   });

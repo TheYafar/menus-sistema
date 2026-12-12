@@ -60,7 +60,8 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
         connectSrc: ["'self'", 'ws:', 'wss:'],
         fontSrc: ["'self'", 'data:'],
         objectSrc: ["'none'"],
-        frameAncestors: ["'none'"],
+        // solo el propio sitio puede mostrar sus páginas en un marco (vista previa del catálogo en el panel)
+        frameAncestors: ["'self'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
       },

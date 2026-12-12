@@ -372,3 +372,127 @@ img { display: block; max-width: 100%; }
 .legal-fecha { font-size: 13px; color: var(--tx3) !important; margin: 4px 0 18px; }
 .legal-links { display: flex; justify-content: center; gap: 14px; margin-top: 10px; font-size: 12.5px; }
 .legal-links a { color: var(--tx3); }
+
+/* ---------- catálogo del local (/p/<link>): diseño que escoge el dueño ---------- */
+body[data-cat-estilo='claro'] {
+  --bg: #FFFFFF; --bg2: #FFFFFF; --s1: #FFFFFF; --s2: #F5F5F6; --s3: #ECECEE; --line: #ECECEE; --line2: #DCDCE0;
+  --tx: #17151C; --tx2: #5C5866; --tx3: #9895A0; --shadow: 0 1px 2px rgba(20, 15, 30, .05), 0 8px 22px rgba(20, 15, 30, .06);
+}
+body[data-cat-estilo='color'] {
+  --bg: color-mix(in srgb, var(--accent) 9%, #FFFFFF); --bg2: #FFFFFF; --s1: #FFFFFF;
+  --s2: color-mix(in srgb, var(--accent) 12%, #FFFFFF); --s3: color-mix(in srgb, var(--accent) 18%, #FFFFFF);
+  --line: color-mix(in srgb, var(--accent) 18%, #FFFFFF); --line2: color-mix(in srgb, var(--accent) 30%, #FFFFFF);
+}
+body[data-cat-estilo='oscuro'] {
+  --accent2: color-mix(in srgb, var(--accent) 65%, #ffffff); --accent-bg: color-mix(in srgb, var(--accent) 18%, transparent);
+  --teal: #2FD39A; --teal-bg: rgba(47, 211, 154, .14); --red: #FF6B6B; --red-bg: rgba(255, 107, 107, .16);
+  --bg: #100D14; --bg2: #19141F; --s1: #1C1723; --s2: #251E2E; --s3: #2E2639; --line: #2C2535; --line2: #3B3247;
+  --tx: #FBF6F1; --tx2: #C8BBB2; --tx3: #8D8089; --shadow: none; color-scheme: dark;
+}
+body[data-cat-letra='elegante'] { --cat-font: 'Playfair Display', Georgia, serif; }
+body[data-cat-letra='divertida'] { --cat-font: 'Fredoka', 'Trebuchet MS', sans-serif; }
+body[data-cat-letra='fuerte'] { --cat-font: 'Oswald', 'Arial Narrow', sans-serif; }
+body[data-cat-bordes='rectos'] { --radius: 6px; }
+body[data-cat-bordes='rectos'] :is(.btn, .input, .chip, .pimg, .empty, .cat-logo, .cat-dato, .cat-anuncio, .cat-cerrado, .cat-chip, .tag) { border-radius: 6px; }
+body[data-cat-bordes='rectos'] .sheet { border-radius: 10px 10px 0 0; }
+
+.cat { max-width: 1120px; margin: 0 auto; padding-bottom: 120px; }
+.cat :is(.cat-nombre, .cat-frase, .mb-cat, .mb-nombre) { font-family: var(--cat-font, inherit); }
+body[data-cat-letra='fuerte'] .cat :is(.cat-nombre, .mb-cat) { text-transform: uppercase; letter-spacing: .01em; font-weight: 700; }
+body[data-cat-letra='elegante'] .cat :is(.cat-nombre, .mb-cat) { font-weight: 800; letter-spacing: -.01em; }
+
+/* portada */
+.cat-hero { position: relative; overflow: hidden; color: #fff; isolation: isolate;
+  background: radial-gradient(420px 260px at 92% -10%, rgba(255, 255, 255, .3), transparent 70%),
+    radial-gradient(300px 220px at -5% 110%, color-mix(in srgb, var(--accent) 40%, #FFC23D), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, #FFC23D), var(--accent) 55%, color-mix(in srgb, var(--accent) 65%, #3B0D00)); }
+.cat-hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 240px; height: 240px; border-radius: 50%; border: 36px solid rgba(255, 255, 255, .08); z-index: -1; }
+.cat-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; z-index: -2; }
+.cat-hero.con-foto::before { content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .05) 0%, rgba(0, 0, 0, .25) 40%, rgba(0, 0, 0, .78) 100%); }
+.cat-hero.con-foto::after { display: none; }
+.cat-hero-in { padding: 22px 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.cat-hero-grande { min-height: 300px; display: flex; flex-direction: column; justify-content: flex-end; }
+.cat-hero-grande.con-foto { min-height: 360px; }
+.cat-hero-compacta { border-radius: 0 0 26px 26px; }
+.cat-marca { display: flex; align-items: center; gap: 14px; }
+.cat-logo { width: 64px; height: 64px; flex: none; border-radius: 18px; object-fit: cover; background: #fff; border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 8px 22px rgba(0, 0, 0, .22); }
+.cat-hero-grande .cat-logo { width: 76px; height: 76px; border-radius: 22px; }
+.cat-logo-letra { display: grid; place-items: center; color: var(--accent); font-size: 32px; font-weight: 900; font-family: var(--cat-font, inherit); }
+.cat-nombre { font-size: 26px; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; text-shadow: 0 2px 12px rgba(0, 0, 0, .18); overflow-wrap: anywhere; }
+.cat-hero-grande .cat-nombre { font-size: 32px; }
+.cat-frase { font-size: 15px; font-weight: 700; margin-top: 5px; opacity: .95; line-height: 1.25; }
+.cat-desc { font-size: 14px; line-height: 1.45; opacity: .93; max-width: 60ch; }
+.cat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .28); color: #fff; border-radius: 99px; padding: 5px 12px; font-size: 12px; font-weight: 800; backdrop-filter: blur(6px); }
+.cat-chip i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.cat-chip.abierto i { background: #3BF0A4; box-shadow: 0 0 0 3px rgba(59, 240, 164, .3); }
+.cat-chip.cerrado i { background: #FFD166; }
+
+.cat-cuerpo { padding: 14px 16px 0; }
+.cat-info { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.cat-dato { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 99px; background: var(--s1); border: 1px solid var(--line); color: var(--tx); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); }
+.cat-dato svg { color: var(--accent); flex: none; }
+.cat-dato small { color: var(--accent); font-weight: 800; font-size: 11.5px; }
+.cat-dato.wa svg { color: #1FAF54; }
+.cat-anuncio { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 13px 16px; border-radius: 16px; font-weight: 800; font-size: 15px; line-height: 1.3;
+  color: var(--accent-ink); background: linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #FFC23D)); box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 28%, transparent); }
+.cat-anuncio svg { width: 22px; height: 22px; flex: none; }
+.cat-cerrado { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 12px; padding: 14px 16px; border-radius: 16px; background: var(--s1); border: 1px solid var(--line); border-left: 5px solid var(--sun); box-shadow: var(--shadow); }
+.cat-cerrado b { font-size: 15px; }
+.cat-cerrado .btn { margin-top: 4px; }
+.cat-vacio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 44px 20px; margin-top: 8px; border-radius: 20px; background: var(--s1); border: 1px dashed var(--line2); }
+.cat-vacio b { font-size: 17px; font-family: var(--cat-font, inherit); }
+.cat-vacio p { max-width: 36ch; }
+.cat-vacio-ic { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-bg); color: var(--accent); margin-bottom: 4px; }
+.cat-vacio-ic svg { width: 32px; height: 32px; }
+.cat-pie { text-align: center; color: var(--tx3); font-size: 12px; padding: 34px 0 10px; }
+.cat-pie a { font-weight: 800; }
+.cat .mb-cat { font-size: 20px !important; margin: 22px 0 12px !important; letter-spacing: -.02em; }
+.cat .mb-cats .btn { border-radius: 99px; }
+
+/* productos en cuadrícula y con foto grande */
+.mb-grid { display: grid; gap: 12px; }
+.mb-cuadricula { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mb-grande { grid-template-columns: 1fr; gap: 16px; }
+.mb-tarjeta { display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; text-align: left; transition: transform .15s, box-shadow .15s; }
+.mb-tarjeta:not(:disabled):hover { transform: translateY(-2px); }
+.mb-tarjeta:disabled { opacity: .55; }
+.mb-tarjeta.en-pedido { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg), var(--shadow); }
+.mb-foto { position: relative; aspect-ratio: 1; }
+.mb-grande .mb-foto { aspect-ratio: 16 / 10; }
+.mb-foto .pimg { border-radius: 0 !important; }
+.mb-etq { position: absolute; left: 8px; top: 8px; background: var(--s1) !important; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
+.mb-agotado { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: #fff; font-weight: 900; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+.mb-info { padding: 10px 12px 12px; display: flex; flex-direction: column; flex: 1; gap: 3px; }
+.mb-grande .mb-info { padding: 14px 16px 16px; }
+.mb-nombre { font-size: 15px; line-height: 1.2; }
+.mb-grande .mb-nombre { font-size: 18px; }
+.mb-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mb-pie { margin-top: auto; padding-top: 8px; align-items: flex-end !important; }
+.mb-mas { min-width: 34px; }
+
+@media (min-width: 720px) {
+  .cat-hero-in { padding: 34px 32px 30px; }
+  .cat-hero-grande { min-height: 340px; }
+  .cat-hero-grande.con-foto { min-height: 420px; }
+  .cat-hero-compacta { border-radius: 0 0 32px 32px; }
+  .cat-hero-grande .cat-nombre { font-size: 44px; }
+  .cat-hero-grande .cat-logo { width: 96px; height: 96px; border-radius: 26px; }
+  .cat-cuerpo { padding: 20px 32px 0; }
+  .cat-v-lista .mb-lista { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cat .mb-cuadricula { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .cat .mb-grande { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+}
+@media (min-width: 1000px) {
+  .cat { padding-top: 20px; }
+  .cat-hero { border-radius: 30px; }
+  .cat .mb-cuadricula { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cat .mb-grande { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* color de marca claro (amarillo, lima…): texto oscuro encima para que se lea */
+body[data-cat-claro] .cat-hero:not(.con-foto) { color: #1E1406; }
+body[data-cat-claro] .cat-hero:not(.con-foto) .cat-nombre { text-shadow: none; }
+body[data-cat-claro] .cat-hero:not(.con-foto) .cat-chip { background: rgba(30, 20, 6, .08); border-color: rgba(30, 20, 6, .14); color: #1E1406; }
+body[data-cat-claro] .cat-hero:not(.con-foto) .cat-chip.cerrado i { background: #B7791F; }
+body[data-cat-claro] .cat-hero:not(.con-foto) .cat-chip:not(.abierto):not(.cerrado) i { background: #1E1406; }

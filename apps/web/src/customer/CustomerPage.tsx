@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { EVENTS, fmtBsFromUsd, fmtUsd, formatCents, type OrderDTO, type OrderStatus, type ProductDTO, type PublicMenuDTO } from '@mesaqr/shared';
+import { EVENTS, fmtBsFromUsd, fmtUsd, formatCents, temaCatalogo, type OrderDTO, type OrderStatus, type ProductDTO, type PublicMenuDTO } from '@mesaqr/shared';
 import { api } from '../lib/api';
 import { useData, useRealtime, useToast } from '../lib/hooks';
 import { Icon, Price, Sheet, Toast } from '../components/ui';
@@ -11,6 +11,7 @@ import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../o
 import { Resena, TarjetaCliente } from './Fidelidad';
 import { Cargando } from '../components/Cargando';
 import { PaySheet } from './PaySheet';
+import { useTemaCatalogo } from './temaCatalogo';
 
 interface SessionSummary { id: string | null; status: 'OPEN' | 'BILL_REQUESTED' | null; totalCents: number; discountCents?: number; orders: OrderDTO[] }
 
@@ -66,8 +67,10 @@ export function CustomerPage() {
   });
 
   const tenant = menu.data?.tenant;
+  // el mismo diseño que el dueño escogió para su catálogo (fondo, letra, color, vista de productos)
+  const tema = temaCatalogo(tenant?.catalogo);
+  useTemaCatalogo(tenant ? tema : null, tenant?.primaryColor ?? null);
   useEffect(() => {
-    if (tenant?.primaryColor) document.documentElement.style.setProperty('--accent', tenant.primaryColor);
     if (tenant) document.title = `${tenant.name} · Menú`;
   }, [tenant]);
 
@@ -146,7 +149,7 @@ export function CustomerPage() {
       </div>
 
       {view === 'menu' ? (
-        <MenuBrowser categories={menu.data.categories} rate={rate} cart={cart.lines} onPick={(p) => setPicking({ product: p })} />
+        <MenuBrowser categories={menu.data.categories} rate={tema.verBs ? rate : 0} cart={cart.lines} vista={tema.vista} buscador={tema.buscador} onPick={(p) => setPicking({ product: p })} />
       ) : (
         <div className="stack" style={{ marginTop: 12 }}>
           {paidAll && !orders.length && (

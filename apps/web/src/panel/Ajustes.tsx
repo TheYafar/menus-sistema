@@ -12,6 +12,7 @@ import { WhatsappBox } from './WhatsappAjustes';
 import { linkPedidos, textoCompartir, waLink } from '../lib/externo';
 import { PersonalBox } from './Personal';
 import { LinkCatalogoBox } from './LinkCatalogo';
+import { DisenoCatalogoBox } from './DisenoCatalogo';
 
 export function Ajustes() {
   const { tenant, setTenant } = useAuth();
@@ -54,11 +55,13 @@ export function Ajustes() {
         <b style={{ fontSize: 16 }}>Tu negocio</b>
         <label className="label">Nombre</label>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-        <p className="xs dim" style={{ marginTop: 6 }}>El logo, el color y cómo se ve tu link están en <a href="#link">Tu link</a>.</p>
+        <p className="xs dim" style={{ marginTop: 6 }}>El logo y cómo se ve tu link están en <a href="#link">Tu link</a>; el color y el diseño, en <a href="#diseno">Diseño de tu catálogo</a>.</p>
         <button className="btn primary" style={{ marginTop: 14 }} onClick={saveBusiness}>Guardar</button>
       </div>
 
       <LinkCatalogoBox />
+
+      <DisenoCatalogoBox />
 
       <PaymentMethodsBox />
 

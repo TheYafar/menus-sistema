@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fmtBsFromUsd, fmtUsd, formatCents, type MenuOnlineDTO, type OrderDTO, type ProductDTO } from '@mesaqr/shared';
+import { fmtBsFromUsd, fmtUsd, formatCents, temaCatalogo, type MenuOnlineDTO, type OrderDTO, type ProductDTO } from '@mesaqr/shared';
 import { api, storage } from '../lib/api';
 import { useData, useToast } from '../lib/hooks';
 import { Sheet, Toast } from '../components/ui';
@@ -10,6 +10,7 @@ import { CartSheet } from '../ordering/CartSheet';
 import { cartCount, cartTotal, toOrderInput, useCart, type CartLine } from '../ordering/cart';
 import { Cargando } from '../components/Cargando';
 import { waLink } from '../lib/externo';
+import { useTemaCatalogo, useVistaPrevia } from './temaCatalogo';
 
 type Tipo = 'RETIRO' | 'DELIVERY';
 interface Cliente { name: string; phone: string; address: string; addressRef: string; zoneId: string }
@@ -27,15 +28,18 @@ export function PedidoOnline() {
   const [checkout, setCheckout] = useState<{ note: string } | null>(null);
   // el último pedido de este teléfono (para volver al seguimiento)
   const ultimo = storage.get(`kf.ultimo.${slug}`);
+  // vista previa dentro del panel (Ajustes → Diseño): el panel manda el diseño sin guardar
+  const previa = useVistaPrevia();
 
   const m = menu.data;
-  const tenant = m?.tenant;
+  const tenant = m?.tenant ? { ...m.tenant, ...previa } : undefined;
+  const tema = temaCatalogo(tenant?.catalogo);
+  useTemaCatalogo(tenant ? tema : null, tenant?.primaryColor ?? null);
   useEffect(() => {
-    if (tenant?.primaryColor) document.documentElement.style.setProperty('--accent', tenant.primaryColor);
     if (tenant) document.title = tenant.shareTitle || `${tenant.name} · Pedidos`;
     // el local cambió su link: se muestra el actual (el viejo sigue funcionando)
-    if (tenant && tenant.slug !== slug) nav(`/p/${tenant.slug}`, { replace: true });
-  }, [tenant, slug, nav]);
+    if (tenant && tenant.slug !== slug && !previa) nav(`/p/${tenant.slug}`, { replace: true });
+  }, [tenant?.shareTitle, tenant?.name, tenant?.slug, slug, nav, previa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (menu.loading) return <Cargando pantalla texto="Cargando menú…" />;
   if (!m || !tenant) {
@@ -49,44 +53,77 @@ export function PedidoOnline() {
     );
   }
   const rate = tenant.rateBsCents;
+  const portada = tenant.shareImageUrl;
+  const envioDesde = m.deliveryEnabled && m.zones.length ? Math.min(...m.zones.map((z) => z.feeCents)) : null;
+  const productos = m.categories.reduce((n, c) => n + c.products.length, 0);
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 16px 120px' }}>
-      {tenant.shareImageUrl && <img className="po-portada" src={tenant.shareImageUrl} alt="" />}
-      <header className={`hero ${tenant.shareImageUrl ? 'con-portada' : ''}`}>
-        <div className="row" style={{ gap: 12 }}>
-          {tenant.logoUrl ? (
-            <img src={tenant.logoUrl} alt="" style={{ width: 50, height: 50, borderRadius: 14, objectFit: 'cover', border: '2px solid rgba(255,255,255,.7)' }} />
-          ) : (
-            <div style={{ width: 50, height: 50, borderRadius: 14, background: 'rgba(255,255,255,.95)', color: 'var(--accent)', display: 'grid', placeItems: 'center', fontSize: 24, fontWeight: 900 }}>{tenant.name[0]}</div>
-          )}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: '-.02em', lineHeight: 1.15 }}>{tenant.name}</div>
-            {tenant.shareTitle && tenant.shareTitle !== tenant.name && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 3, lineHeight: 1.25 }}>{tenant.shareTitle}</div>}
-            <div style={{ fontSize: 12, opacity: .9, marginTop: 2 }}>
-              {m.abierto ? [m.pickupEnabled && 'Retiro en el local', m.deliveryEnabled && 'Delivery'].filter(Boolean).join(' · ') : 'Menú'}
+    <div className={`cat cat-v-${tema.vista}`}>
+      <header className={`cat-hero cat-hero-${tema.portada}${portada ? ' con-foto' : ''}`}>
+        {portada && <img className="cat-hero-img" src={portada} alt="" />}
+        <div className="cat-hero-in">
+          <div className="cat-marca">
+            {tenant.logoUrl
+              ? <img className="cat-logo" src={tenant.logoUrl} alt={`Logo de ${tenant.name}`} />
+              : <div className="cat-logo cat-logo-letra" aria-hidden="true">{tenant.name[0]}</div>}
+            <div style={{ minWidth: 0 }}>
+              <h1 className="cat-nombre">{tenant.name}</h1>
+              {tenant.shareTitle && tenant.shareTitle !== tenant.name && <p className="cat-frase">{tenant.shareTitle}</p>}
             </div>
           </div>
-        </div>
-        {tenant.shareDescription && <p style={{ fontSize: 13.5, opacity: .95, marginTop: 10, lineHeight: 1.4 }}>{tenant.shareDescription}</p>}
-        <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          {rate > 0 && <span className="chip-w num">Tasa: Bs {formatCents(rate)} por $1</span>}
-          {m.abierto && m.deliveryEnabled && m.zones.length > 0 && <span className="chip-w">🛵 Delivery desde {fmtUsd(Math.min(...m.zones.map((z) => z.feeCents)))}</span>}
+          {tenant.shareDescription && <p className="cat-desc">{tenant.shareDescription}</p>}
+          <div className="cat-chips">
+            <span className={`cat-chip ${m.abierto ? 'abierto' : 'cerrado'}`}><i />{m.abierto ? 'Recibiendo pedidos' : 'Solo menú'}</span>
+            {m.abierto && m.pickupEnabled && <span className="cat-chip">Retiro en el local</span>}
+            {m.abierto && m.deliveryEnabled && <span className="cat-chip">Delivery{envioDesde != null ? ` desde ${fmtUsd(envioDesde)}` : ''}</span>}
+            {tema.verBs && rate > 0 && <span className="cat-chip num">Bs {formatCents(rate)} por $1</span>}
+          </div>
         </div>
       </header>
 
-      {!m.abierto && (
-        <div className="card" style={{ background: "var(--accent-bg)", marginBottom: 10 }}>
-          <b>Ahora no estamos recibiendo pedidos por aquí</b>
-          <p className="sm muted" style={{ marginTop: 4 }}>Puedes ver el menú{m.whatsapp ? ' y escribirnos por WhatsApp' : ''}.</p>
-          {m.whatsapp && <a className="btn ok sm" style={{ marginTop: 8 }} href={waLink(m.whatsapp, `Hola ${tenant.name}, quiero hacer un pedido`)} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}
-        </div>
-      )}
-      {ultimo && (
-        <button className="btn block" style={{ marginBottom: 10 }} onClick={() => nav(`/pedido/${ultimo}`)}>📦 Ver mi último pedido</button>
-      )}
+      <div className="cat-cuerpo">
+        {(tema.horario || tema.direccion || tema.instagram || m.whatsapp) && (
+          <div className="cat-info">
+            {tema.horario && <span className="cat-dato"><Ico d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" />{tema.horario}</span>}
+            {tema.direccion && (tema.mapsUrl
+              ? <a className="cat-dato" href={tema.mapsUrl} target="_blank" rel="noreferrer"><Ico d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />{tema.direccion}<small>Ver mapa</small></a>
+              : <span className="cat-dato"><Ico d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />{tema.direccion}</span>)}
+            {tema.instagram && <a className="cat-dato" href={`https://instagram.com/${tema.instagram}`} target="_blank" rel="noreferrer"><Ico d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm5.5-9.5h.01" />@{tema.instagram}</a>}
+            {m.whatsapp && <a className="cat-dato wa" href={waLink(m.whatsapp, `Hola ${tenant.name}, vi su menú`)} target="_blank" rel="noreferrer"><Ico d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21Z" />WhatsApp</a>}
+          </div>
+        )}
 
-      <MenuBrowser categories={m.categories} rate={rate} cart={cart.lines} onPick={(p) => (m.abierto ? setPicking({ product: p }) : show('Ahora no estamos recibiendo pedidos por aquí', 'err'))} />
+        {tema.anuncio && (
+          <div className="cat-anuncio" role="note">
+            <Ico d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Zm13-3a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14" />
+            <span>{tema.anuncio}</span>
+          </div>
+        )}
+
+        {!m.abierto && (
+          <div className="cat-cerrado">
+            <b>{tema.cerradoTexto || 'Ahora no estamos recibiendo pedidos por aquí'}</b>
+            <p className="sm muted">Puedes ver el menú{m.whatsapp ? ' y escribirnos por WhatsApp para pedir' : ''}.</p>
+            {m.whatsapp && <a className="btn ok sm" href={waLink(m.whatsapp, `Hola ${tenant.name}, quiero hacer un pedido`)} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}
+          </div>
+        )}
+        {ultimo && (
+          <button className="btn block" style={{ marginBottom: 10 }} onClick={() => nav(`/pedido/${ultimo}`)}>📦 Ver mi último pedido</button>
+        )}
+
+        {productos === 0 ? (
+          <div className="cat-vacio">
+            <div className="cat-vacio-ic"><Ico d="M4 11h16M5 11a7 7 0 0 1 14 0M3 15h18l-1 3H4l-1-3Z" /></div>
+            <b>Estamos preparando nuestro menú</b>
+            <p className="sm muted">Muy pronto vas a ver aquí todo lo que ofrecemos{m.whatsapp ? '. Mientras tanto, escríbenos por WhatsApp' : ''}.</p>
+          </div>
+        ) : (
+          <MenuBrowser categories={m.categories} rate={tema.verBs ? rate : 0} cart={cart.lines} vista={tema.vista} buscador={tema.buscador}
+            onPick={(p) => (m.abierto ? setPicking({ product: p }) : show(tema.cerradoTexto || 'Ahora no estamos recibiendo pedidos por aquí', 'err'))} />
+        )}
+
+        <footer className="cat-pie">Menú digital con <a href="/" target="_blank" rel="noreferrer">KiosFood</a></footer>
+      </div>
 
       {cart.lines.length > 0 && !cartOpen && !picking && !checkout && m.abierto && (
         <button className="btn primary lg" onClick={() => setCartOpen(true)}
@@ -95,12 +132,12 @@ export function PedidoOnline() {
             <span style={{ background: 'var(--accent-ink)', color: 'var(--accent2)', borderRadius: 7, padding: '1px 8px' }}>{cartCount(cart.lines)}</span>
             Ver pedido
           </span>
-          <span className="num">{fmtUsd(cartTotal(cart.lines))}{rate > 0 && <span style={{ opacity: .7, fontWeight: 600 }}> · {fmtBsFromUsd(cartTotal(cart.lines), rate)}</span>}</span>
+          <span className="num">{fmtUsd(cartTotal(cart.lines))}{tema.verBs && rate > 0 && <span style={{ opacity: .7, fontWeight: 600 }}> · {fmtBsFromUsd(cartTotal(cart.lines), rate)}</span>}</span>
         </button>
       )}
 
       {picking && (
-        <ProductSheet product={picking.product} rate={rate} editing={picking.editing} onClose={() => setPicking(null)}
+        <ProductSheet product={picking.product} rate={tema.verBs ? rate : 0} editing={picking.editing} onClose={() => setPicking(null)}
           onSave={(line) => {
             cart.upsert(line);
             setPicking(null);
@@ -109,7 +146,7 @@ export function PedidoOnline() {
           }} />
       )}
       {cartOpen && (
-        <CartSheet lines={cart.lines} rate={rate} tableName="para llevar" sending={false} error={null} sendLabel="Continuar"
+        <CartSheet lines={cart.lines} rate={tema.verBs ? rate : 0} tableName="para llevar" sending={false} error={null} sendLabel="Continuar"
           onClose={() => setCartOpen(false)} onQty={cart.setQty}
           onEdit={(l) => {
             const p = m.categories.flatMap((c) => c.products).find((x) => x.id === l.productId);
@@ -128,6 +165,10 @@ export function PedidoOnline() {
       <Toast toast={toast} />
     </div>
   );
+}
+
+function Ico({ d }: { d: string }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 
 function Checkout({ menu, slug, lines, note, onClose, onDone }: {

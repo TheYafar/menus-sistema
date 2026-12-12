@@ -149,13 +149,7 @@ export function LinkCatalogoBox() {
             <input id="lc-m" className="input" maxLength={300} placeholder={MENSAJE_COMPARTIR} value={f.shareMessage ?? ''} onChange={(e) => setF({ ...f, shareMessage: e.target.value })} />
             <p className="xs dim" style={{ marginTop: 4 }}>Va antes del link cuando lo compartes desde aquí.</p>
           </div>
-          <div>
-            <span className="label">Color de tu catálogo</span>
-            <div className="row" style={{ gap: 8 }}>
-              <input type="color" aria-label="Color" value={f.primaryColor ?? '#FF5A1F'} onChange={(e) => setF({ ...f, primaryColor: e.target.value })} style={{ width: 48, height: 38, border: 0, background: 'none' }} />
-              <span className="num dim">{f.primaryColor ?? '#FF5A1F'}</span>
-            </div>
-          </div>
+          <p className="xs dim">El color, el fondo, la letra y cómo se ven tus productos se escogen abajo, en <a href="#diseno">Diseño de tu catálogo</a>.</p>
         </div>
 
         <div>
@@ -194,6 +188,5 @@ function datos(t: TenantPublicDTO | null) {
     shareDescription: t?.shareDescription ?? null,
     shareImageUrl: t?.shareImageUrl ?? null,
     shareMessage: t?.shareMessage ?? null,
-    primaryColor: t?.primaryColor ?? null,
   };
 }

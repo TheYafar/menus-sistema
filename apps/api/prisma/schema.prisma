@@ -207,6 +207,8 @@ model Tenant {
   shareImageUrl    String?
   /// texto que acompaña al link al compartirlo desde el panel
   shareMessage     String?
+  /// diseño del catálogo: estilo, letra, vista de productos, horario, redes… (ver temaCatalogo en shared)
+  catalogo         Json?
   /// links viejos (si el local cambia su link, los anteriores siguen funcionando)
   slugAliases      TenantSlugAlias[]
   /// Demo del botón "Probar la demo": se borra sola en esta fecha (vacío = negocio real)

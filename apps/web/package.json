@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/fredoka": "5.2.8",
+    "@fontsource/oswald": "5.2.8",
+    "@fontsource/playfair-display": "5.2.8",
     "@mesaqr/shared": "workspace:*",
     "react": "19.2.0",
     "react-dom": "19.2.0",

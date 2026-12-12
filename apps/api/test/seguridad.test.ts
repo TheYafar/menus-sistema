@@ -60,7 +60,7 @@ describe('seguridad para producción', () => {
     const r = await app.inject({ method: 'GET', url: '/health' });
     expect(r.json()).toEqual({ ok: true, db: true });
     expect(r.headers['content-security-policy']).toContain("default-src 'self'");
-    expect(r.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(r.headers['content-security-policy']).toContain("frame-ancestors 'self'");
     expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['strict-transport-security']).toBeTruthy();
   });

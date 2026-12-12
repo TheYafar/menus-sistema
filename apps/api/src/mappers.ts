@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { CategoryDTO, OrderChannel, OrderDTO, ProductDTO, ServiceCallDTO, TenantPublicDTO, UserDTO } from '@mesaqr/shared';
+import { temaCatalogo } from '@mesaqr/shared';
 
 export const productInclude = {
   ingredients: { orderBy: { sortOrder: 'asc' } },
@@ -45,6 +46,7 @@ export function toCategoryDTO(c: { id: string; name: string; products: ProductRo
 export function toTenantDTO(t: {
   id: string; name: string; slug: string; logoUrl: string | null; primaryColor: string | null; rateBsCents: number; rateUpdatedAt: Date | null; demoExpiresAt?: Date | null;
   shareTitle?: string | null; shareDescription?: string | null; shareImageUrl?: string | null; shareMessage?: string | null;
+  catalogo?: unknown;
 }): TenantPublicDTO {
   return {
     id: t.id,
@@ -58,6 +60,7 @@ export function toTenantDTO(t: {
     shareDescription: t.shareDescription ?? null,
     shareImageUrl: t.shareImageUrl ?? null,
     shareMessage: t.shareMessage ?? null,
+    catalogo: temaCatalogo(t.catalogo),
     ...(t.demoExpiresAt ? { demo: true } : {}),
   };
 }
